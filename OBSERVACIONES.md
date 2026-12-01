@@ -3136,3 +3136,8 @@ Pedido de Angie: lo que sale de la fundición de aluminio (poleas de la coquilla
 - Dudosos: OF 404 Equipmaster, CF6221 (27/10) «motor en préstamo REF 215326050122» (sin salida en el ERP); OF 502, CF6299,
   nota con un tercer serial «21532605011» (en el ERP salieron 2); OF 155, CF6039 (31/8, antes del conteo) SN 215326050039.
 - Al revés: la salida MOV-EP-0064 (OF 282) descontó 6 GY 7 HP y la factura CF6147 trae 4 seriales GY 7 HP.
+
+## 2026-12-01 · Seriales cargados a mano en MOV-EP-0155 (con OK de Angie)
+- MOV-EP-0155 (entrada 28/11, 2 × COMPANY 5HP 3600 RPM MONOFÁSICO, de pedido) no tenía serial. Se le puso `serial_motor = '251031421 - 251031414'` y se corrió `fn_motor_serial_registrar(m, m.created_at)` sobre esa fila: quedaron los dos en `motor_seriales` como disponibles en MOTORES, con `entrada_mov_id` de ese movimiento. El stock no cambió (2).
+- **Gotcha:** al corregir el serial de una **entrada** que ya existe, `fn_motor_seriales_sync` solo actualiza si el texto trae **un** serial y ya hay fila con ese `entrada_mov_id`. Con dos o más seriales (o sin filas previas) no carga nada: hay que llamar `fn_motor_serial_registrar` a mano, como aquí.
+- Pendiente de revisar: el serial 251031415 salió dos veces, una como COMPANY 5HP 3600 RPM y otra como COMPANY 5HP 1800 RPM.
