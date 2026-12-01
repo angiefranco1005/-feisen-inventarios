@@ -2058,15 +2058,25 @@ function TablaIndicadores({ titulo, filas, etiquetas, columnas, cierre, etiqueta
   }
   const porId = Object.fromEntries(filas.map(f => [f.indicador.id, f]))
 
+  // Los meses nuevos quedan al final de la tabla y son los que más se miran, así que la tabla se abre
+  // ya corrida hasta la derecha. Se vuelve a correr cuando cambia el número de meses.
+  const caja = useRef(null)
+  useEffect(() => {
+    const el = caja.current
+    if (el) el.scrollLeft = el.scrollWidth
+  }, [columnas.length, cierre])
+
   return (
     <div className="bg-white border border-feisen-borde rounded-xl overflow-hidden">
       <div className="px-4 py-3 border-b border-feisen-borde-suave">
         <span className="text-sm font-semibold text-feisen-texto">{titulo}</span>
       </div>
-      <p className="px-4 py-2 text-xs text-feisen-texto-2 sm:hidden border-b border-feisen-borde-suave">
-        Desliza la tabla a los lados para ver los demás meses. El indicador se queda quieto.
+      <p className="px-4 py-2 text-xs text-feisen-texto-2 border-b border-feisen-borde-suave">
+        Abre en los meses más nuevos. Corre la tabla a los lados para ver los anteriores: con el dedo en
+        el celular, y en el computador arrastrando la barra de abajo o con Shift y la rueda del mouse.
+        La columna del indicador se queda quieta.
       </p>
-      <div className="overflow-x-auto">
+      <div ref={caja} className="overflow-x-auto">
         <table className="w-full text-[13px] border-separate border-spacing-0">
           <thead>
             <tr>
