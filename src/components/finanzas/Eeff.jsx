@@ -116,6 +116,14 @@ const MES_CORTO =['Ene', 'Feb', 'Mar', 'Abr', 'May', 'Jun', 'Jul', 'Ago', 'Sep',
 const MESES_ELEGIBLES = ANIOS.flatMap(a => Array.from({ length: 12 }, (_, i) => `${a}-${String(i + 1).padStart(2, '0')}`))
   .filter(m => m <= hoyCol().slice(0, 7))
   .reverse()
+// Con qué mes abre la pantalla. Los primeros días del mes todavía no hay casi movimiento, así que
+// lo que uno quiere leer es el mes que acaba de terminar; del día 10 en adelante, el mes en curso.
+// Para correr ese punto de cambio, se cambia este número y nada más.
+const DIA_CAMBIO_DE_MES = 10
+const mesDeEntrada = () => (Number(hoyCol().slice(8, 10)) >= DIA_CAMBIO_DE_MES
+  ? MESES_ELEGIBLES[0]
+  : MESES_ELEGIBLES[1] || MESES_ELEGIBLES[0])
+
 const MES_LARGO = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre']
 const nombreLargo = mes => MES_LARGO[Number(mes.slice(5, 7)) - 1]
 
@@ -179,7 +187,7 @@ function Carpetas({ valor, onCambiar }) {
 const CAMPO = 'min-h-[42px] sm:min-h-[36px] border border-feisen-borde rounded-lg px-2 bg-white text-[13px] text-feisen-texto focus:outline-none focus:ring-2 focus:ring-feisen-azul-suave'
 
 export default function Eeff() {
-  const [mes, setMes] = useState('2026-10')
+  const [mes, setMes] = useState(mesDeEntrada)
   const [aviso, avisar] = useAviso()
   const [abierto, setAbierto] = useState(null)
   const [vista, setVista] = useState(() => {
