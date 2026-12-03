@@ -3142,3 +3142,11 @@ Pedido de Angie: lo que sale de la fundición de aluminio (poleas de la coquilla
 - **Gotcha:** al corregir el serial de una **entrada** que ya existe, `fn_motor_seriales_sync` solo actualiza si el texto trae **un** serial y ya hay fila con ese `entrada_mov_id`. Con dos o más seriales (o sin filas previas) no carga nada: hay que llamar `fn_motor_serial_registrar` a mano, como aquí.
 - Pendiente de revisar: el serial 251031415 salió dos veces, una como COMPANY 5HP 3600 RPM y otra como COMPANY 5HP 1800 RPM.
 - **Mismo arreglo en MOV-EP-0140 (2026-12-01, OK de Angie):** entrada 24/11 de 3 × COMPANY 5HP 1800 RPM MONOFÁSICO, sin serial. Quedó `serial_motor = '251031591 - 251031553 - 251031563'` y los tres disponibles en MOTORES (stock 3, sin cambio).
+
+## 2026-12-03 · OF-0318 (METALCAB): fabricación del 13/11 corregida de 500 a 423
+- Julián Acuña registró +500 por error el 13/11. La app no dejaba reversarlo (máximo reversable = fabricado − despachado = 77) porque ya se habían despachado 828 (CF6345: 428 · CF6372: 400).
+- Por pedido de Angie, y con su OK al SQL, se cambió directo en la base:
+  - `of_producciones` 541eba35…: cantidad 500 → 423, con la razón escrita en `motivo`.
+  - `items_of.producido`: 905 → 828.
+- Verificado: la suma de los registros da 828, igual a lo despachado; le faltan 172 de 1.000.
+- **Gotcha:** el trigger `trg_of_sumar_produccion` solo actúa al insertar. Si se edita la cantidad de un registro hay que ajustar `items_of.producido` a mano.
