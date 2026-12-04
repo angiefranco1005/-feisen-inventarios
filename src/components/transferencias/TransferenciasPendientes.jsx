@@ -2,7 +2,8 @@ import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { supabase } from '../../lib/supabase'
 import { useAuth } from '../../contexts/AuthContext'
-import { CheckCircle, XCircle, Clock, ArrowRight, ChevronDown, ChevronUp, Download } from '../shared/iconos'
+import { CheckCircle, XCircle, Clock, ArrowRight, ChevronDown, ChevronUp, Download, Pencil } from '../shared/iconos'
+import EditarTransferencia from './EditarTransferencia'
 import Spinner from '../shared/Spinner'
 import Alerta from '../shared/Alerta'
 import { fetchAllPages } from '../../utils/fetchAllPages'
@@ -38,6 +39,10 @@ export default function TransferenciasPendientes() {
   const [procesando,     setProcesando]     = useState(null) // id en procesamiento
   const [expandida,      setExpandida]      = useState(null) // id expandida
   const [filtro,         setFiltro]         = useState('pendiente')
+  const [editando,       setEditando]       = useState(null) // transferencia pendiente en edición (Fundición/ADMIN)
+  const [avisoEdit,      setAvisoEdit]      = useState('')
+  // Quien envía (Fundición) o ADMIN puede corregirla mientras Mecanizados no la apruebe
+  const puedeEditar = esFundicion || rolEfectivo === 'ADMIN'
 
   // Modal rechazo
   const [modalRechazo,   setModalRechazo]   = useState(null) // transferencia a rechazar
@@ -267,6 +272,7 @@ export default function TransferenciasPendientes() {
       </div>
 
       {error && <Alerta tipo="error" mensaje={error} />}
+      {avisoEdit && <Alerta tipo="exito" mensaje={avisoEdit} />}
 
       {/* Lista */}
       {cargando ? (
@@ -349,6 +355,14 @@ export default function TransferenciasPendientes() {
                       </p>
                     )}
 
+                    {/* Editar (Fundición/ADMIN, solo pendientes) */}
+                    {puedeEditar && trf.estado === 'pendiente' && (
+                      <button type="button" onClick={() => { setAvisoEdit(''); setEditando(trf) }}
+                        className="w-full flex items-center justify-center gap-2 py-2.5 bg-white border border-feisen-azul text-feisen-azul rounded-xl text-sm font-semibold hover:bg-feisen-azul-suave">
+                        <Pencil size={16} /> Editar transferencia
+                      </button>
+                    )}
+
                     {/* Acciones (solo Mecanizados, solo pendientes) */}
                     {esMecanizados && trf.estado === 'pendiente' && (
                       <div className="flex gap-2 pt-1">
@@ -376,6 +390,11 @@ export default function TransferenciasPendientes() {
             )
           })}
         </div>
+      )}
+
+      {editando && (
+        <EditarTransferencia trf={editando} onCerrar={() => setEditando(null)}
+          onGuardada={async () => { const n = editando.numero; setEditando(null); setAvisoEdit(`${n} actualizada. Mecanizados verá los cambios al revisarla.`); await cargar() }} />
       )}
 
       {/* Modal rechazo */}

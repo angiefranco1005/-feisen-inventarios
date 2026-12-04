@@ -3158,3 +3158,16 @@ Pedido de Angie: lo que sale de la fundición de aluminio (poleas de la coquilla
 - **Control:** el serial conocido 215326050239 sí devolvió la CF6296, así que la búsqueda funciona.
 - La búsqueda ya **quedó guardada** en `supabase/functions/buscar-serial-odoo/busqueda.plantilla.txt`, así que ya no hay que reescribirla.
 - Ojo: en Odoo 19 el campo de notas de `purchase.order` es `note`, no `notes`.
+
+## 2026-12-04 · Transferencias Fundición → Mecanizados: se pueden editar mientras estén pendientes
+- Pedido de Angie. En **Transferencias**, Fundición (y ADMIN) ve el botón **Editar transferencia** en las que siguen **Pendientes**. Mecanizados no lo ve: si algo no le cuadra, la rechaza.
+- Archivo nuevo: `src/components/transferencias/EditarTransferencia.jsx`. Se puede cambiar:
+  - la cantidad de cada producto;
+  - quitar productos o agregar otros del catálogo de Fundición (sin materia prima, igual que al crear);
+  - la fecha y las notas.
+- Hay que dejar al menos un producto y todas las cantidades mayores que cero.
+- Si una cantidad pasa del stock actual de Fundición, se marca en rojo pero se deja guardar. Al crearla tampoco se valida el stock, y puede entrar más antes de que la aprueben; la aprobación sí lo exige.
+- **No mueve stock**: solo cambia `transferencias_pendientes.items/fecha_movimiento/notas`. El stock se mueve al aprobar, como siempre.
+- **Carrera:** el update filtra `estado = 'pendiente'` y pide `.select('id')`. Si Mecanizados la aprobó o rechazó mientras se editaba, no cambia nada y avisa.
+- Sin cambios en la base: la política de `transferencias_pendientes` ya permite update a autenticados (`true`).
+- Solo las transferencias **a Mecanizados** pasan por aprobación. Las salidas internas a otras bodegas mueven el stock de una vez y no quedan pendientes.
