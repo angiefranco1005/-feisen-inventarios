@@ -3171,3 +3171,30 @@ Pedido de Angie: lo que sale de la fundición de aluminio (poleas de la coquilla
 - **Carrera:** el update filtra `estado = 'pendiente'` y pide `.select('id')`. Si Mecanizados la aprobó o rechazó mientras se editaba, no cambia nada y avisa.
 - Sin cambios en la base: la política de `transferencias_pendientes` ya permite update a autenticados (`true`).
 - Solo las transferencias **a Mecanizados** pasan por aprobación. Las salidas internas a otras bodegas mueven el stock de una vez y no quedan pendientes.
+
+## 2026-12-04 · Hierro de la fundida por conteo (había − quedó), descontado en la fundida
+- **Decisión de Angie:**
+  - El hierro que llega se registra como entrada, igual que hoy.
+  - Después de cada fundida se pesa el hierro que **quedó**, y la diferencia es lo que se gastó.
+  - El hierro se descuenta **al registrar la fundida**, ya no en la Recogida.
+- **Registrar fundida:** el campo "Hierro colado" se cambió por un bloque con tres datos:
+  - **Había en inventario:** el stock del sistema en Fundición.
+  - **Quedó (pesado después):** obligatorio; 0 si no quedó nada.
+  - **Se gastó:** se calcula solo.
+- **Al guardar:**
+  - Se vuelve a leer el stock en ese momento.
+  - Si el gasto es ≤ 0, no guarda. Pide registrar primero la entrada del hierro que llegó.
+  - Guarda `hierro_colado = gasto`, `hierro_antes` y `hierro_quedo`.
+  - Crea la salida de HIERRO COLADO con referencia `FUN-xxxx` y motivo "Consumo horno fundición", junto con el carbón y los demás materiales (`ITEM_DESCUENTO`). El reintento del descuento cubre también el hierro.
+- **Recogida:**
+  - Si la fundida elegida ya descontó su hierro (salida con referencia exactamente `FUN-xxxx`), no crea otra salida.
+  - Llama a `vincular_hierro_fundida(p_fundida, p_orden)`, que solo cambia la referencia de esa salida a `ORD-MOL-xxxx · FUN-xxxx`.
+  - Así la merma por orden, el Inicio, la Analítica y el Balance de hierro siguen leyendo igual.
+  - Las fundidas registradas antes de este cambio siguen descontando en la Recogida, como antes. Al 04/12 no había ninguna fundida en el ERP.
+  - La opción "Sin vincular" ya no dice "no descuenta hierro".
+- **Lista de fundidas:** debajo del hierro colado muestra "había X − quedó Y".
+- **Migración:** `supabase/migraciones/2026-12-04_fundidas_hierro_por_conteo.sql`.
+  - Agrega las columnas `fundidas.hierro_antes` y `hierro_quedo`.
+  - Crea la función SECURITY DEFINER `vincular_hierro_fundida`, solo para ADMIN y JEFE_FUNDICION. Solo cambia la referencia de la salida de hierro `FUN-xxxx` y no mueve stock. La edición de movimientos es solo de ADMIN, por eso hace falta la función.
+- **Ojo, punto de partida:** al 04/12 el sistema dice 16.865 kg de hierro en Fundición, y Angie aún no sabe si es real. Si no lo es, la primera fundida absorbe la diferencia. Lo ideal es pesar todo el hierro antes y ajustarlo con Inventario físico.
+- **Gotcha:** el cálculo supone que, entre el pesaje y el registro, no se registra ninguna otra entrada ni salida de hierro. Si llegó hierro ese día, hay que registrar primero la entrada.

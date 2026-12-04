@@ -18,6 +18,21 @@ const MATERIAL_ITEMS = {
   exlac:       '55974f24-8892-475f-8658-eb57f5f496cc', // EXLAC (slax)
 }
 
+// Hierro colado por conteo (Angie, 04/12/2026): el hierro que llega se registra como entrada; después
+// de la fundida se pesa lo que QUEDÓ y el gasto = inventario antes − lo que quedó. Se descuenta aquí
+// mismo (referencia FUN-xxxx); la Recogida solo le agrega el número de orden (vincular_hierro_fundida).
+const HIERRO_COLADO_ITEM_ID = '52546e1a-dd2b-46c6-8857-9895497f228a'
+// Item de inventario de cada cosa que se descuenta al guardar (materiales del horno + hierro)
+const ITEM_DESCUENTO = { ...MATERIAL_ITEMS, hierro: HIERRO_COLADO_ITEM_ID }
+const kgCO = n => Number(n || 0).toLocaleString('es-CO', { maximumFractionDigits: 2 })
+
+async function hierroEnFundicion() {
+  const { data, error } = await supabase.from('stock').select('cantidad_actual')
+    .eq('item_id', HIERRO_COLADO_ITEM_ID).eq('bodega_id', FUND_BODEGA_ID).maybeSingle()
+  if (error) throw error
+  return Number(data?.cantidad_actual ?? 0)
+}
+
 const MATERIAL_LABELS = {
   carbon:      'Carbón coke',
   caliza:      'Caliza',
@@ -192,7 +207,6 @@ function ListaPersonas({ label, singular, valores, onChange, storageKey, placeho
 
 const MATERIALES = [
   { key: 'pesoVaceadero',     dbKey: 'peso_vaceadero',            label: 'Peso vaceadero',             unit: 'kg' },
-  { key: 'hierroColado',      dbKey: 'hierro_colado',             label: 'Hierro colado',              unit: 'kg' },
   { key: 'carbon',            dbKey: 'carbon',                    label: 'Carbón coke',                unit: 'kg' },
   { key: 'caliza',            dbKey: 'caliza',                    label: 'Caliza',                     unit: 'kg' },
   { key: 'ferromolido',       dbKey: 'ferromolido',               label: 'Ferromolido',                unit: 'kg' },
@@ -262,6 +276,11 @@ export default function RegistrarFundida() {
     Object.fromEntries(MATERIALES.map(m => [m.key, '']))
   )
   const [observaciones, setObservaciones] = useState('')
+  // Hierro: lo que dice el inventario ahora y lo que quedó pesado después de la fundida
+  const [hierroSistema, setHierroSistema] = useState(null)
+  const [hierroQuedo,   setHierroQuedo]   = useState('')
+  function cargarHierro() { hierroEnFundicion().then(setHierroSistema).catch(() => setHierroSistema(null)) }
+  useEffect(() => { cargarHierro() }, [])
 
   const [guardando,      setGuardando]      = useState(false)
   const [error,          setError]          = useState('')
@@ -289,7 +308,7 @@ export default function RegistrarFundida() {
     setHorneros(['']); setVaceadores(['']); setAuxiliares([''])
     setPisadores(['']); setReparadores(['']); setPicadores([''])
     setMateriales(Object.fromEntries(MATERIALES.map(m => [m.key, ''])))
-    setObservaciones(''); setError('')
+    setObservaciones(''); setError(''); setHierroQuedo('')
   }
 
   // Al guardar con éxito: aviso corto con el número asignado y el formulario queda listo para la siguiente
@@ -297,6 +316,7 @@ export default function RegistrarFundida() {
     limpiar()
     setUltima(numero)
     setProximoNumero(numero + 1)
+    cargarHierro()
     avisar(`Fundida ${numFun(numero)} registrada`, { texto: 'Ver fundidas', alHacer: () => navigate('/fundidas') }, 6000)
     window.scrollTo({ top: 0, behavior: 'smooth' })
   }
@@ -320,9 +340,21 @@ export default function RegistrarFundida() {
     if (pisadoresF.length === 0)   { setError('Ingresa quién pisó el horno.'); return }
     if (reparadoresF.length === 0) { setError('Ingresa quién arregló o ladrilló el horno.'); return }
     if (picadoresF.length === 0)   { setError('Ingresa quién picó.'); return }
+    const textoQuedo = String(hierroQuedo).trim().replace(',', '.')
+    const quedo = Number(textoQuedo)
+    if (textoQuedo === '' || !(quedo >= 0)) { setError('Pesa el hierro colado que quedó después de la fundida y escríbelo (0 si no quedó nada).'); return }
 
     setGuardando(true)
     try {
+      // Hierro: se vuelve a leer el inventario justo ahora (pudo entrar o salir algo mientras se llenaba)
+      const antes = await hierroEnFundicion()
+      setHierroSistema(antes)
+      const gasto = Math.round((antes - quedo) * 100) / 100
+      if (gasto <= 0) {
+        setError(`Quedaron ${kgCO(quedo)} kg de hierro y el inventario dice ${kgCO(antes)} kg, así que no da gasto. Si llegó hierro, primero registra la entrada (Movimiento › Entrada) y vuelve a guardar.`)
+        return
+      }
+
       // Validar stock disponible de cada material antes de guardar
       const materialesConsumir = Object.entries(MATERIAL_ITEMS)
         .filter(([key]) => materiales[key] !== '' && parseFloat(materiales[key]) > 0)
@@ -368,6 +400,9 @@ export default function RegistrarFundida() {
       MATERIALES.forEach(({ key, dbKey }) => {
         payload[dbKey] = materiales[key] !== '' ? parseFloat(materiales[key]) : null
       })
+      payload.hierro_colado = gasto
+      payload.hierro_antes  = antes
+      payload.hierro_quedo  = quedo
 
       const { data, error: err } = await supabase
         .from('fundidas')
@@ -378,7 +413,7 @@ export default function RegistrarFundida() {
       if (err) { setError('Error al guardar: ' + err.message); return }
 
       // Crear salidas automáticas de materiales consumidos en el horno
-      const cantidades = Object.fromEntries(materialesConsumir.map(([key]) => [key, parseFloat(materiales[key])]))
+      const cantidades = { ...Object.fromEntries(materialesConsumir.map(([key]) => [key, parseFloat(materiales[key])])), hierro: gasto }
       const ok = await descontarMateriales({ numero: data.numero, fecha, cantidades })
       if (ok) registrada(data.numero)
     } finally {
@@ -396,7 +431,7 @@ export default function RegistrarFundida() {
       if (filas.length > 0) {
         const { data: previas, error: errPrev } = await supabase.from('movimientos')
           .select('id').eq('referencia', numFun).eq('tipo', 'salida').eq('revertido', false)
-          .in('item_id', filas.map(([key]) => MATERIAL_ITEMS[key]))
+          .in('item_id', filas.map(([key]) => ITEM_DESCUENTO[key]))
         if (errPrev) throw errPrev
         if ((previas || []).length === 0) {
           const numSal = await generarNumSalida(perfil)
@@ -405,7 +440,7 @@ export default function RegistrarFundida() {
             filas.map(([key, cantidad]) => ({
               numero:                numSal,
               tipo:                  'salida',
-              item_id:               MATERIAL_ITEMS[key],
+              item_id:               ITEM_DESCUENTO[key],
               bodega_origen_id:      FUND_BODEGA_ID,
               bodega_destino_id:     null,
               cantidad,
@@ -442,6 +477,8 @@ export default function RegistrarFundida() {
 
   // Resumen de la barra de acción (solo visual)
   const aDescontar = MAT_CONSUMO.filter(m => materiales[m.key] !== '' && parseFloat(materiales[m.key]) > 0)
+  const quedoNum = String(hierroQuedo).trim() === '' ? null : Number(String(hierroQuedo).replace(',', '.'))
+  const gastoHierro = hierroSistema != null && quedoNum != null && quedoNum >= 0 ? Math.round((hierroSistema - quedoNum) * 100) / 100 : null
 
   return (
     <div className="max-w-2xl mx-auto space-y-4">
@@ -528,6 +565,39 @@ export default function RegistrarFundida() {
           </div>
         </Bloque>
 
+        {/* ── HIERRO COLADO (por conteo: inventario − lo que quedó) ── */}
+        <Bloque titulo="Hierro colado" icono={Flame} detalle="Se descuenta de la bodega Fundición">
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 items-end">
+            <div className="min-w-0">
+              <span className="block text-sm font-medium text-feisen-texto mb-1.5">Había en inventario</span>
+              <p className="min-h-[44px] flex items-center justify-end px-3 rounded-lg bg-feisen-fondo border border-feisen-borde-suave text-feisen-texto font-semibold tabular-nums">
+                {hierroSistema == null ? '…' : `${kgCO(hierroSistema)} kg`}
+              </p>
+            </div>
+            <div className="min-w-0">
+              <Etiqueta htmlFor="hierro-quedo" requerido>Quedó (pesado después)</Etiqueta>
+              <div className="relative">
+                <input id="hierro-quedo" type="number" inputMode="decimal" min="0" step="0.01"
+                  value={hierroQuedo} onChange={e => setHierroQuedo(e.target.value)} onFocus={e => e.target.select()}
+                  placeholder="0" aria-label="Hierro que quedó después de la fundida" className={claseInput + ' pr-10 text-right tabular-nums'} />
+                <span className="absolute right-3 top-1/2 -translate-y-1/2 text-xs text-gray-400 font-medium pointer-events-none">kg</span>
+              </div>
+            </div>
+            <div className="min-w-0">
+              <span className="block text-sm font-medium text-feisen-texto mb-1.5">Se gastó en la fundida</span>
+              <p className={`min-h-[44px] flex items-center justify-end px-3 rounded-lg border font-semibold tabular-nums
+                ${gastoHierro != null && gastoHierro <= 0 ? 'bg-feisen-rojo-suave border-feisen-rojo/30 text-feisen-rojo' : 'bg-feisen-azul-suave border-transparent text-feisen-azul'}`}>
+                {gastoHierro == null ? '—' : `${kgCO(gastoHierro)} kg`}
+              </p>
+            </div>
+          </div>
+          {gastoHierro != null && gastoHierro <= 0 ? (
+            <p className="text-xs text-feisen-rojo font-medium">Quedó lo mismo o más de lo que dice el inventario. Si llegó hierro, primero registra la entrada en Movimiento › Entrada.</p>
+          ) : (
+            <p className="text-xs text-feisen-texto-2">El hierro que llega se registra antes como entrada. Después de la fundida se pesa lo que quedó y la diferencia es lo que se gastó.</p>
+          )}
+        </Bloque>
+
         {/* ── CONSUMO DEL HORNO (se descuenta del inventario) ── */}
         <Bloque titulo="Consumo del horno" icono={Package} detalle="Se descuenta de la bodega Fundición">
           <div className="grid grid-cols-2 gap-3">
@@ -564,9 +634,8 @@ export default function RegistrarFundida() {
             <div className="flex-1 min-w-0 text-sm leading-tight">
               <p className="font-semibold text-feisen-texto truncate">{pendiente ? numFun(pendiente.numero) : proximoNumero ? numFun(proximoNumero) : 'Nueva fundida'}</p>
               <p className="text-xs text-feisen-texto-2 tabular-nums truncate">
-                {pendiente ? 'Guardada · falta descontar materiales' : aDescontar.length === 0
-                  ? 'Sin consumo de inventario'
-                  : `Descuenta ${aDescontar.map(m => MATERIAL_LABELS[m.key].replace(' (slax)', '').toLowerCase()).join(', ')}`}
+                {pendiente ? 'Guardada · falta descontar materiales'
+                  : `Descuenta ${[gastoHierro > 0 ? `${kgCO(gastoHierro)} kg de hierro` : 'hierro', ...aDescontar.map(m => MATERIAL_LABELS[m.key].replace(' (slax)', '').toLowerCase())].join(', ')}`}
               </p>
             </div>
             <button

@@ -102,6 +102,8 @@ export default function RecogidaFundida() {
   const [movsComp,     setMovsComp]     = useState({})
   // fundidas cuyo hierro colado ya se descontó en una orden: { [fundidaId]: 'ORD-MOL-xxxx' }
   const [fundidaUsada, setFundidaUsada] = useState({})
+  // Fundidas que ya descontaron su hierro al registrarse (salida "FUN-xxxx" aún sin orden): id → true
+  const [fundidaPropia, setFundidaPropia] = useState({})
 
   const [aviso, avisar] = useAviso()
   const buscarRef = useRef(null)
@@ -144,12 +146,16 @@ export default function RecogidaFundida() {
         .select('referencia')
         .or(funs.map(f => `referencia.like.%${numFun(f.numero)}`).join(','))
         .eq('item_id', HIERRO_COLADO_ITEM_ID).eq('tipo', 'salida').eq('revertido', false)
-      const usadas = {}
+      const usadas = {}, propias = {}
       for (const m of (salHierro || [])) {
         const f = funs.find(x => m.referencia?.endsWith(numFun(x.numero)))
-        if (f) usadas[f.id] = m.referencia.split('·')[0].trim()
+        if (!f) continue
+        // Desde 04/12/2026 la fundida descuenta su hierro al registrarse ("FUN-xxxx"): eso no es estar usada
+        if (m.referencia === numFun(f.numero)) propias[f.id] = true
+        else usadas[f.id] = m.referencia.split('·')[0].trim()
       }
       setFundidaUsada(usadas)
+      setFundidaPropia(propias)
     }
 
     // Cargar movimientos de hierro colado y vaceadero para órdenes completadas
@@ -386,12 +392,19 @@ export default function RecogidaFundida() {
           .eq('item_id', HIERRO_COLADO_ITEM_ID).eq('tipo', 'salida').eq('revertido', false)
           : { data: [] }
         if (errFun) throw errFun
-        const otraOrden = (salidasFun || []).find(m => !m.referencia?.startsWith(ref))
+        const propia = (salidasFun || []).filter(m => m.referencia === numFun(fundida.numero))
+        const otraOrden = (salidasFun || []).find(m => m.referencia !== numFun(fundida.numero) && !m.referencia?.startsWith(ref))
         if (otraOrden) {
           throw new Error(`el hierro de ${numFun(fundida.numero)} ya se descontó en ${otraOrden.referencia.split('·')[0].trim()}. Elige otra fundida o deja "Sin vincular"`)
         }
         const yaDescontado = (salidasFun || []).length > 0
-        if (fundida?.hierro_colado > 0 && !yaDescontado) {
+        if (propia.length > 0) {
+          // La fundida ya descontó el hierro al registrarse: solo se le agrega el número de esta orden
+          // a esa salida (no mueve stock), para la merma por orden y los informes
+          const { error: errVin } = await supabase.rpc('vincular_hierro_fundida', { p_fundida: fundida.numero, p_orden: orden.numero })
+          if (errVin) throw errVin
+        } else if (fundida?.hierro_colado > 0 && !yaDescontado) {
+          // Fundidas registradas antes del 04/12/2026: el hierro se descuenta aquí, como antes
           const numSal = await generarNumero(perfil, 'SAL')
           const { error: errHC } = await supabase.from('movimientos').insert({
             numero:                numSal,
@@ -887,7 +900,7 @@ export default function RecogidaFundida() {
                             onChange={e => setFundidaSel(prev => ({ ...prev, [orden.id]: e.target.value }))}
                             className={claseInput + ' min-h-[44px] text-sm'}
                           >
-                            <option value="">Sin vincular (no descuenta hierro)</option>
+                            <option value="">Sin vincular</option>
                             {fundidas.map(f => {
                               const usada = fundidaUsada[f.id] && fundidaUsada[f.id] !== numOrden(orden.numero)
                               return (
@@ -927,7 +940,9 @@ export default function RecogidaFundida() {
                               )}
                               <p className="text-xs text-feisen-texto-2 flex items-start gap-1.5">
                                 <Info size={14} className="shrink-0 mt-px" />
-                                <span>Al guardar se descuentan <strong className="font-semibold text-feisen-texto tabular-nums">{kg(kgEntrada, 1)} kg</strong> de hierro colado del inventario de Fundición.</span>
+                                {fundidaPropia[fundida?.id]
+                                  ? <span>Los <strong className="font-semibold text-feisen-texto tabular-nums">{kg(kgEntrada, 1)} kg</strong> de hierro ya se descontaron al registrar la fundida (había − quedó). Aquí solo se usan para la merma.</span>
+                                  : <span>Al guardar se descuentan <strong className="font-semibold text-feisen-texto tabular-nums">{kg(kgEntrada, 1)} kg</strong> de hierro colado del inventario de Fundición.</span>}
                               </p>
                             </div>
                           )

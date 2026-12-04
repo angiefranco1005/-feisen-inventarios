@@ -289,7 +289,13 @@ function DetalleFundida({ f, onCerrar }) {
           {MATERIALES.map(({ key, label, unit }) => (
             <div key={key} className="flex justify-between gap-3 px-3 py-2 text-sm">
               <dt className="text-feisen-texto-2">{label}</dt>
-              <dd className={`tabular-nums text-right ${f[key] == null || f[key] === '' ? 'text-gray-400' : 'font-semibold text-feisen-texto'}`}>{fmtNum(f[key], unit)}</dd>
+              <dd className="text-right">
+                <span className={`tabular-nums ${f[key] == null || f[key] === '' ? 'text-gray-400' : 'font-semibold text-feisen-texto'}`}>{fmtNum(f[key], unit)}</span>
+                {/* Hierro por conteo (desde 04/12/2026): de dónde salió el gasto */}
+                {key === 'hierro_colado' && f.hierro_antes != null && f.hierro_quedo != null && (
+                  <span className="block text-xs text-feisen-texto-2 tabular-nums">había {fmtNum(f.hierro_antes, 'kg')} − quedó {fmtNum(f.hierro_quedo, 'kg')}</span>
+                )}
+              </dd>
             </div>
           ))}
           <div className="flex justify-between gap-3 px-3 py-2 text-sm">
