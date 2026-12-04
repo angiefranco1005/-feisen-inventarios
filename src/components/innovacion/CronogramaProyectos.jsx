@@ -85,6 +85,7 @@ export default function CronogramaProyectos({ proyectos }) {
                         <p className="text-sm text-feisen-texto truncate">{f.fase || 'Sin nombre'}</p>
                         <p className={`text-xs ${e.clave === 'atrasada' || e.clave === 'tarde' ? 'text-feisen-rojo' : e.clave === 'por_vencer' ? 'text-amber-700' : 'text-feisen-texto-2'}`}>
                           {tieneFechas ? `${fechaCorta(f.inicio)} – ${fechaCorta(f.fin)} · ` : ''}{textoEstadoFase(e)}
+                          {f.dias_mantenimiento > 0 && <span className="text-amber-700"> · +{f.dias_mantenimiento} d mant.</span>}
                         </p>
                       </div>
                       <div className="relative">

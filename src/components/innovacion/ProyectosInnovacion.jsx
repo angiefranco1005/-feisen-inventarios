@@ -13,7 +13,7 @@ import PortafolioProyectos, { RequiereAtencion } from './PortafolioProyectos'
 import { useAuth } from '../../contexts/AuthContext'
 import {
   TIPOS, RESPONSABLE, APROBADORA, BUCKET, RUBROS_INICIALES, FASES_INICIALES,
-  totalInversion, resumenCumplimiento,
+  totalInversion, resumenCumplimiento, ajustarFases,
 } from './comun'
 
 // ¿Qué proyectos de innovación esperan aprobación y cómo van sus tiempos?
@@ -47,15 +47,19 @@ export default function ProyectosInnovacion() {
 
   async function cargar() {
     setCargando(true)
-    const [{ data, error: e1 }, { data: av }] = await Promise.all([
+    const [{ data, error: e1 }, { data: av }, { data: ints }] = await Promise.all([
       supabase.from('innovacion_proyectos')
         .select('id, numero, nombre, tipo, area, responsable, estado, costos, fases, monto_aprobado, fecha_presentacion, updated_at')
         .order('created_at', { ascending: false }),
       supabase.from('innovacion_avances').select('proyecto_id, fecha, nota, archivos, created_at')
         .order('fecha', { ascending: false }).order('created_at', { ascending: false }),
+      supabase.from('innovacion_interrupciones').select('proyecto_id, fecha, horas'),
     ])
     if (e1) setError('No se pudieron cargar los proyectos: ' + e1.message)
-    setProyectos(data || [])
+    // Las fases se muestran con las fechas corridas por las interrupciones de mantenimiento
+    const intsDe = {}
+    for (const i of ints || []) (intsDe[i.proyecto_id] ||= []).push(i)
+    setProyectos((data || []).map(p => ({ ...p, fases: ajustarFases(p.fases, intsDe[p.id]) })))
     // Último avance de cada proyecto y la imagen más reciente para la miniatura de la tarjeta
     const ult = {}, foto = {}
     for (const a of av || []) {

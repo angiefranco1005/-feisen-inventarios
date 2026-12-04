@@ -1,4 +1,9 @@
-// Catálogos y cálculos del módulo Proyectos de innovación (solo ADMIN por ahora).
+import { sumarHabiles } from '../../utils/diasHabiles'
+// Jornada de un día hábil, la misma de Nómina (HORAS_DIA en nominaCalculo.js: 42 h a la semana ÷ 5).
+// Se copia aquí para no cargar el módulo de nómina (trae la librería de Excel).
+export const HORAS_DIA = 8.4
+
+// Catálogos y cálculos del módulo Proyectos de innovación.
 // Sigue el «Formato de proyecto — Innovación y Diseño» aprobado por Angie el 2026-11-20.
 // Tablas: innovacion_proyectos, innovacion_avances (supabase/migraciones/2026-11-20_innovacion_proyectos.sql).
 
@@ -120,3 +125,32 @@ export function resumenCumplimiento(fases, hoy = hoyISO()) {
 // Archivos de la bitácora (bucket privado «innovacion»)
 export const BUCKET = 'innovacion'
 export const fmtTamano = b => b >= 1048576 ? `${(b / 1048576).toLocaleString('es-CO', { maximumFractionDigits: 1 })} MB` : `${Math.max(1, Math.round(b / 1024))} KB`
+
+// ── Interrupciones por mantenimiento → corren el cronograma (pedido de Angie, 2026-12-04) ─────
+// Las horas que mantenimiento le quita al jefe de Innovación corren las fechas de las fases, en días
+// hábiles (lunes a viernes sin festivos) de HORAS_DIA horas, la jornada de nómina. No se guardan fechas
+// nuevas: se calculan siempre a partir del plan y de las interrupciones, así que borrar una
+// interrupción devuelve las fechas solas y el plan original queda a la vista.
+//   · Una interrupción ANTES de la fase corre su inicio y su fin.
+//   · Una interrupción DURANTE la fase (desde el inicio hasta que se termina; si no se ha terminado
+//     y ya se pasó del fin, hasta hoy) corre solo el fin.
+//   · Las horas se suman y se redondean hacia arriba: 2 h corren 1 día; 6 h + 3,5 h corren 2 días.
+export function ajustarFases(fases, interrupciones, hoy = hoyISO()) {
+  const ints = (interrupciones || []).filter(i => i.fecha && Number(i.horas) > 0)
+  const dias = h => Math.ceil(Math.round((h / HORAS_DIA) * 100) / 100)
+  return (fases || []).map(f => {
+    if (!f.inicio || !f.fin || !ints.length) return f
+    const limite = f.terminada || (f.fin > hoy ? f.fin : hoy)
+    const hAntes = ints.filter(i => i.fecha < f.inicio).reduce((s, i) => s + Number(i.horas), 0)
+    const hDurante = ints.filter(i => i.fecha >= f.inicio && i.fecha <= limite).reduce((s, i) => s + Number(i.horas), 0)
+    const dInicio = dias(hAntes), dFin = dias(hAntes + hDurante)
+    if (!dFin) return f
+    return {
+      ...f,
+      inicio: dInicio ? sumarHabiles(dInicio, f.inicio) : f.inicio,
+      fin: sumarHabiles(dFin, f.fin),
+      inicio_plan: f.inicio, fin_plan: f.fin,
+      dias_mantenimiento: dFin, horas_mantenimiento: hAntes + hDurante,
+    }
+  })
+}

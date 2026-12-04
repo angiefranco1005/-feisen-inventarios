@@ -10,7 +10,7 @@ import { ArrowLeft, Plus, Trash2, Send, Check, Paperclip, FileText, FileImage, L
 import {
   TIPOS, AREAS, RESPONSABLE, APROBADORA, ESTADOS, IMPREVISTOS,
   subtotalCostos, totalInversion, fmtPct,
-  estadoFase, textoEstadoFase, hoyISO as hoyLocal, ESTADOS_FASE, resumenCumplimiento, BUCKET, fmtTamano,
+  estadoFase, textoEstadoFase, ajustarFases, HORAS_DIA, hoyISO as hoyLocal, ESTADOS_FASE, resumenCumplimiento, BUCKET, fmtTamano,
 } from './comun'
 
 // Ficha de un proyecto de innovación: las 6 secciones del formato aprobado (2026-11-20).
@@ -18,6 +18,7 @@ import {
 const CAMPOS = 'id, numero, nombre, tipo, area, responsable, fecha_presentacion, resumen, estado, problema, solucion, indicador_meta, costos, costo_actual, costo_unitario, fases, monto_aprobado, condiciones, proxima_revision, decidido_por, decidido_at'
 
 // Fechas sin hora (columnas date): mediodía local para que no salga el día anterior por la zona horaria
+const fechaCortaFase = f => f ? new Date(`${String(f).slice(0, 10)}T12:00:00`).toLocaleDateString('es-CO', { day: '2-digit', month: 'short' }).replace('.', '') : ''
 const fechaDia = f => f ? new Date(`${String(f).slice(0, 10)}T12:00:00`).toLocaleDateString('es-CO', { day: '2-digit', month: '2-digit', year: 'numeric' }) : '—'
 
 export default function FichaProyecto() {
@@ -121,6 +122,9 @@ export default function FichaProyecto() {
   // Costo por unidad: «ahora» (costo_actual) vs. «después del cambio» (costo_unitario)
   const ahorroUnidad = Number(p.costo_actual) > 0 && Number(p.costo_unitario) > 0 ? Number(p.costo_actual) - Number(p.costo_unitario) : null
   const enMarcha = ['aprobado', 'aprobado_ajustes', 'en_curso', 'cerrado'].includes(p.estado)
+  // Fechas del cronograma corridas por las interrupciones de mantenimiento (no se guardan: se calculan)
+  const fasesAj = ajustarFases(p.fases, interrupciones)
+  const diasCorridos = Math.max(0, ...fasesAj.map(f => f.dias_mantenimiento || 0))
 
   // Dos modos (opción B que eligió Angie, 2026-11-20): «seguimiento» (bitácora al centro y panel fijo
   // con lo clave) y «ficha» (el formato completo, con índice de avance). Todo proyecto abre en el seguimiento.
@@ -269,8 +273,11 @@ export default function FichaProyecto() {
 
       {/* 5 */}
       <Seccion estado={secciones[4]} n="5" titulo="Cronograma" obligatoria ayuda="Cada fase termina en un entregable. Cuando una fase se termine, anote la fecha en «Terminada el»: así se mide si se cumplen los tiempos.">
-        <ResumenCronograma fases={p.fases} />
-        <FasesCronograma fases={p.fases} setFila={setFila} quitar={quitarFila} />
+        <ResumenCronograma fases={fasesAj} />
+        {diasCorridos > 0 && (
+          <p className="text-sm text-amber-700 bg-amber-50 rounded-lg px-3 py-2">Las interrupciones por mantenimiento corren este cronograma hasta {diasCorridos} {diasCorridos === 1 ? 'día hábil' : 'días hábiles'}. Las fechas de abajo son las del plan; debajo de cada fase está la fecha corrida, que es la que se usa para medir el cumplimiento.</p>
+        )}
+        <FasesCronograma fases={p.fases} ajustadas={fasesAj} setFila={setFila} quitar={quitarFila} />
         <BotonAgregar onClick={() => agregarFila('fases', { fase: '', entregable: '', inicio: '', fin: '', terminada: '', responsable: '' })}>Agregar fase</BotonAgregar>
       </Seccion>
         </div>
@@ -291,7 +298,7 @@ export default function FichaProyecto() {
   )
 
   // ── Modo seguimiento ──
-  const fasesConNombre = (p.fases || []).filter(f => f.fase)
+  const fasesConNombre = fasesAj.filter(f => f.fase)
   return (
     <div className="max-w-6xl mx-auto space-y-4 pb-10">
       <Link to="/innovacion" className="inline-flex items-center gap-1 text-sm text-feisen-texto-2 hover:text-feisen-azul">
@@ -315,7 +322,7 @@ export default function FichaProyecto() {
             <Bitacora proyectoId={id} avances={avances} fases={p.fases} onCambio={cargarRegistros} avisar={avisar} />
           </div>
           <div className="bg-white border border-feisen-borde rounded-xl p-4 sm:p-5">
-            <Interrupciones proyectoId={id} interrupciones={interrupciones} equipos={equipos} onCambio={cargarRegistros} avisar={avisar} />
+            <Interrupciones proyectoId={id} interrupciones={interrupciones} equipos={equipos} diasCorridos={diasCorridos} onCambio={cargarRegistros} avisar={avisar} />
           </div>
         </div>
 
@@ -365,7 +372,10 @@ export default function FichaProyecto() {
                         <span className={`w-2.5 h-2.5 rounded-full shrink-0 ${ESTADOS_FASE[e.clave].barra}`} />
                         <span className={`truncate ${malo ? 'text-feisen-rojo' : 'text-feisen-texto'}`}>{f.fase}</span>
                       </span>
-                      <span className={`text-xs text-right shrink-0 ${malo ? 'text-feisen-rojo' : e.clave === 'por_vencer' ? 'text-amber-700' : 'text-feisen-texto-2'}`}>{textoEstadoFase(e)}</span>
+                      <span className={`text-xs text-right shrink-0 ${malo ? 'text-feisen-rojo' : e.clave === 'por_vencer' ? 'text-amber-700' : 'text-feisen-texto-2'}`}>
+                        {textoEstadoFase(e)}
+                        {f.dias_mantenimiento > 0 && <span className="block text-amber-700">+{f.dias_mantenimiento} d por mantenimiento</span>}
+                      </span>
                     </li>
                   )
                 })}
@@ -577,7 +587,7 @@ const mesDe = f => String(f || '').slice(0, 7)
 const fmtHoras = h => `${Number(h).toLocaleString('es-CO', { maximumFractionDigits: 1 })} h`
 const NOMBRE_MES = m => { const t = new Date(m + '-15T12:00:00').toLocaleDateString('es-CO', { month: 'long', year: 'numeric' }); return t.charAt(0).toUpperCase() + t.slice(1) }
 
-function Interrupciones({ proyectoId, interrupciones, equipos, onCambio, avisar }) {
+function Interrupciones({ proyectoId, interrupciones, equipos, diasCorridos, onCambio, avisar }) {
   const VACIO = { fecha: hoyLocal(), horas: '', equipo_id: '', motivo: '' }
   const [f, setF] = useState(VACIO)
   const [abierto, setAbierto] = useState(false)
@@ -596,7 +606,7 @@ function Interrupciones({ proyectoId, interrupciones, equipos, onCambio, avisar 
       proyecto_id: proyectoId, fecha: f.fecha, horas, equipo_id: f.equipo_id || null, motivo: f.motivo.trim(),
     })
     if (e) { setError('No se pudo guardar: ' + e.message); return }
-    setF(VACIO); setAbierto(false); avisar('Interrupción registrada'); onCambio()
+    setF(VACIO); setAbierto(false); avisar('Interrupción registrada: el cronograma se corrió'); onCambio()
   }
   async function borrar(id) {
     if (!confirm('¿Borrar esta interrupción?')) return
@@ -609,7 +619,8 @@ function Interrupciones({ proyectoId, interrupciones, equipos, onCambio, avisar 
       <div className="flex flex-wrap items-end justify-between gap-2">
         <div>
           <p className="font-semibold text-feisen-texto">Interrupciones por mantenimiento</p>
-          <p className="text-sm text-feisen-texto-2">Cada vez que un trabajo de mantenimiento saca al jefe de Innovación de este proyecto.</p>
+          <p className="text-sm text-feisen-texto-2">Cada vez que un trabajo de mantenimiento saca al jefe de Innovación de este proyecto. Las horas corren solas las fechas del cronograma (días hábiles de {HORAS_DIA.toLocaleString('es-CO')} h).</p>
+          {diasCorridos > 0 && <p className="text-sm font-medium text-amber-700 mt-1">El cronograma ya corrió {diasCorridos} {diasCorridos === 1 ? 'día hábil' : 'días hábiles'} por estas interrupciones.</p>}
         </div>
         {total > 0 && (
           <div className="text-right">
@@ -788,13 +799,14 @@ function Cifra({ etiqueta, valor, contexto, rojo }) {
 
 // Cronograma editable: cada fase en dos líneas (qué se entrega / fechas y cumplimiento) para que
 // quepa sin cortar textos, también en celular.
-function FasesCronograma({ fases, setFila, quitar }) {
+function FasesCronograma({ fases, ajustadas, setFila, quitar }) {
   if (!(fases || []).length) return null
   const cambiar = (i, campo) => e => setFila('fases', i, campo, e.target.value)
   return (
     <div className="border border-feisen-borde rounded-lg divide-y divide-feisen-borde-suave">
       {fases.map((f, i) => {
-        const e = estadoFase(f)
+        const aj = ajustadas?.[i] || f
+        const e = estadoFase(aj)
         return (
           <div key={i} className="px-3 py-3 space-y-2">
             <div className="grid grid-cols-1 sm:grid-cols-[1fr_1.4fr_1fr_40px] gap-2 items-center">
@@ -812,6 +824,11 @@ function FasesCronograma({ fases, setFila, quitar }) {
               ))}
               <span className={`justify-self-start sm:justify-self-end self-center rounded-md px-2 py-1 text-xs font-medium whitespace-nowrap ${ESTADOS_FASE[e.clave].clase}`}>{textoEstadoFase(e)}</span>
             </div>
+            {aj.dias_mantenimiento > 0 && (
+              <p className="text-xs text-amber-700">
+                Por mantenimiento ({aj.horas_mantenimiento.toLocaleString('es-CO', { maximumFractionDigits: 1 })} h) corre {aj.dias_mantenimiento} {aj.dias_mantenimiento === 1 ? 'día hábil' : 'días hábiles'}: queda del {fechaCortaFase(aj.inicio)} al {fechaCortaFase(aj.fin)}.
+              </p>
+            )}
             <div className="sm:hidden flex justify-end"><BotonQuitar onClick={() => quitar('fases', i)} /></div>
           </div>
         )
