@@ -3153,7 +3153,7 @@ Pedido de Angie: lo que sale de la fundición de aluminio (poleas de la coquilla
 - **Gotcha:** el trigger `trg_of_sumar_produccion` solo actúa al insertar. Si se edita la cantidad de un registro hay que ajustar `items_of.producido` a mano.
 
 ## 2026-12-04 · Serial 215326050153: no aparece en la app ni en Odoo
-- Pedido de Angie. **App:** ni en `motor_seriales` ni en `movimientos.serial_motor` (tampoco con variantes). Los Good Year 7 HP más cercanos son 215326050140, 150159 y 150163.
+- Pedido de Angie. **App:** ni en `motor_seriales` ni en `movimientos.serial_motor` (tampoco con variantes). Los Good Year 7 HP más cercanos son 215326050140, 215326050159 y 215326050163.
 - **Odoo Feisen y FC:** `buscar-serial-odoo` redesplegada un momento y vuelta a dejar en 410. Buscó en facturas (nota, ref, origen y texto de líneas), pedidos de venta y de compra con sus líneas, lotes, remisiones y mensajes del chatter. Lo hizo con el serial completo, con «26050153» y con variantes mal digitadas. **Cero resultados.**
 - **Control:** el serial conocido 215326050239 sí devolvió la CF6296, así que la búsqueda funciona.
 - La búsqueda ya **quedó guardada** en `supabase/functions/buscar-serial-odoo/busqueda.plantilla.txt`, así que ya no hay que reescribirla.
