@@ -1,0 +1,53 @@
+// PLANTILLA (no se despliega así): búsqueda de solo lectura de un serial de motor en Odoo Feisen y FC.
+// Para usarla: cambiar TERMINOS, copiarla como index.ts, desplegar, llamarla con la clave anon y volver a dejar el stub 410.
+const ODOO: Record<string, { url: string; db: string; secreto: string }> = {
+  feisen: { url: 'https://construequiposfranco.odoo.com', db: 'snva-proyectos-master-construequipos-main-28681200', secreto: 'ODOO_FEISEN_APIKEY' },
+  fc: { url: 'https://fc-sas.odoo.com', db: 'fc-sas', secreto: 'ODOO_FC_APIKEY' },
+}
+const TERMINOS = ['215326050153']
+
+async function odoo(cfg: { url: string; db: string }, clave: string, modelo: string, cuerpo: unknown) {
+  const res = await fetch(`${cfg.url}/json/2/${modelo}/search_read`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', 'Authorization': `bearer ${clave}`, 'X-Odoo-Database': cfg.db },
+    body: JSON.stringify(cuerpo),
+  })
+  const txt = await res.text()
+  if (!res.ok) throw new Error(`${res.status}: ${txt.slice(0, 200)}`)
+  return JSON.parse(txt)
+}
+
+const corto = (v: unknown) => typeof v === 'string' ? v.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').slice(0, 400) : v
+
+const BUSQUEDAS = (t: string) => [
+  ['account.move', ['|', '|', '|', ['narration', 'ilike', t], ['ref', 'ilike', t], ['name', 'ilike', t], ['invoice_origin', 'ilike', t]],
+    ['name', 'move_type', 'state', 'partner_id', 'invoice_date', 'date', 'ref', 'invoice_origin', 'narration', 'amount_total']],
+  ['account.move.line', [['name', 'ilike', t]], ['move_name', 'date', 'partner_id', 'product_id', 'name', 'quantity', 'parent_state']],
+  ['sale.order', ['|', '|', ['note', 'ilike', t], ['client_order_ref', 'ilike', t], ['origin', 'ilike', t]], ['name', 'state', 'partner_id', 'date_order', 'client_order_ref', 'note']],
+  ['sale.order.line', [['name', 'ilike', t]], ['order_id', 'product_id', 'name', 'product_uom_qty']],
+  ['purchase.order', ['|', ['note', 'ilike', t], ['partner_ref', 'ilike', t]], ['name', 'state', 'partner_id', 'date_order', 'partner_ref', 'note']],
+  ['purchase.order.line', [['name', 'ilike', t]], ['order_id', 'product_id', 'name', 'product_qty']],
+  ['stock.lot', [['name', 'ilike', t]], ['name', 'product_id', 'create_date']],
+  ['stock.picking', ['|', ['note', 'ilike', t], ['origin', 'ilike', t]], ['name', 'state', 'partner_id', 'scheduled_date', 'origin', 'note']],
+  ['mail.message', [['body', 'ilike', t]], ['model', 'res_id', 'record_name', 'date', 'body']],
+]
+
+Deno.serve(async () => {
+  const salida: Record<string, unknown> = {}
+  for (const [empresa, cfg] of Object.entries(ODOO)) {
+    const clave = Deno.env.get(cfg.secreto)
+    if (!clave) { salida[empresa] = { error: 'sin clave' }; continue }
+    const r: Record<string, unknown> = {}
+    for (const t of TERMINOS) {
+      for (const [modelo, domain, fields] of BUSQUEDAS(t)) {
+        try {
+          const filas = await odoo(cfg, clave, modelo as string, { domain, fields, limit: 30 })
+          if (filas.length) r[`${modelo} «${t}»`] = filas.map((f: Record<string, unknown>) =>
+            Object.fromEntries(Object.entries(f).map(([k, v]) => [k, corto(v)])))
+        } catch (e) { r[`${modelo} «${t}» ERROR`] = String(e).slice(0, 200) }
+      }
+    }
+    salida[empresa] = r
+  }
+  return new Response(JSON.stringify(salida), { headers: { 'Content-Type': 'application/json' } })
+})
