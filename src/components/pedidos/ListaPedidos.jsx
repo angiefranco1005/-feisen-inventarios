@@ -16,7 +16,7 @@ import { habilesEntre, hoyColombia, diaColombia } from '../../utils/diasHabiles'
 import { exportarOrdenCompraPDF, calcularTotalesOC } from '../../utils/exportOrdenCompraPDF'
 import { fetchAllPages } from '../../utils/fetchAllPages'
 import { siguienteNumero } from '../../utils/siguienteNumero'
-import { CAT_PRODUCTO_MECANIZADO_ID, CAT_ALUMINIO_MECANIZADO_ID } from '../../utils/bodegasCatalogo'
+import { CAT_PRODUCTO_MECANIZADO_ID, esAluminioMecanizado } from '../../utils/bodegasCatalogo'
 import ModalEvaluarProveedor from './ModalEvaluarProveedor'
 import { esBodegaMotores, ajustarSeriales, problemaSeriales, serialesYaEnBodega, CamposSerial } from '../shared/seriales'
 
@@ -599,11 +599,12 @@ export default function ListaPedidos() {
     const verTodo = esAdmin || esLogistica || esConsultor
     // Catálogo paginado: el servidor corta a 1.000 filas y el catálogo ya tiene más de 1.500 productos
     const prodsQ = fetchAllPages((d, h) => {
-      let q = supabase.from('items').select('id, nombre, unidad_medida').eq('activo', true)
+      let q = supabase.from('items').select('id, nombre, unidad_medida, categoria_id').eq('activo', true)
         .order('nombre').order('id').range(d, h)
       if (bodegasOperacion) q = q.in('bodega_id', bodegasOperacion)
-      // Mecanizados no pide lo que produce (producto mecanizado y aluminio mecanizado)
-      if (rolEfectivo === 'JEFE_MECANIZADOS') q = q.not('categoria_id', 'in', `(${CAT_PRODUCTO_MECANIZADO_ID},${CAT_ALUMINIO_MECANIZADO_ID})`)
+      // Mecanizados no pide lo que produce (producto mecanizado; el aluminio "- MECANIZADO" se quita abajo,
+      // porque desde el 05/12/2026 comparte categoría con el aluminio sin mecanizar)
+      if (rolEfectivo === 'JEFE_MECANIZADOS') q = q.not('categoria_id', 'in', `(${CAT_PRODUCTO_MECANIZADO_ID})`)
       return q
     })
 
@@ -629,7 +630,7 @@ export default function ListaPedidos() {
       ocQ,
     ])
     setPedidos(peds || [])
-    setProductos(prods || [])
+    setProductos((prods || []).filter(p => !(rolEfectivo === 'JEFE_MECANIZADOS' && esAluminioMecanizado(p))))
     setOrdenesCompra(ocs || [])
     if (puedeVerDetalleOC) {
       const { data: evs } = await supabase.from('proveedor_evaluaciones').select('orden_compra_id')

@@ -9,7 +9,7 @@ import { coincideBusqueda } from '../../utils/busqueda'
 import { EncabezadoPagina, ChipBodega, Contador, useAviso, useAtajoBuscar } from '../shared/ui'
 import { fetchAllPages } from '../../utils/fetchAllPages'
 import { siguienteNumero } from '../../utils/siguienteNumero'
-import { nombreBodega, CATEGORIAS_MECANIZABLES, CAT_PRODUCTO_MECANIZADO_ID, CAT_ALUMINIO_MECANIZADO_ID, categoriaMecanizadaDe } from '../../utils/bodegasCatalogo'
+import { nombreBodega, esMecanizable, CAT_PRODUCTO_MECANIZADO_ID, CAT_ALUMINIO_MECANIZADOS_ID, categoriaMecanizadaDe } from '../../utils/bodegasCatalogo'
 import SelectorOperarios, { unirOperarios } from './SelectorOperarios'
 import { useUnaVez } from '../../hooks/useUnaVez'
 
@@ -97,7 +97,7 @@ export default function RegistroMecanizado() {
         .order('nombre').order('id').range(d, h))
       if (error) throw error
 
-      const mecanizables = (rawItems || []).filter(i => CATEGORIAS_MECANIZABLES.has(i.categoria_id))
+      const mecanizables = (rawItems || []).filter(esMecanizable)
 
       // El stock disponible sale de la tabla `stock` (la misma que ven Inicio,
       // Inventario y Reportes), no de sumar movimientos: sumar movimientos no
@@ -109,7 +109,7 @@ export default function RegistroMecanizado() {
           .order('item_id').range(d, h)),
         fetchAllPages((d, h) => supabase.from('items')
           .select('id, nombre, activo, categoria_id')
-          .in('categoria_id', [CAT_PRODUCTO_MECANIZADO_ID, CAT_ALUMINIO_MECANIZADO_ID])
+          .in('categoria_id', [CAT_PRODUCTO_MECANIZADO_ID, CAT_ALUMINIO_MECANIZADOS_ID])
           .order('id').range(d, h)),
       ])
       if (eM) throw eM
@@ -118,7 +118,7 @@ export default function RegistroMecanizado() {
       const stockPorItem = {}
       for (const r of stockRows || []) stockPorItem[r.item_id] = Number(r.cantidad_actual ?? 0)
 
-      // Clave = categoría destino + nombre (el aluminio busca su "- MECANIZADO" solo en aluminio mecanizado).
+      // Clave = categoría destino + nombre (el aluminio busca su "- MECANIZADO" en ALUMINIO - MECANIZADOS).
       // Si hay varios con el mismo nombre, gana el activo
       const dest = {}
       for (const d of destCat || []) {
@@ -163,7 +163,7 @@ export default function RegistroMecanizado() {
   // Problema de una fila: falta el producto destino, está inactivo o no alcanza el stock
   const problemaDe = l => {
     const d = destinoDe(l)
-    if (!d) return `No existe «${nombreDestino(l.nombre)}». Créalo en Productos (categoría ${categoriaMecanizadaDe(l.categoriaId) === CAT_ALUMINIO_MECANIZADO_ID ? 'aluminio mecanizado' : 'producto mecanizado'}) antes de guardar.`
+    if (!d) return `No existe «${nombreDestino(l.nombre)}». Créalo en Productos (categoría ${categoriaMecanizadaDe(l.categoriaId) === CAT_ALUMINIO_MECANIZADOS_ID ? 'ALUMINIO - MECANIZADOS' : 'producto mecanizado'}) antes de guardar.`
     if (!d.activo) return `«${d.nombre}» está inactivo. Actívalo en Productos antes de guardar.`
     const n = parseFloat(l.cantidad) || 0
     if (n <= 0) return 'La cantidad debe ser mayor a 0.'

@@ -92,7 +92,12 @@ export const RENGLONES = [
       'MECANIZADOS|ACEROS - MECANIZADOS',
       'MECANIZADOS|FUNDICIÓN - MECANIZADOS',
       'MECANIZADOS|FERRETERIA - MECANIZADOS',
-      // Angie, 24/11/2026: el aluminio en Mecanizados se cuenta como el hierro
+      // Angie, 24/11/2026: el aluminio en Mecanizados se cuenta como el hierro.
+      // Desde el 05/12/2026 es una sola categoría (ALUMINIO - MECANIZADOS) y finanzas_inventario()
+      // la parte en dos por el sufijo "- MECANIZADO" del nombre. La clave sin partir queda aquí
+      // por si la función de la base todavía no la parte.
+      'MECANIZADOS|ALUMINIO - MECANIZADOS (sin mecanizar)',
+      'MECANIZADOS|ALUMINIO - MECANIZADOS',
       'MECANIZADOS|ALUMINIO SIN MECANIZAR - MECANIZADOS',
     ],
   },
@@ -121,7 +126,7 @@ export const RENGLONES = [
   },
   {
     id: 'material_mecanizado', tipo: 'proceso', nombre: 'Material mecanizado',
-    claves: ['MECANIZADOS|PRODUCTO MECANIZADO - MECANIZADOS', 'MECANIZADOS|ALUMINIO MECANIZADO - MECANIZADOS'],
+    claves: ['MECANIZADOS|PRODUCTO MECANIZADO - MECANIZADOS', 'MECANIZADOS|ALUMINIO - MECANIZADOS (mecanizado)', 'MECANIZADOS|ALUMINIO MECANIZADO - MECANIZADOS'],
   },
 
   // ── Producto terminado y mercancía ──

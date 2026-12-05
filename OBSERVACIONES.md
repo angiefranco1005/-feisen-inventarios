@@ -3198,3 +3198,11 @@ Pedido de Angie: lo que sale de la fundición de aluminio (poleas de la coquilla
   - Crea la función SECURITY DEFINER `vincular_hierro_fundida`, solo para ADMIN y JEFE_FUNDICION. Solo cambia la referencia de la salida de hierro `FUN-xxxx` y no mueve stock. La edición de movimientos es solo de ADMIN, por eso hace falta la función.
 - **Ojo, punto de partida:** al 04/12 el sistema dice 16.865 kg de hierro en Fundición, y Angie aún no sabe si es real. Si no lo es, la primera fundida absorbe la diferencia. Lo ideal es pesar todo el hierro antes y ajustarlo con Inventario físico.
 - **Gotcha:** el cálculo supone que, entre el pesaje y el registro, no se registra ninguna otra entrada ni salida de hierro. Si llegó hierro ese día, hay que registrar primero la entrada.
+
+## 2026-12-05 · Mecanizados: una sola categoría de aluminio
+- Pedido de Angie, con su OK al SQL. «ALUMINIO SIN MECANIZAR - MECANIZADOS» (`120db66d…`) pasó a llamarse **ALUMINIO - MECANIZADOS**. Recibió los 49 «… - MECANIZADO» de «ALUMINIO MECANIZADO - MECANIZADOS» (`447d16ee…`), que se borró. Quedan 98 productos; ninguno tenía existencias. SQL en `supabase/migraciones/2026-12-05_aluminio_mecanizados_una_categoria.sql`.
+- **Gotcha:** ahora lo único que separa el aluminio mecanizado del que falta por mecanizar es el **sufijo « - MECANIZADO» del nombre**. Lo hacen `esNombreMecanizado` y `esAluminioMecanizado` en `bodegasCatalogo.js`, que cambia `CAT_ALUMINIO_SIN_MECANIZAR_ID` y `CAT_ALUMINIO_MECANIZADO_ID` por `CAT_ALUMINIO_MECANIZADOS_ID`.
+  - **Registrar mecanizado:** con `esMecanizable` no ofrece lo que ya está mecanizado. El destino se busca en la misma categoría.
+  - **Pedidos:** al JEFE_MECANIZADOS se le quita el aluminio « - MECANIZADO» en el cliente.
+  - **Balance:** `inventarioBalance.js` espera las claves «ALUMINIO - MECANIZADOS (sin mecanizar)» → Mecanizados (prima) y «(mecanizado)» → Material mecanizado (proceso). Para que salgan partidas, `finanzas_inventario()` tiene que partir esa categoría por el sufijo. Mientras no lo haga, la clave sin partir cae en Mecanizados (prima).
+- Si se crea un producto de aluminio nuevo en Mecanizados, el mecanizado tiene que llamarse igual + « - MECANIZADO», o Registrar mecanizado no lo encuentra.
