@@ -519,8 +519,11 @@ export function calcularMesHistorico(mes, centroId = null) {
 
   const transfHierro = porCentro.construequipos?.transf_hierro || 0
   const transfAluminio = porCentro.construequipos?.transf_aluminio || 0
-  // En Construequipos las piezas recibidas se suman a su materia prima, igual que en la vista del mes
-  const transfRecibidas = centro?.id === 'construequipos' ? transfHierro + transfAluminio : 0
+  // Las piezas recibidas, igual que en `calcularMes`: siempre el total, mire uno el consolidado o un
+  // centro. Solo se suman a la materia prima cuando la vista es Construequipos (ver `valorFila`).
+  // Antes esto quedaba en cero fuera de Construequipos y el renglón de transferencias internas de la
+  // tabla del año salía vacío de enero a septiembre, los meses que vienen del Excel.
+  const transfRecibidas = transfHierro + transfAluminio
 
   const valorEmpresa = (filaId, emp) => dato(filaId, emp)
   const valorFila = filaId => {
