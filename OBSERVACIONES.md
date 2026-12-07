@@ -3206,3 +3206,8 @@ Pedido de Angie: lo que sale de la fundición de aluminio (poleas de la coquilla
   - **Pedidos:** al JEFE_MECANIZADOS se le quita el aluminio « - MECANIZADO» en el cliente.
   - **Balance:** `inventarioBalance.js` espera las claves «ALUMINIO - MECANIZADOS (sin mecanizar)» → Mecanizados (prima) y «(mecanizado)» → Material mecanizado (proceso). Para que salgan partidas, `finanzas_inventario()` tiene que partir esa categoría por el sufijo. Mientras no lo haga, la clave sin partir cae en Mecanizados (prima). **Angie decidió dejar ese cambio para después (05/12/2026)**: hoy no hay existencias de aluminio en Mecanizados, así que no afecta ninguna cifra. Hay que hacerlo antes de que haya existencias.
 - Si se crea un producto de aluminio nuevo en Mecanizados, el mecanizado tiene que llamarse igual + « - MECANIZADO», o Registrar mecanizado no lo encuentra.
+
+## 2026-12-07 — Precios de las piezas de aluminio en Almacén
+- Con la lista de precios de Angie (poleas por referencia, tambor, tambor lite, volante, zapatas) se pusieron precios a las 10 piezas "AL" activas de POLEAS - ALMACEN (estaban en $0). SQL en `supabase/migraciones/2026-12-07_precios_aluminio_almacen.sql`.
+- Equivalencias: TAMBOR = TAMBOR GRANDE AL, TAMBOR LITE = TAMBOR PEQUEÑO AL; POLEA 18X1 AL tomó el precio de la 18X1B; las dos zapatas AL (grande y pequeña) quedaron con el único precio "ZAPATAS" ($17.250), decisión de Angie.
+- Ojo: en la lista la 14X1 ($40.250) es más barata que la 12X1 ($43.355); se dejó tal cual. Las poleas HR (hierro) y el lingote no venían en la lista.
