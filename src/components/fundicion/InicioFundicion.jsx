@@ -1,11 +1,12 @@
 import { useEffect, useMemo, useState } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { useNavigate, useSearchParams } from 'react-router-dom'
 import { useAuth } from '../../contexts/AuthContext'
 import Spinner from '../shared/Spinner'
 import { Segmentado } from '../shared/ui'
 import { Flame, ShieldAlert, AlertTriangle, RefreshCw } from '../shared/iconos'
 import DashboardLogistica from '../logistica/Dashboard'
 import { cargarDatosFundicion, resumenFundicion } from './indicadoresFundicion'
+import AnaliticaFundicion from './AnaliticaFundicion'
 
 // Inicio del jefe de Fundición (Julián Acuña), pedido de Angie para los KPIs 2027
 // (2026-11-20): merma de hierro y piezas no conformes con su motivo, del mes y del año.
@@ -73,6 +74,10 @@ export default function InicioFundicion() {
   const [datos, setDatos] = useState(null)
   const [error, setError] = useState(null)
   const [vistaMotivos, setVistaMotivos] = useState('mes')
+  // Pestañas del Inicio (09/12/2026): la Analítica de Fundición vive aquí, como en el Inicio de gerencia
+  const [params, setParams] = useSearchParams()
+  const pestana = params.get('vista') === 'analitica' ? 'analitica' : 'inicio'
+  const elegirPestana = v => setParams(prev => { const n = new URLSearchParams(prev); if (v === 'inicio') n.delete('vista'); else n.set('vista', v); return n }, { replace: true })
 
   async function cargar() {
     setError(null); setDatos(null)
@@ -102,10 +107,23 @@ export default function InicioFundicion() {
           <h1 className="text-xl font-semibold text-feisen-texto">{saludo}, {perfil?.nombre?.split(' ')[0]}</h1>
           <p className="text-sm text-feisen-texto-2 mt-0.5">Fundición · indicadores de {nombreMes} y del año {anio}</p>
         </div>
-        <button type="button" onClick={cargar} className="inline-flex items-center gap-1.5 text-sm text-feisen-azul min-h-[40px] px-2">
-          <RefreshCw size={15} /> Actualizar
-        </button>
+        {pestana === 'inicio' && (
+          <button type="button" onClick={cargar} className="inline-flex items-center gap-1.5 text-sm text-feisen-azul min-h-[40px] px-2">
+            <RefreshCw size={15} /> Actualizar
+          </button>
+        )}
       </div>
+
+      <div role="tablist" aria-label="Vista" className="flex gap-1 border-b border-feisen-borde">
+        {[{ id: 'inicio', texto: 'Inicio' }, { id: 'analitica', texto: 'Analítica' }].map(v => (
+          <button key={v.id} type="button" role="tab" aria-selected={pestana === v.id} onClick={() => elegirPestana(v.id)}
+            className={`px-3 py-2 text-[13.5px] -mb-px border-b-2 transition-colors ${pestana === v.id ? 'border-feisen-azul text-feisen-azul font-semibold' : 'border-transparent text-feisen-texto-2 hover:text-feisen-texto'}`}>
+            {v.texto}
+          </button>
+        ))}
+      </div>
+
+      {pestana === 'analitica' ? <AnaliticaFundicion enInicio /> : <>
 
       {error && (
         <div className="bg-feisen-rojo-suave text-feisen-rojo rounded-xl px-4 py-3 text-sm flex items-center justify-between gap-3">
@@ -171,13 +189,14 @@ export default function InicioFundicion() {
 
           <div className="flex flex-wrap gap-2">
             <button type="button" onClick={() => navigate('/recogida')} className="min-h-[44px] px-4 rounded-lg bg-feisen-azul text-white text-sm font-semibold">Registrar recogida</button>
-            <button type="button" onClick={() => navigate('/analitica/fundicion')} className="min-h-[44px] px-4 rounded-lg border border-feisen-borde bg-white text-sm font-medium text-feisen-texto">Ver analítica completa</button>
+            <button type="button" onClick={() => elegirPestana('analitica')} className="min-h-[44px] px-4 rounded-lg border border-feisen-borde bg-white text-sm font-medium text-feisen-texto">Ver analítica completa</button>
             <button type="button" onClick={() => navigate('/calidad')} className="min-h-[44px] px-4 rounded-lg border border-feisen-borde bg-white text-sm font-medium text-feisen-texto">Ir a Calidad</button>
           </div>
         </>
       )}
 
       <DashboardLogistica sinSaludo />
+      </>}
     </div>
   )
 }

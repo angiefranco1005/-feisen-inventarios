@@ -96,7 +96,9 @@ const PERIODOS = [
 ]
 const OPCIONES_PERIODO = PERIODOS.map(p => ({ valor: p.dias, texto: p.label }))
 
-export default function AnaliticaFundicion() {
+// enInicio (09/12/2026): se muestra como pestaña del Inicio (gerencia y Jefe de Fundición), como las
+// analíticas de los demás módulos; sin encabezado de página ni margen propio.
+export default function AnaliticaFundicion({ enInicio = false }) {
   const [periodo,      setPeriodo]      = useState(30)
   const [cargando,     setCargando]     = useState(true)
   const [ordenes,      setOrdenes]      = useState([])
@@ -276,9 +278,9 @@ export default function AnaliticaFundicion() {
   const ordenesAltas = stats.mermasPorOrden.filter(m => m.pctMerma > 20).length
 
   return (
-    <div className="p-4 max-w-3xl mx-auto space-y-5 pb-20">
+    <div className={enInicio ? 'max-w-3xl space-y-5' : 'p-4 max-w-3xl mx-auto space-y-5 pb-20'}>
 
-      <EncabezadoPagina modulo="Fundición" titulo="Analítica de fundición"
+      <EncabezadoPagina modulo={enInicio ? null : 'Fundición'} titulo={enInicio ? null : 'Analítica de fundición'}
         subtitulo="Merma, producción por moldeador, piezas y materiales de las órdenes de moldeo completadas">
         <button
           type="button"

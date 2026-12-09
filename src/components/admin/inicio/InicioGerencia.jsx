@@ -11,6 +11,7 @@ import InformeSinRotacion from './InformeSinRotacion'
 import DashboardLogistica from '../../logistica/Dashboard'
 import IndicadoresLogistica from './IndicadoresLogistica'
 import MotoresOF from '../../logistica/MotoresOF'
+import AnaliticaFundicion from '../../fundicion/AnaliticaFundicion'
 
 // Inicio de gerencia: une el antiguo Inicio y Analítica, por pestañas para no llenar la
 // pantalla (2026-11-04): cada módulo tiene su pestaña (Ventas = dashboard de Odoo, Pedidos OF =
@@ -25,6 +26,8 @@ const VISTAS = [
   { id: 'inventarios', texto: 'Inventarios' },
   { id: 'logistica',   texto: 'Logística' },
   { id: 'produccion',  texto: 'Producción' },
+  // Analítica de Fundición (09/12/2026): en el Inicio como las demás, ya no en el menú
+  { id: 'fundicion',   texto: 'Fundición' },
   { id: 'personas',    texto: 'RRHH' },
 ]
 // Inicio de Logística (Efraín, 2026-11-20): su inicio de siempre + Inventarios y Logística de gerencia
@@ -315,6 +318,7 @@ export default function InicioGerencia({ modo = 'gerencia' }) {
 
       {vista === 'ventas' && <DashboardVentas />}
       {vista === 'of' && <DashboardOF />}
+      {vista === 'fundicion' && <AnaliticaFundicion enInicio />}
 
       {informe && <InformeSinRotacion bodegas={bodegas} bodega={bodRotSel} onBodega={setBodRot} onVolver={() => abrirInforme(false)} />}
 

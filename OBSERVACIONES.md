@@ -3231,3 +3231,11 @@ Pedido de Angie: lo que sale de la fundición de aluminio (poleas de la coquilla
   - Si se intenta eliminar una máquina ya usada en órdenes de moldeo, avisa que hay que desactivarla.
 - La pestaña Fundición solo ofrece piezas de categoría MATERIAL FUNDIDO HIERRO. Las 69 filas del BOM eran de esa categoría.
 - Los paquetes de Fundición no aparecen en las salidas de Fundición: `usaPaquetes` excluye Fundición, igual que antes.
+
+## 2026-12-09 · La Analítica de Fundición pasa al Inicio
+- Pedido de Angie: que esté en el Inicio como las demás analíticas (Ventas y Pedidos OF ya viven como pestañas del Inicio).
+- **Inicio de gerencia (ADMIN):** nueva pestaña **Fundición**, entre Producción y RRHH, con la analítica completa (`<AnaliticaFundicion enInicio />`).
+- **Inicio del Jefe de Fundición:** dos pestañas, **Inicio** (sus indicadores de siempre) y **Analítica**. La pestaña queda en la URL (`?vista=analitica`). "Ver analítica completa" ahora cambia de pestaña.
+- **Menú:** se quitó "Analítica" del grupo Fundición, tanto para ADMIN como para el Jefe de Fundición. La ruta `/analitica/fundicion` sigue funcionando por si alguien la tiene guardada.
+- `AnaliticaFundicion` recibe `enInicio`: sin título de página ni márgenes propios.
+- `EncabezadoPagina` (ui.jsx) ya no dibuja un `<h1>` vacío cuando no recibe título.

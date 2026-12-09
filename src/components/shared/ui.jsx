@@ -9,7 +9,7 @@ export function EncabezadoPagina({ modulo, titulo, subtitulo, children }) {
     <div className="flex flex-wrap items-end justify-between gap-3">
       <div className="min-w-0">
         {modulo && <p className="text-xs text-gray-400">{modulo}</p>}
-        <h1 className="text-xl font-semibold text-feisen-texto">{titulo}</h1>
+        {titulo && <h1 className="text-xl font-semibold text-feisen-texto">{titulo}</h1>}
         {subtitulo && <div className="text-sm text-feisen-texto-2 mt-0.5">{subtitulo}</div>}
       </div>
       {children && <div className="flex items-center gap-2">{children}</div>}

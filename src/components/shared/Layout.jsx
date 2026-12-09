@@ -50,7 +50,6 @@ const NAV_ADMIN = [
   { to: '/recogida',                          icon: TrayArrowDown,    label: 'Recogida',           modulo: 'Fundición' },
   { to: '/coquillada',                        icon: Disc,             label: 'Coquillada',         modulo: 'Fundición' },
   { to: '/nomina/fundicion',                  icon: Money, label: 'Nómina',             modulo: 'Fundición' },
-  { to: '/analitica/fundicion',               icon: ChartLine,        label: 'Analítica',          modulo: 'Fundición' },
   { to: '/reportes/balance-hierro',           icon: Scale,           label: 'Balance de hierro',  modulo: 'Fundición' },
   { to: '/reportes/ventas-internas-fundicion', icon: Invoice,        label: 'Ventas internas',    modulo: 'Fundición' },
   { to: '/ensamble',                          icon: ClipboardList,   label: 'Planillas',          modulo: 'Producción y Ensamble' },
@@ -117,7 +116,6 @@ const NAV_JEFE_FUNDICION = [
   { to: '/recogida',                       icon: TrayArrowDown,     label: 'Recogida',  grupo: 'Fundición' },
   { to: '/coquillada',                     icon: Disc,              label: 'Coquillada', grupo: 'Fundición' },
   { to: '/nomina/fundicion',               icon: Money,  label: 'Nómina',    grupo: 'Fundición' },
-  { to: '/analitica/fundicion',            icon: ChartLine,         label: 'Analítica', grupo: 'Fundición' },
   { to: '/mecanizados/paquetes',           icon: TreeStructure,          label: 'BOM',       grupo: 'Fundición' }, // Paquetes de Fundición = máquinas del BOM
 ]
 
