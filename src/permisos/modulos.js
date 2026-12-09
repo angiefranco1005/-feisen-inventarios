@@ -91,7 +91,7 @@ export const PERMISOS_INICIALES = {
   LOGISTICA:        { ...BASE_INVENTARIO, pedidos: 'todo', ordenes_compra: 'todo' },
   ALMACENISTA:      { ...BASE_INVENTARIO },
   OPERARIO:         { ...BASE_INVENTARIO },
-  JEFE_FUNDICION:   { ...BASE_INVENTARIO, transferencias: 'registra', mantenimiento: 'registra', fundicion: 'todo' },
+  JEFE_FUNDICION:   { ...BASE_INVENTARIO, transferencias: 'registra', mantenimiento: 'registra', fundicion: 'todo', paquetes: 'todo' }, // paquetes: el BOM de Fundición (09/12/2026)
   JEFE_MECANIZADOS: { ...BASE_INVENTARIO, transferencias: 'registra', mantenimiento: 'registra', mecanizados: 'todo' },
   JEFE_ENSAMBLE:    { ...BASE_INVENTARIO, mantenimiento: 'registra', ensamble: 'todo' },
   CONSULTOR:        { historial: 've', manuales: 've' },

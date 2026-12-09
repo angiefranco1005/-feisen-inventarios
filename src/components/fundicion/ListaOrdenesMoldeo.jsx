@@ -224,7 +224,7 @@ export default function ListaOrdenesMoldeo() {
           ),
           ordenes_moldeo_maquinas(
             cantidad_maquinas,
-            maquinas_fundicion(nombre)
+            paquetes(nombre)
           )
         `)
         .order('created_at', { ascending: false })
@@ -688,7 +688,7 @@ export default function ListaOrdenesMoldeo() {
     const texto = [
       numOrden(o.numero), String(o.numero), fmtFecha(o.fecha),
       ...(o.ordenes_moldeo_piezas || []).map(p => `${p.items?.nombre || ''} ${p.asignado_a || ''}`),
-      ...(o.ordenes_moldeo_maquinas || []).map(m => m.maquinas_fundicion?.nombre || ''),
+      ...(o.ordenes_moldeo_maquinas || []).map(m => m.paquetes?.nombre || ''),
     ].join(' ')
     return coincideBusqueda(texto, busqueda)
   }
@@ -731,7 +731,7 @@ export default function ListaOrdenesMoldeo() {
     const r          = resumenOrden(orden, avancesData[orden.id] || {}, stockData[orden.id] || {})
     const dias       = diasDesde(orden.fecha)
     const textoMaq   = maquinas.length > 0
-      ? maquinas.map(m => `${m.cantidad_maquinas} × ${m.maquinas_fundicion?.nombre || '—'}`).join(', ')
+      ? maquinas.map(m => `${m.cantidad_maquinas} × ${m.paquetes?.nombre || '—'}`).join(', ')
       : 'Piezas sueltas'
     const activa = expandido === orden.id
     return (
@@ -1104,7 +1104,7 @@ export default function ListaOrdenesMoldeo() {
             <div className="flex flex-wrap gap-1.5">
               {maquinas.map((m, i) => (
                 <span key={i} className="bg-feisen-azul-suave text-feisen-azul text-xs font-medium px-2 py-0.5 rounded-md tabular-nums">
-                  {m.cantidad_maquinas} × {m.maquinas_fundicion?.nombre}
+                  {m.cantidad_maquinas} × {m.paquetes?.nombre}
                 </span>
               ))}
             </div>

@@ -213,7 +213,8 @@ export default function CrearOrdenMoldeo() {
 
   async function cargar() {
     const [{ data: maq }, { data: bod }, { data: lastOrd }] = await Promise.all([
-      supabase.from('maquinas_fundicion').select('id, nombre').eq('activo', true).order('nombre'),
+      // Máquinas = paquetes de la bodega Fundición (el BOM vive en Inventario › Paquetes desde el 09/12/2026)
+      supabase.from('paquetes').select('id, nombre').eq('bodega_id', BODEGA_FUNDICION_ID).eq('activo', true).order('nombre'),
       supabase.from('bodegas').select('id').eq('id', BODEGA_FUNDICION_ID).maybeSingle(),
       supabase.from('ordenes_moldeo').select('numero').order('numero', { ascending: false }).limit(1).maybeSingle(),
     ])
@@ -242,12 +243,13 @@ export default function CrearOrdenMoldeo() {
       if (hayMaquinas) {
         const maqIds = Object.entries(cantidades).filter(([_, c]) => Number(c) > 0).map(([id]) => id)
         const { data: bom } = await supabase
-          .from('bom_maquina_piezas')
-          .select('maquina_id, item_id, cantidad_por_maquina, items(id, nombre, peso_unitario)')
-          .in('maquina_id', maqIds)
+          .from('paquete_items')
+          .select('paquete_id, item_id, cantidad, items(id, nombre, peso_unitario)')
+          .in('paquete_id', maqIds)
 
         const agregado = {}
-        for (const row of (bom || [])) {
+        for (const r of (bom || [])) {
+          const row = { maquina_id: r.paquete_id, item_id: r.item_id, cantidad_por_maquina: Number(r.cantidad) || 0, items: r.items }
           const cantMaq = Number(cantidades[row.maquina_id]) || 0
           if (!agregado[row.item_id]) {
             agregado[row.item_id] = {
@@ -676,7 +678,7 @@ export default function CrearOrdenMoldeo() {
                   <Factory size={28} className="mx-auto mb-2 text-gray-300" />
                   <p className="text-sm font-medium text-feisen-texto">No hay máquinas activas</p>
                   <p className="text-xs text-feisen-texto-2 mt-1 max-w-sm mx-auto">
-                    Créalas con su BOM en <Link to="/moldeo/catalogo" className="text-feisen-azul font-medium hover:underline">Catálogo BOM</Link>, o continúa y agrega piezas sueltas.
+                    Créalas con sus piezas en <Link to="/mecanizados/paquetes?bodega=fundicion" className="text-feisen-azul font-medium hover:underline">Paquetes › Fundición</Link>, o continúa y agrega piezas sueltas.
                   </p>
                 </div>
               ) : (

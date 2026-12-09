@@ -3211,3 +3211,23 @@ Pedido de Angie: lo que sale de la fundición de aluminio (poleas de la coquilla
 - Con la lista de precios de Angie (poleas por referencia, tambor, tambor lite, volante, zapatas) se pusieron precios a las 10 piezas "AL" activas de POLEAS - ALMACEN (estaban en $0). SQL en `supabase/migraciones/2026-12-07_precios_aluminio_almacen.sql`.
 - Equivalencias: TAMBOR = TAMBOR GRANDE AL, TAMBOR LITE = TAMBOR PEQUEÑO AL; POLEA 18X1 AL tomó el precio de la 18X1B; las dos zapatas AL (grande y pequeña) quedaron con el único precio "ZAPATAS" ($17.250), decisión de Angie.
 - Ojo: en la lista la 14X1 ($40.250) es más barata que la 12X1 ($43.355); se dejó tal cual. Las poleas HR (hierro) y el lingote no venían en la lista.
+
+## 2026-12-09 · El BOM de Fundición pasa a Paquetes (un solo lugar)
+- Pedido de Angie: el BOM de Fundición (máquinas y sus piezas fundidas) ahora se maneja desde **Inventario › Paquetes**, pestaña **Fundición**. Cada paquete es una máquina.
+- La pantalla BOM de Fundición se eliminó (`GestionBOM.jsx`).
+  - `/moldeo/catalogo` ahora redirige a `/mecanizados/paquetes?bodega=fundicion`.
+  - En el menú del Jefe de Fundición, "BOM" abre Paquetes.
+  - Angie entra por Inventarios › Paquetes.
+- **Migración** `supabase/migraciones/2026-12-09_bom_fundicion_a_paquetes.sql`:
+  - Copia cada máquina como paquete de la bodega Fundición **con el mismo id**, y sus piezas a `paquete_items`.
+  - La FK de `ordenes_moldeo_maquinas.maquina_id` pasa de `maquinas_fundicion` a `paquetes`. Las 32 filas siguen válidas sin tocarlas.
+  - Agrega `rol_permisos` JEFE_FUNDICION / paquetes = `todo`. La RLS lo limita a los paquetes de su bodega.
+  - `maquinas_fundicion` y `bom_maquina_piezas` **no se borran**: quedan como respaldo, sin uso.
+- **Código:**
+  - `CrearOrdenMoldeo` y `plantillaMoldeo` leen las máquinas de `paquetes` (bodega Fundición, activos) y su BOM de `paquete_items`.
+  - `ListaOrdenesMoldeo` y `RecogidaFundida` muestran el nombre de la máquina con `paquetes(nombre)`.
+- **Paquetes (todas las bodegas):**
+  - Ahora se puede **cambiar la cantidad** de una pieza ya agregada (el BOM lo permitía).
+  - Si se intenta eliminar una máquina ya usada en órdenes de moldeo, avisa que hay que desactivarla.
+- La pestaña Fundición solo ofrece piezas de categoría MATERIAL FUNDIDO HIERRO. Las 69 filas del BOM eran de esa categoría.
+- Los paquetes de Fundición no aparecen en las salidas de Fundición: `usaPaquetes` excluye Fundición, igual que antes.

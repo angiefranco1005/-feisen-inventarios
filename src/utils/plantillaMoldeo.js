@@ -244,8 +244,9 @@ export async function descargarPlantillaMoldeo() {
   const [rp, rm, rb, rmo] = await Promise.all([
     supabase.from('items').select('nombre, peso_unitario')
       .eq('bodega_id', BODEGA_FUNDICION_ID).eq('categoria_id', CAT_FUNDIDO_HIERRO_ID).eq('activo', true).order('nombre'),
-    supabase.from('maquinas_fundicion').select('id, nombre').eq('activo', true).order('nombre'),
-    supabase.from('bom_maquina_piezas').select('maquina_id, cantidad_por_maquina, items(nombre, peso_unitario)'),
+    // Máquinas y su BOM = paquetes de la bodega Fundición (desde el 09/12/2026)
+    supabase.from('paquetes').select('id, nombre').eq('bodega_id', BODEGA_FUNDICION_ID).eq('activo', true).order('nombre'),
+    supabase.from('paquete_items').select('maquina_id:paquete_id, cantidad_por_maquina:cantidad, items(nombre, peso_unitario)'),
     supabase.rpc('moldeadores_fundicion'),
   ])
   if (rp.error) throw rp.error

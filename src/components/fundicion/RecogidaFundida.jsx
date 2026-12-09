@@ -120,7 +120,7 @@ export default function RecogidaFundida() {
     `
     const [{ data: ords }, { data: comps }, { data: funs }] = await Promise.all([
       supabase.from('ordenes_moldeo')
-        .select(`id, numero, fecha, estado, ordenes_moldeo_piezas(${piezasSelect}), ordenes_moldeo_maquinas(cantidad_maquinas, maquinas_fundicion(nombre))`)
+        .select(`id, numero, fecha, estado, ordenes_moldeo_piezas(${piezasSelect}), ordenes_moldeo_maquinas(cantidad_maquinas, paquetes(nombre))`)
         .eq('estado', 'pendiente')
         .order('fecha', { ascending: false }),
       supabase.from('ordenes_moldeo')

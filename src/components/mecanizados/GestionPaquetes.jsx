@@ -1,8 +1,9 @@
 import { useState, useEffect, useRef } from 'react'
+import { useSearchParams } from 'react-router-dom'
 import { supabase } from '../../lib/supabase'
 import { useAuth } from '../../contexts/AuthContext'
 import { ChevronDown, ChevronUp, Plus, Trash2, Pencil, Check, X, Boxes } from '../shared/iconos'
-import { BODEGA_MECANIZADOS_ID, BODEGA_ALMACEN_ID, CAT_PRODUCTO_MECANIZADO_ID } from '../../utils/bodegasCatalogo'
+import { BODEGA_MECANIZADOS_ID, BODEGA_ALMACEN_ID, BODEGA_FUNDICION_ID, CAT_PRODUCTO_MECANIZADO_ID, CAT_FUNDIDO_HIERRO_ID } from '../../utils/bodegasCatalogo'
 import { fetchAllPages } from '../../utils/fetchAllPages'
 import { coincideBusqueda } from '../../utils/busqueda'
 
@@ -13,6 +14,10 @@ const BODEGAS_PAQUETES = [
     ayuda: 'Solo piezas de categoría "Producto Mecanizado" en la bodega de Mecanizados.' },
   { id: BODEGA_ALMACEN_ID,     nombre: 'Almacén',     categoriaId: null,
     ayuda: 'Cualquier producto activo de la bodega de Almacén.' },
+  // Fundición (09/12/2026): aquí vive el BOM de moldeo. Cada paquete es una máquina con las piezas
+  // fundidas que lleva; Moldeo › Nueva orden y la plantilla de Excel lo leen para calcular las piezas.
+  { id: BODEGA_FUNDICION_ID,   nombre: 'Fundición',   categoriaId: CAT_FUNDIDO_HIERRO_ID, clave: 'fundicion',
+    ayuda: 'Piezas de categoría "Material fundido hierro" de Fundición. Cada paquete es una máquina: Moldeo lo usa para calcular qué piezas moldear.' },
 ]
 
 // ── Input editable inline ─────────────────────────────────────────────────────
@@ -96,7 +101,10 @@ export default function GestionPaquetes() {
   // La base de datos lo exige igual (RLS por bodega, ver 2026-11-03_paquetes_por_bodega.sql).
   const { bodegasOperacion } = useAuth()
   const bodegasVisibles = BODEGAS_PAQUETES.filter(b => !bodegasOperacion || bodegasOperacion.includes(b.id))
-  const [bodegaId,     setBodegaId]     = useState(bodegasVisibles[0]?.id || BODEGA_MECANIZADOS_ID)
+  // ?bodega=fundicion abre directo esa pestaña (enlace "BOM" del menú de Fundición)
+  const [params] = useSearchParams()
+  const pedida = bodegasVisibles.find(b => b.clave && b.clave === params.get('bodega'))
+  const [bodegaId,     setBodegaId]     = useState(pedida?.id || bodegasVisibles[0]?.id || BODEGA_MECANIZADOS_ID)
   const bodegaCfg = BODEGAS_PAQUETES.find(b => b.id === bodegaId)
   const [paquetes,     setPaquetes]     = useState([])
   const [items,        setItems]        = useState([])  // catálogo de la bodega elegida
@@ -174,12 +182,30 @@ export default function GestionPaquetes() {
 
   async function eliminarPaquete(paq) {
     const { error: err } = await supabase.from('paquetes').delete().eq('id', paq.id)
-    if (err) { setError('Error al eliminar: ' + err.message); setConfirmElim(null); return }
+    if (err) {
+      // Las máquinas de Fundición quedan amarradas a las órdenes de moldeo que las usaron
+      const usado = /foreign key|ordenes_moldeo/i.test(err.message)
+      setError(usado ? `"${paq.nombre}" ya se usó en órdenes de moldeo y no se puede eliminar. Desactívalo con el punto verde para que no salga más.` : 'Error al eliminar: ' + err.message)
+      setConfirmElim(null); return
+    }
     setPaquetes(prev => prev.filter(p => p.id !== paq.id))
     setConfirmElim(null)
   }
 
   // ── Piezas del paquete ────────────────────────────────────────────────────
+  // Cambiar la cantidad de una pieza ya agregada (lo permitía el BOM de Fundición)
+  const [editCant, setEditCant] = useState({}) // { fila_id: borrador }
+  async function guardarCantidad(filaId, paqId) {
+    const n = Number(String(editCant[filaId] ?? '').replace(',', '.'))
+    if (!(n > 0)) { setError('La cantidad debe ser mayor que cero.'); return }
+    const { error: err } = await supabase.from('paquete_items').update({ cantidad: n }).eq('id', filaId)
+    if (err) { setError('Error al cambiar la cantidad: ' + err.message); return }
+    setError('')
+    setPaquetes(prev => prev.map(p => p.id === paqId
+      ? { ...p, paquete_items: p.paquete_items.map(r => r.id === filaId ? { ...r, cantidad: n } : r) } : p))
+    setEditCant(prev => { const c = { ...prev }; delete c[filaId]; return c })
+  }
+
   async function eliminarFila(filaId, paqId) {
     await supabase.from('paquete_items').delete().eq('id', filaId)
     setPaquetes(prev => prev.map(p => p.id === paqId
@@ -222,7 +248,11 @@ export default function GestionPaquetes() {
           </div>
           <div>
             <h1 className="text-2xl font-bold text-gray-800">Paquetes</h1>
-            <p className="text-sm text-gray-500 mt-0.5">Kits de productos por máquina, para sacarlos completos en la salida</p>
+            <p className="text-sm text-gray-500 mt-0.5">
+              {bodegaCfg?.clave === 'fundicion'
+                ? 'BOM de Fundición: cada paquete es una máquina con sus piezas. Moldeo › Nueva orden lo usa para calcular qué moldear.'
+                : 'Kits de productos por máquina, para sacarlos completos en la salida'}
+            </p>
           </div>
         </div>
         <button onClick={() => setAgregandoPaq(v => !v)}
@@ -334,7 +364,23 @@ export default function GestionPaquetes() {
                           <tr key={row.id} className="hover:bg-gray-50/50 transition-colors group">
                             <td className="px-6 py-4 font-medium text-gray-800">{row.items?.nombre || '(pieza eliminada)'}</td>
                             <td className="px-4 py-4 text-center font-bold text-feisen-azul">
-                              {row.cantidad} <span className="font-normal text-gray-400">{row.items?.unidad_medida || ''}</span>
+                              {editCant[row.id] != null ? (
+                                <span className="inline-flex items-center gap-1">
+                                  <input type="number" min="0.001" step="0.001" autoFocus onFocus={e => e.target.select()} value={editCant[row.id]}
+                                    aria-label={`Cantidad de ${row.items?.nombre || 'la pieza'}`}
+                                    onChange={e => setEditCant(prev => ({ ...prev, [row.id]: e.target.value }))}
+                                    onKeyDown={e => { if (e.key === 'Enter') guardarCantidad(row.id, paq.id); if (e.key === 'Escape') setEditCant(prev => { const c = { ...prev }; delete c[row.id]; return c }) }}
+                                    className="w-20 border-2 border-feisen-azul rounded-lg px-2 py-1.5 text-center focus:outline-none" />
+                                  <button type="button" onClick={() => guardarCantidad(row.id, paq.id)} aria-label="Guardar cantidad"
+                                    className="p-1.5 rounded-lg text-green-600 hover:bg-green-50"><Check size={18} /></button>
+                                </span>
+                              ) : (
+                                <button type="button" title="Cambiar cantidad" onClick={() => setEditCant(prev => ({ ...prev, [row.id]: String(row.cantidad) }))}
+                                  className="inline-flex items-center gap-1.5 group/cant min-h-[40px] px-2 rounded-lg hover:bg-blue-50">
+                                  {row.cantidad} <span className="font-normal text-gray-400">{row.items?.unidad_medida || ''}</span>
+                                  <Pencil size={13} className="text-gray-300 group-hover/cant:text-feisen-azul" />
+                                </button>
+                              )}
                             </td>
                             <td className="px-3 py-4">
                               <button onClick={() => eliminarFila(row.id, paq.id)}
