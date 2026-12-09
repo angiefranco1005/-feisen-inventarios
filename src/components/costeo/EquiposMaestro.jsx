@@ -9,7 +9,7 @@ const FORM_VACIO = {
   centro_costo: CENTROS_COSTO[0],
   valor_activo: '',
   saldo_pendiente_depreciar: '',
-  vida_util_anios: '',
+  vida_util_meses: '',
   mantenimiento_anual: '',
   kw_instalados: '',
   horas_disponibles_anio: '',
@@ -55,7 +55,7 @@ export default function EquiposMaestro() {
       centro_costo: eq.centro_costo,
       valor_activo: String(eq.valor_activo ?? ''),
       saldo_pendiente_depreciar: String(eq.saldo_pendiente_depreciar ?? ''),
-      vida_util_anios: String(eq.vida_util_anios ?? ''),
+      vida_util_meses: Number(eq.vida_util_anios) > 0 ? String(Math.round(Number(eq.vida_util_anios) * 12)) : '',
       mantenimiento_anual: String(eq.mantenimiento_anual ?? ''),
       kw_instalados: String(eq.kw_instalados ?? ''),
       horas_disponibles_anio: String(eq.horas_disponibles_anio ?? ''),
@@ -79,8 +79,8 @@ export default function EquiposMaestro() {
       setError('Ingresa el saldo que todavía falta por depreciar (para un equipo nuevo, es el costo total).')
       return
     }
-    if (!form.vida_util_anios || Number(form.vida_util_anios) <= 0) {
-      setError('La vida útil debe ser mayor a 0 años.')
+    if (!form.vida_util_meses || Number(form.vida_util_meses) <= 0) {
+      setError('La vida útil debe ser mayor a 0 meses.')
       return
     }
     if (!form.horas_disponibles_anio || Number(form.horas_disponibles_anio) <= 0) {
@@ -93,7 +93,8 @@ export default function EquiposMaestro() {
       centro_costo: form.centro_costo,
       valor_activo: Number(form.valor_activo || 0),
       saldo_pendiente_depreciar: Number(form.saldo_pendiente_depreciar || 0),
-      vida_util_anios: Number(form.vida_util_anios || 0),
+      // Se pide en meses; la base la guarda en años
+      vida_util_anios: Number(form.vida_util_meses || 0) / 12,
       mantenimiento_anual: Number(form.mantenimiento_anual || 0),
       kw_instalados: Number(form.kw_instalados || 0),
       horas_disponibles_anio: Number(form.horas_disponibles_anio || 0),
@@ -216,12 +217,12 @@ export default function EquiposMaestro() {
             />
           </div>
           <div>
-            <label className="block text-xs font-medium mb-1">Vida útil (años)</label>
+            <label className="block text-xs font-medium mb-1">Vida útil (meses)</label>
             <input
               type="number"
               step="any"
-              value={form.vida_util_anios}
-              onChange={(e) => actualizarCampo('vida_util_anios', e.target.value)}
+              value={form.vida_util_meses}
+              onChange={(e) => actualizarCampo('vida_util_meses', e.target.value)}
               className="w-full border border-feisen-borde rounded-md px-3 py-2 outline-none focus:border-feisen-azul"
             />
           </div>

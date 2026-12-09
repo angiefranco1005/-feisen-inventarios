@@ -3251,3 +3251,6 @@ Pedido de Angie: lo que sale de la fundición de aluminio (poleas de la coquilla
 
 ## 2026-12-09 · Mantenimiento: se quita «Ubicación exacta en la planta»
 - Angie pidió quitarlo. Sale del formato FO-MAN-001 Registro de equipo (el Área ocupa toda la fila), del formulario del equipo y de la ficha. La columna `mant_equipos.ubicacion` se deja en la base (vacía); al editar un equipo se conserva lo que tuviera.
+
+## 2026-12-09 · Vida útil en meses
+- Angie pidió poner la vida útil en meses. Se pide y se muestra en meses en la ficha de Mantenimiento (formulario y perfil: «60 meses (5 años)») y en Costeo › Equipos de planta. La base sigue guardando `vida_util_anios` (= meses ÷ 12, la columna es numeric sin límite de decimales), así que `costeo_resumen` y `calcularCostosEquipo` no cambiaron. Sin migración.

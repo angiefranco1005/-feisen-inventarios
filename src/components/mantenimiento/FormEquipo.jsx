@@ -17,13 +17,16 @@ const SIN_COSTEO = 'ninguno'
 const txt = v => (v === null || v === undefined ? '' : String(v))
 const numero = s => { const t = String(s).trim().replace(/\./g, '').replace(',', '.'); return t === '' ? null : Number(t) }
 const numeroCO = v => (v === null || v === undefined || v === '' ? '' : String(v).replace('.', ','))
+// La vida útil se pide en meses; en la base sigue en años (vida_util_anios = meses ÷ 12).
+const mesesDe = anios => (Number(anios) > 0 ? String(Math.round(Number(anios) * 12)) : '')
+const enAnios = ({ vida_util_meses, ...resto }) => ({ ...resto, vida_util_anios: vida_util_meses == null ? vida_util_meses : vida_util_meses / 12 })
 
 const valoresCosteo = c => ({
   centro_costo: c?.centro_costo || '', valor_activo: numeroCO(c?.valor_activo), saldo_pendiente_depreciar: numeroCO(c?.saldo_pendiente_depreciar),
-  vida_util_anios: numeroCO(c?.vida_util_anios), horas_disponibles_anio: numeroCO(c?.horas_disponibles_anio),
+  vida_util_meses: mesesDe(c?.vida_util_anios), horas_disponibles_anio: numeroCO(c?.horas_disponibles_anio),
   mantenimiento_anual: numeroCO(c?.mantenimiento_anual),
 })
-const CAMPOS_VALOR = ['valor_activo', 'saldo_pendiente_depreciar', 'vida_util_anios', 'horas_disponibles_anio', 'mantenimiento_anual']
+const CAMPOS_VALOR = ['valor_activo', 'saldo_pendiente_depreciar', 'vida_util_meses', 'horas_disponibles_anio', 'mantenimiento_anual']
 
 export default function FormEquipo({ equipo, bodegas, equiposCosteo, tarifaKwh, codigosUsados, onCerrar, onGuardado }) {
   const nuevo = !equipo?.id
@@ -59,7 +62,7 @@ export default function FormEquipo({ equipo, bodegas, equiposCosteo, tarifaKwh, 
 
   const kw = kwDe(numero(f.potencia), f.potencia_unidad)
   const hayValor = CAMPOS_VALOR.some(k => v[k] !== '') || v.centro_costo
-  const vistaCosto = calcularCostosEquipo({ ...Object.fromEntries(CAMPOS_VALOR.map(k => [k, numero(v[k]) || 0])), kw_instalados: kw || 0, tarifa_kwh: tarifaKwh || 0 })
+  const vistaCosto = calcularCostosEquipo({ ...enAnios(Object.fromEntries(CAMPOS_VALOR.map(k => [k, numero(v[k]) || 0]))), kw_instalados: kw || 0, tarifa_kwh: tarifaKwh || 0 })
 
   const guardar = async () => {
     const codigo = f.codigo.trim().toUpperCase()
@@ -78,7 +81,7 @@ export default function FormEquipo({ equipo, bodegas, equiposCosteo, tarifaKwh, 
       const anterior = equiposCosteo.find(c => c.id === costeo_equipo_id)
       const filaCosteo = {
         nombre: f.nombre.trim(), centro_costo: v.centro_costo,
-        ...Object.fromEntries(CAMPOS_VALOR.map(k => [k, valores[k] ?? 0])),
+        ...enAnios(Object.fromEntries(CAMPOS_VALOR.map(k => [k, valores[k] ?? 0]))),
         kw_instalados: kw ?? Number(anterior?.kw_instalados || 0),
         updated_at: new Date().toISOString(),
       }
@@ -246,7 +249,7 @@ export default function FormEquipo({ equipo, bodegas, equiposCosteo, tarifaKwh, 
           {inputValor('saldo_pendiente_depreciar', 'Saldo por depreciar hoy ($)', 'Si es nuevo, el valor de compra.')}
         </div>
         <div className="grid grid-cols-2 gap-3">
-          {inputValor('vida_util_anios', 'Vida útil restante (años)')}
+          {inputValor('vida_util_meses', 'Vida útil restante (meses)', 'Ej.: 5 años = 60 meses.')}
           {inputValor('horas_disponibles_anio', 'Horas disponibles al año')}
         </div>
         <div className="grid grid-cols-2 gap-3">

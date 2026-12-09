@@ -26,6 +26,7 @@ export default function FichaEquipo({ equipo, tareas, ordenes, costoOrden, presu
   const kw = kwDe(equipo.potencia, equipo.potencia_unidad)
   const costos = calcularCostosEquipo(costeo)
   const num = n => Number(n).toLocaleString('es-CO', { maximumFractionDigits: 2 })
+  const mesesTexto = anios => { const m = Math.round(Number(anios) * 12); return m % 12 === 0 ? `${m} meses (${m / 12} ${m === 12 ? 'año' : 'años'})` : `${m} meses` }
   const dato = (t, v) => <div><p className="text-[11.5px] text-feisen-texto-2">{t}</p><p className="text-sm text-feisen-texto">{v || '—'}</p></div>
 
   return (
@@ -88,7 +89,7 @@ export default function FichaEquipo({ equipo, tareas, ordenes, costoOrden, presu
               {dato('Activo fijo', equipo.activo_fijo)}
               {dato('Valor del activo', costeo.valor_activo > 0 && formatCOP(costeo.valor_activo))}
               {dato('Saldo por depreciar', costeo.saldo_pendiente_depreciar > 0 && formatCOP(costeo.saldo_pendiente_depreciar))}
-              {dato('Vida útil restante', costeo.vida_util_anios > 0 && `${num(costeo.vida_util_anios)} años`)}
+              {dato('Vida útil restante', costeo.vida_util_anios > 0 && mesesTexto(costeo.vida_util_anios))}
               {dato('Tarifa de energía', costeo.tarifa_kwh > 0 && `$ ${num(costeo.tarifa_kwh)} por kWh`)}
               {dato('Horas disponibles al año', costeo.horas_disponibles_anio > 0 && num(costeo.horas_disponibles_anio))}
               {dato('kW en Costeo', costeo.kw_instalados > 0 && num(costeo.kw_instalados))}
