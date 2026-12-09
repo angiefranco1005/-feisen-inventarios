@@ -3239,3 +3239,8 @@ Pedido de Angie: lo que sale de la fundición de aluminio (poleas de la coquilla
 - **Menú:** se quitó "Analítica" del grupo Fundición, tanto para ADMIN como para el Jefe de Fundición. La ruta `/analitica/fundicion` sigue funcionando por si alguien la tiene guardada.
 - `AnaliticaFundicion` recibe `enInicio`: sin título de página ni márgenes propios.
 - `EncabezadoPagina` (ui.jsx) ya no dibuja un `<h1>` vacío cuando no recibe título.
+
+## 2026-12-09 · Costeo: una sola tarifa de energía ($/kWh) para todos los equipos
+- Migración `2026-12-09_costeo_tarifa_kwh_unica.sql` (**aplicada** con OK de Angie): tabla `costeo_parametros` (una sola fila, `id = true`) con `tarifa_kwh = 827,52`. Trigger BEFORE INSERT/UPDATE en `costeo_equipos_planta` copia la tarifa del parámetro (lo que mande la app se ignora) y un trigger AFTER UPDATE en el parámetro la pasa a todos los equipos. Se dejó la columna `tarifa_kwh` en cada equipo porque la usan `costeo_resumen` (SQL) y `calcularCostosEquipo` (JS); así no se tocó ningún cálculo.
+- Al aplicarla, el Leadwell V-40 pasó de 864 a 827,52 y el Computador RRHH de 0 a 827,52.
+- Se cambia en Costeo › Equipos de planta (campo arriba, «Cambiar en todos»). La ficha de Mantenimiento ya no la pide: la muestra.

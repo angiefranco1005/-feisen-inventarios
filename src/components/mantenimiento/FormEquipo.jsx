@@ -20,12 +20,12 @@ const numeroCO = v => (v === null || v === undefined || v === '' ? '' : String(v
 
 const valoresCosteo = c => ({
   centro_costo: c?.centro_costo || '', valor_activo: numeroCO(c?.valor_activo), saldo_pendiente_depreciar: numeroCO(c?.saldo_pendiente_depreciar),
-  vida_util_anios: numeroCO(c?.vida_util_anios), tarifa_kwh: numeroCO(c?.tarifa_kwh), horas_disponibles_anio: numeroCO(c?.horas_disponibles_anio),
+  vida_util_anios: numeroCO(c?.vida_util_anios), horas_disponibles_anio: numeroCO(c?.horas_disponibles_anio),
   mantenimiento_anual: numeroCO(c?.mantenimiento_anual),
 })
-const CAMPOS_VALOR = ['valor_activo', 'saldo_pendiente_depreciar', 'vida_util_anios', 'tarifa_kwh', 'horas_disponibles_anio', 'mantenimiento_anual']
+const CAMPOS_VALOR = ['valor_activo', 'saldo_pendiente_depreciar', 'vida_util_anios', 'horas_disponibles_anio', 'mantenimiento_anual']
 
-export default function FormEquipo({ equipo, bodegas, equiposCosteo, codigosUsados, onCerrar, onGuardado }) {
+export default function FormEquipo({ equipo, bodegas, equiposCosteo, tarifaKwh, codigosUsados, onCerrar, onGuardado }) {
   const nuevo = !equipo?.id
   const vinculado = equiposCosteo.find(c => c.id === equipo?.costeo_equipo_id)
   const otroVoltaje = equipo?.voltaje && !VOLTAJES.includes(equipo.voltaje)
@@ -55,7 +55,7 @@ export default function FormEquipo({ equipo, bodegas, equiposCosteo, codigosUsad
 
   const kw = kwDe(numero(f.potencia), f.potencia_unidad)
   const hayValor = CAMPOS_VALOR.some(k => v[k] !== '') || v.centro_costo
-  const vistaCosto = calcularCostosEquipo({ ...Object.fromEntries(CAMPOS_VALOR.map(k => [k, numero(v[k]) || 0])), kw_instalados: kw || 0 })
+  const vistaCosto = calcularCostosEquipo({ ...Object.fromEntries(CAMPOS_VALOR.map(k => [k, numero(v[k]) || 0])), kw_instalados: kw || 0, tarifa_kwh: tarifaKwh || 0 })
 
   const guardar = async () => {
     const codigo = f.codigo.trim().toUpperCase()
@@ -237,11 +237,13 @@ export default function FormEquipo({ equipo, bodegas, equiposCosteo, codigosUsad
         </div>
         <div className="grid grid-cols-2 gap-3">
           {inputValor('vida_util_anios', 'Vida útil restante (años)')}
-          {inputValor('tarifa_kwh', 'Tarifa de energía ($/kWh)')}
+          {inputValor('horas_disponibles_anio', 'Horas disponibles al año')}
         </div>
         <div className="grid grid-cols-2 gap-3">
-          {inputValor('horas_disponibles_anio', 'Horas disponibles al año')}
           {inputValor('mantenimiento_anual', 'Mantenimiento al año ($)', 'Presupuesto anual.')}
+          <div><p className={etiquetaCampo}>Tarifa de energía</p>
+            <p className="py-2.5 text-sm tabular-nums">{tarifaKwh ? `$ ${tarifaKwh.toLocaleString('es-CO', { maximumFractionDigits: 2 })} por kWh` : '—'}</p>
+            <p className="text-xs text-feisen-texto-2">La misma para todos; se cambia en Costeo › Equipos de planta.</p></div>
         </div>
         {input('activo_fijo', 'N.º de activo fijo / placa contable')}
         {hayValor && (

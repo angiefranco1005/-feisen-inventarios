@@ -12,7 +12,6 @@ const FORM_VACIO = {
   vida_util_anios: '',
   mantenimiento_anual: '',
   kw_instalados: '',
-  tarifa_kwh: '',
   horas_disponibles_anio: '',
 }
 
@@ -23,9 +22,15 @@ export default function EquiposMaestro() {
   const [editandoId, setEditandoId] = useState(null)
   const [guardando, setGuardando] = useState(false)
   const [error, setError] = useState('')
+  // Tarifa de energía única para todos los equipos (costeo_parametros; un trigger la copia a cada equipo)
+  const [tarifa, setTarifa] = useState('')
+  const [tarifaGuardada, setTarifaGuardada] = useState(null)
+  const [avisoTarifa, setAvisoTarifa] = useState('')
 
   async function cargar() {
     setLoading(true)
+    const { data: par } = await supabase.from('costeo_parametros').select('tarifa_kwh').maybeSingle()
+    if (par) { setTarifaGuardada(Number(par.tarifa_kwh)); setTarifa(String(par.tarifa_kwh)) }
     const { data } = await supabase
       .from('costeo_equipos_planta')
       .select('*')
@@ -53,7 +58,6 @@ export default function EquiposMaestro() {
       vida_util_anios: String(eq.vida_util_anios ?? ''),
       mantenimiento_anual: String(eq.mantenimiento_anual ?? ''),
       kw_instalados: String(eq.kw_instalados ?? ''),
-      tarifa_kwh: String(eq.tarifa_kwh ?? ''),
       horas_disponibles_anio: String(eq.horas_disponibles_anio ?? ''),
     })
   }
@@ -92,7 +96,6 @@ export default function EquiposMaestro() {
       vida_util_anios: Number(form.vida_util_anios || 0),
       mantenimiento_anual: Number(form.mantenimiento_anual || 0),
       kw_instalados: Number(form.kw_instalados || 0),
-      tarifa_kwh: Number(form.tarifa_kwh || 0),
       horas_disponibles_anio: Number(form.horas_disponibles_anio || 0),
       updated_at: new Date().toISOString(),
     }
@@ -105,6 +108,16 @@ export default function EquiposMaestro() {
       return
     }
     cancelarEdicion()
+    await cargar()
+  }
+
+  async function guardarTarifa(e) {
+    e.preventDefault()
+    const n = Number(String(tarifa).replace(',', '.'))
+    if (!(n > 0)) { setAvisoTarifa('Escribe la tarifa en pesos por kWh, mayor a 0.'); return }
+    const { error } = await supabase.from('costeo_parametros').update({ tarifa_kwh: n, actualizado_en: new Date().toISOString() }).eq('id', true)
+    if (error) { setAvisoTarifa('No se pudo guardar: ' + error.message); return }
+    setAvisoTarifa('Tarifa actualizada en todos los equipos.')
     await cargar()
   }
 
@@ -135,6 +148,23 @@ export default function EquiposMaestro() {
           energía anual) ÷ horas disponibles al año. Ese valor por hora lo vas a poder usar dentro
           de cada ficha, en la pestaña "Equipos", para sumar cuántas horas de esa máquina consumió.
         </p>
+
+        <form onSubmit={guardarTarifa} className="bg-white border border-feisen-borde rounded-lg p-4 mb-4 flex flex-wrap items-end gap-3">
+          <div>
+            <label htmlFor="tarifa-kwh" className="block text-xs font-medium mb-1">Tarifa de energía (COP por kWh) · la misma para todos los equipos</label>
+            <input
+              id="tarifa-kwh"
+              inputMode="decimal"
+              value={tarifa}
+              onChange={(e) => { setTarifa(e.target.value); setAvisoTarifa('') }}
+              className="w-40 border border-feisen-borde rounded-md px-3 py-2 outline-none focus:border-feisen-azul tabular-nums"
+            />
+          </div>
+          {tarifaGuardada !== null && Number(String(tarifa).replace(',', '.')) !== tarifaGuardada && (
+            <button type="submit" className="bg-feisen-azul text-white font-medium rounded-md px-4 py-2 hover:opacity-90">Cambiar en todos</button>
+          )}
+          {avisoTarifa && <p className="text-sm text-feisen-texto-2 w-full">{avisoTarifa}</p>}
+        </form>
 
         <form
           onSubmit={guardar}
@@ -212,16 +242,6 @@ export default function EquiposMaestro() {
               step="any"
               value={form.kw_instalados}
               onChange={(e) => actualizarCampo('kw_instalados', e.target.value)}
-              className="w-full border border-feisen-borde rounded-md px-3 py-2 outline-none focus:border-feisen-azul"
-            />
-          </div>
-          <div>
-            <label className="block text-xs font-medium mb-1">Tarifa energía (COP/kWh)</label>
-            <input
-              type="number"
-              step="any"
-              value={form.tarifa_kwh}
-              onChange={(e) => actualizarCampo('tarifa_kwh', e.target.value)}
               className="w-full border border-feisen-borde rounded-md px-3 py-2 outline-none focus:border-feisen-azul"
             />
           </div>

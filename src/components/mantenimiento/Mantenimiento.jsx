@@ -33,6 +33,7 @@ export default function Mantenimiento() {
   const [costoOrden, setCostoOrden] = useState({})
   const [bodegas, setBodegas] = useState([])
   const [equiposCosteo, setEquiposCosteo] = useState([])
+  const [tarifaKwh, setTarifaKwh] = useState(0)
   const [busqueda, setBusqueda] = useState('')
   const [filtro, setFiltro] = useState('todos') // todos | parados | vencidos | proximos | bodega:<id>
 
@@ -54,15 +55,17 @@ export default function Mantenimiento() {
     if (err) { setError(err.message); setCargando(false); return }
     setEquipos(eq.data || []); setTareas(ta.data || []); setOrdenes(ot.data || []); setBodegas(bo.data || [])
     if (esAdmin) {
-      const [co, ce] = await Promise.all([
+      const [co, ce, par] = await Promise.all([
         fetchAllPages((d, h) => supabase.from('mant_orden_costos').select('orden_id, costo_total').range(d, h)),
         supabase.from('costeo_equipos_planta').select('*').order('nombre'),
+        supabase.from('costeo_parametros').select('tarifa_kwh').maybeSingle(),
       ])
       const m = {}
       for (const c of co.data || []) m[c.orden_id] = (m[c.orden_id] || 0) + Number(c.costo_total)
       // vinculado: ya tiene ficha en Mantenimiento (contando las dadas de baja)
       const { data: vin } = await supabase.from('mant_equipos').select('costeo_equipo_id').not('costeo_equipo_id', 'is', null)
       const usados = new Set((vin || []).map(x => x.costeo_equipo_id))
+      setTarifaKwh(Number(par.data?.tarifa_kwh) || 0)
       setCostoOrden(m); setEquiposCosteo((ce.data || []).map(c => ({ ...c, vinculado: usados.has(c.id) })))
     }
     setCargando(false)
@@ -283,7 +286,7 @@ export default function Mantenimiento() {
           onCambio={m => alGuardar(m)} onVerEquipo={() => abrir('equipo', ordenPanel.equipo_id)} />
       )}
       {esAdmin && editar && (
-        <FormEquipo equipo={editar === 'nuevo' ? null : porId[editar]} bodegas={bodegas} equiposCosteo={equiposCosteo}
+        <FormEquipo equipo={editar === 'nuevo' ? null : porId[editar]} bodegas={bodegas} equiposCosteo={equiposCosteo} tarifaKwh={tarifaKwh}
           codigosUsados={new Set(equipos.map(e => e.codigo))} onCerrar={cerrarPanel} onGuardado={alGuardar} />
       )}
       {aviso}
