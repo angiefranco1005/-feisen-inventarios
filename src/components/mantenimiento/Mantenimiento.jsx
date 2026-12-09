@@ -13,6 +13,7 @@ import ReportarFalla from './ReportarFalla'
 import OrdenTrabajo from './OrdenTrabajo'
 import FichaEquipo from './FichaEquipo'
 import FormEquipo from './FormEquipo'
+import { calcularCostosEquipo } from '../costeo/utils/equipoCosto'
 
 const ORDEN_IMPORTANCIA = { critico: 0, importante: 1, secundario: 2 }
 
@@ -86,6 +87,8 @@ export default function Mantenimiento() {
   const proximas = tareas.filter(t => porId[t.equipo_id] && t.proxima_fecha >= hoy && diasHasta(t.proxima_fecha) <= 7)
   const parados = equipos.filter(e => e.estado === 'parado')
   const costoMes = ordenes.filter(o => o.estado === 'cerrada' && (o.cerrada_at || '').slice(0, 7) === mes).reduce((s, o) => s + (costoOrden[o.id] || 0), 0)
+  // Valor hora-máquina de Costeo (solo si el equipo está vinculado y tiene horas al año)
+  const valorHoraDe = e => { const c = equiposCosteo.find(x => x.id === e.costeo_equipo_id); return c ? calcularCostosEquipo({ ...c, tarifa_kwh: tarifaKwh || c.tarifa_kwh }).valorHora : 0 }
   const presupuestoDe = e => Number(equiposCosteo.find(c => c.id === e.costeo_equipo_id)?.mantenimiento_anual) || 0
   const presupuestoMes = equipos.reduce((s, e) => s + presupuestoDe(e), 0) / 12
   const costoAnioDe = id => ordenes.filter(o => o.equipo_id === id && o.estado === 'cerrada' && (o.cerrada_at || '').slice(0, 4) === anio).reduce((s, o) => s + (costoOrden[o.id] || 0), 0)
@@ -229,14 +232,15 @@ export default function Mantenimiento() {
           </div>
         </div>
 
-        <div className="bg-white border border-feisen-borde rounded-xl overflow-hidden">
+        <div className="bg-white border border-feisen-borde rounded-xl overflow-x-auto">
           {lista.length === 0 && <p className="px-4 py-8 text-center text-sm text-feisen-texto-2">Ningún equipo cumple el filtro. <button type="button" onClick={() => { setFiltro('todos'); setBusqueda('') }} className="text-feisen-azul font-medium">Ver todos</button></p>}
           {lista.length > 0 && (
             <table className="w-full text-sm hidden md:table">
               <thead><tr className="text-left text-xs uppercase tracking-wide text-feisen-texto-2 border-b border-feisen-borde">
                 <th className="px-4 py-2.5 font-semibold">Código</th><th className="px-4 py-2.5 font-semibold">Equipo</th><th className="px-4 py-2.5 font-semibold">Área</th>
                 <th className="px-4 py-2.5 font-semibold">Importancia</th><th className="px-4 py-2.5 font-semibold">Estado</th><th className="px-4 py-2.5 font-semibold">Próximo mantenimiento</th>
-                {esAdmin && <th className="px-4 py-2.5 font-semibold text-right">Costo en {anio}</th>}
+                {esAdmin && <th className="px-4 py-2.5 font-semibold text-right">Valor hora-máquina</th>}
+                {esAdmin && <th className="px-4 py-2.5 font-semibold text-right" title="Órdenes de mantenimiento cerradas este año">Gasto mant. {anio}</th>}
               </tr></thead>
               <tbody className="divide-y divide-feisen-borde-suave">
                 {lista.map(e => {
@@ -249,6 +253,7 @@ export default function Mantenimiento() {
                       <td className="px-4 py-3"><Etiqueta clase={IMPORTANCIA[e.importancia].clase}>{IMPORTANCIA[e.importancia].texto}</Etiqueta></td>
                       <td className="px-4 py-3"><Etiqueta clase={ESTADO_EQUIPO[e.estado].clase} punto>{ESTADO_EQUIPO[e.estado].texto}</Etiqueta></td>
                       <td className="px-4 py-3">{p ? <><p className="text-feisen-texto">{p.nombre}</p><p className={`text-xs ${p.proxima_fecha < hoy ? 'text-amber-700 font-medium' : 'text-feisen-texto-2'}`}>{textoProxima(p.proxima_fecha)}</p></> : <span className="text-xs text-feisen-texto-2">Sin plan preventivo</span>}</td>
+                      {esAdmin && <td className="px-4 py-3 text-right tabular-nums whitespace-nowrap">{valorHoraDe(e) > 0 ? formatCOP(valorHoraDe(e)) : <span className="text-xs text-feisen-texto-2">—</span>}</td>}
                       {esAdmin && <td className="px-4 py-3 text-right tabular-nums">{formatCOP(costoAnioDe(e.id))}</td>}
                     </tr>
                   )

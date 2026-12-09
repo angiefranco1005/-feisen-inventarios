@@ -3254,3 +3254,8 @@ Pedido de Angie: lo que sale de la fundición de aluminio (poleas de la coquilla
 
 ## 2026-12-09 · Vida útil en meses
 - Angie pidió poner la vida útil en meses. Se pide y se muestra en meses en la ficha de Mantenimiento (formulario y perfil: «60 meses (5 años)») y en Costeo › Equipos de planta. La base sigue guardando `vida_util_anios` (= meses ÷ 12, la columna es numeric sin límite de decimales), así que `costeo_resumen` y `calcularCostosEquipo` no cambiaron. Sin migración.
+
+## 2026-12-09 · Listado de equipos: columna «Valor hora-máquina»
+- Angie llenó el valor del Taladro fresador (TAL-001) y no lo veía en el listado: la única columna de plata era «Costo en 2026», que es lo gastado en órdenes de mantenimiento cerradas, no el costeo. Ahora (solo ADMIN) hay una columna **Valor hora-máquina** con `calcularCostosEquipo` del equipo de Costeo vinculado, usando la tarifa única de `costeo_parametros`; «—» si no está vinculado o le faltan horas al año. La otra columna se renombró «Gasto mant. 2026».
+- Con sus datos (saldo 13.334.341, 60 meses, 2.016 h, 300.000 de mantenimiento, 15 kW) da 13.884 $/h; casi todo es energía (15 kW × 827,52 = 12.413 $/h).
+- La tabla ahora se puede desplazar de lado en pantallas angostas (antes las últimas columnas quedaban cortadas).
