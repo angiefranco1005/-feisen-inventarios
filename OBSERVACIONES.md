@@ -3248,3 +3248,6 @@ Pedido de Angie: lo que sale de la fundición de aluminio (poleas de la coquilla
 ## 2026-12-09 · Mantenimiento: código sugerido por tipo de equipo
 - Angie decidió codificar los equipos por **tipo** (no por área): prefijo + consecutivo de 3 dígitos (TAL-001, CNC-002…). `sugerirCodigo()` en `mantenimiento/comun.jsx` saca el prefijo de las primeras palabras del nombre con la tabla `TIPOS_CODIGO` (lo específico primero: «cortadora CNC plasma» = PLA; «torno CNC» y «centro de mecanizado» = CNC; «torno» = TOR) y si no reconoce el tipo usa las 3 primeras letras. El consecutivo es el mayor usado + 1, contando también los equipos dados de baja (el código es único en la base).
 - Equipo nuevo: el código se llena solo mientras se escribe el nombre, hasta que ella escriba uno propio. Equipo existente con código provisional: aparece «Código sugerido: … Usar». Para agregar un tipo, se suma una línea en `TIPOS_CODIGO`.
+
+## 2026-12-09 · Mantenimiento: se quita «Ubicación exacta en la planta»
+- Angie pidió quitarlo. Sale del formato FO-MAN-001 Registro de equipo (el Área ocupa toda la fila), del formulario del equipo y de la ficha. La columna `mant_equipos.ubicacion` se deja en la base (vacía); al editar un equipo se conserva lo que tuviera.

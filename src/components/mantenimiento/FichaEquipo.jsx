@@ -55,7 +55,6 @@ export default function FichaEquipo({ equipo, tareas, ordenes, costoOrden, presu
           {dato('Marca y modelo', [equipo.marca, equipo.modelo].filter(Boolean).join(' · '))}
           {dato('Serie', equipo.serie)}
           {dato('Año de fabricación', equipo.anio_fabricacion)}
-          {dato('Ubicación', equipo.ubicacion)}
           {dato('En la planta desde', equipo.fecha_compra && fechaCorta(equipo.fecha_compra) + ' ' + equipo.fecha_compra.slice(0, 4))}
           {dato('Garantía', equipo.garantia_hasta ? (diasHasta(equipo.garantia_hasta) >= 0 ? `Hasta el ${fechaCorta(equipo.garantia_hasta)} ${equipo.garantia_hasta.slice(0, 4)}` : 'Vencida') : null)}
           {dato('Se compró a', [equipo.proveedor, equipo.proveedor_telefono].filter(Boolean).join(' · '))}

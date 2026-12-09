@@ -180,7 +180,6 @@ export default function FormEquipo({ equipo, bodegas, equiposCosteo, tarifaKwh, 
           </select>
           <p className="text-xs text-feisen-texto-2 mt-1">Los jefes ven y reportan fallas solo de los equipos de su área.</p>
         </div>
-        {input('ubicacion', 'Ubicación exacta en la planta')}
         <div><label htmlFor="eq-funcion" className={etiquetaCampo}>Qué hace / qué produce</label>
           <textarea id="eq-funcion" rows={2} value={f.funcion} onChange={e => cambiar('funcion', e.target.value)} className={campo} /></div>
         <div><p className={etiquetaCampo}>Importancia</p>
