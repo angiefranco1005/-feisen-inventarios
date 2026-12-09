@@ -5,7 +5,7 @@ import { PanelLateral, Segmentado } from '../shared/ui'
 import { CENTROS_COSTO } from '../costeo/utils/centrosCosto'
 import { calcularCostosEquipo } from '../costeo/utils/equipoCosto'
 import {
-  campo, etiquetaCampo, Titulo, FUENTES_ENERGIA, SERVICIOS, VOLTAJES, ESTADO_LLEGADA, FASES, kwDe,
+  campo, etiquetaCampo, Titulo, FUENTES_ENERGIA, SERVICIOS, VOLTAJES, ESTADO_LLEGADA, FASES, kwDe, sugerirCodigo,
 } from './comun'
 
 // Crear o editar la ficha de un equipo (solo ADMIN) con los datos del formato FO-MAN-001.
@@ -46,6 +46,10 @@ export default function FormEquipo({ equipo, bodegas, equiposCosteo, tarifaKwh, 
   const [guardando, setGuardando] = useState(false)
   const [error, setError] = useState('')
   const cambiar = (k, val) => setF(prev => ({ ...prev, [k]: val }))
+  // Código sugerido por el nombre. En un equipo nuevo se llena solo mientras no escribas uno propio.
+  const [codigoPropio, setCodigoPropio] = useState(!nuevo)
+  const sugerido = sugerirCodigo(f.nombre, codigosUsados, equipo?.codigo || '')
+  const cambiarNombre = val => setF(prev => ({ ...prev, nombre: val, ...(codigoPropio ? {} : { codigo: sugerirCodigo(val, codigosUsados) }) }))
   const cambiarV = (k, val) => setV(prev => ({ ...prev, [k]: val }))
   const alternar = (k, opcion) => cambiar(k, f[k].includes(opcion) ? f[k].filter(x => x !== opcion) : [...f[k], opcion])
 
@@ -151,9 +155,16 @@ export default function FormEquipo({ equipo, bodegas, equiposCosteo, tarifaKwh, 
       <section className="space-y-3">
         <Titulo>Identificación</Titulo>
         <div className="grid grid-cols-[7rem_1fr] gap-3">
-          {input('codigo', 'Código', { placeholder: 'MEC-01', className: `${campo} uppercase` })}
-          {input('nombre', 'Nombre', { placeholder: 'Torno CNC' })}
+          {input('codigo', 'Código', { placeholder: 'TAL-001', className: `${campo} uppercase`,
+            onChange: e => { cambiar('codigo', e.target.value); setCodigoPropio(e.target.value.trim() !== '') } })}
+          {input('nombre', 'Nombre', { placeholder: 'Taladro de árbol', onChange: e => cambiarNombre(e.target.value) })}
         </div>
+        {sugerido && sugerido !== f.codigo.trim().toUpperCase() ? (
+          <p className="text-xs text-feisen-texto-2 -mt-1">Código sugerido por el nombre: <b className="font-semibold text-feisen-texto tabular-nums">{sugerido}</b>{' '}
+            <button type="button" onClick={() => { cambiar('codigo', sugerido); setCodigoPropio(false) }} className="font-medium text-feisen-azul hover:underline">Usar</button></p>
+        ) : (
+          <p className="text-xs text-feisen-texto-2 -mt-1">Tipo de equipo (primeras palabras del nombre) y consecutivo: TAL-001, CNC-002…</p>
+        )}
         <div className="grid grid-cols-2 gap-3">
           {input('marca', 'Marca')}
           {input('modelo', 'Modelo')}

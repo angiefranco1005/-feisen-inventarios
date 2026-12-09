@@ -34,6 +34,7 @@ export default function Mantenimiento() {
   const [bodegas, setBodegas] = useState([])
   const [equiposCosteo, setEquiposCosteo] = useState([])
   const [tarifaKwh, setTarifaKwh] = useState(0)
+  const [todosLosCodigos, setTodosLosCodigos] = useState(new Set()) // incluye dados de baja (el código es único)
   const [busqueda, setBusqueda] = useState('')
   const [filtro, setFiltro] = useState('todos') // todos | parados | vencidos | proximos | bodega:<id>
 
@@ -66,6 +67,8 @@ export default function Mantenimiento() {
       const { data: vin } = await supabase.from('mant_equipos').select('costeo_equipo_id').not('costeo_equipo_id', 'is', null)
       const usados = new Set((vin || []).map(x => x.costeo_equipo_id))
       setTarifaKwh(Number(par.data?.tarifa_kwh) || 0)
+      const { data: cods } = await supabase.from('mant_equipos').select('codigo')
+      setTodosLosCodigos(new Set((cods || []).map(x => x.codigo)))
       setCostoOrden(m); setEquiposCosteo((ce.data || []).map(c => ({ ...c, vinculado: usados.has(c.id) })))
     }
     setCargando(false)
@@ -286,8 +289,8 @@ export default function Mantenimiento() {
           onCambio={m => alGuardar(m)} onVerEquipo={() => abrir('equipo', ordenPanel.equipo_id)} />
       )}
       {esAdmin && editar && (
-        <FormEquipo equipo={editar === 'nuevo' ? null : porId[editar]} bodegas={bodegas} equiposCosteo={equiposCosteo} tarifaKwh={tarifaKwh}
-          codigosUsados={new Set(equipos.map(e => e.codigo))} onCerrar={cerrarPanel} onGuardado={alGuardar} />
+        <FormEquipo key={editar} equipo={editar === 'nuevo' ? null : porId[editar]} bodegas={bodegas} equiposCosteo={equiposCosteo} tarifaKwh={tarifaKwh}
+          codigosUsados={todosLosCodigos} onCerrar={cerrarPanel} onGuardado={alGuardar} />
       )}
       {aviso}
     </div>

@@ -82,3 +82,33 @@ export const kwDe = (potencia, unidad) => {
   const p = Number(potencia)
   return p > 0 && A_KW[unidad] ? Math.round(p * A_KW[unidad] * 100) / 100 : null
 }
+
+// Código sugerido por el tipo de equipo (primeras palabras del nombre) + consecutivo: TAL-001, CNC-002…
+// El orden importa: lo más específico primero (una «cortadora CNC plasma» es PLA, no CNC).
+const TIPOS_CODIGO = [
+  [/PLASMA/, 'PLA'], [/\bCNC\b|CENTRO DE MECANIZADO/, 'CNC'], [/^TORNO/, 'TOR'], [/^TALADR/, 'TAL'],
+  [/^FRESADORA/, 'FRE'], [/^CEPILL/, 'CEP'], [/^ESMERIL/, 'ESM'], [/^PULIDORA/, 'PUL'],
+  [/^(SIERRA|SEGUETA|TRONZADORA)/, 'SIE'], [/^(SOLDADOR|EQUIPO DE SOLDA)/, 'SOL'], [/^HORNO/, 'HOR'],
+  [/^COMPRESOR/, 'COM'], [/PUENTE GRUA|POLIPASTO|DIFERENCIAL/, 'GRU'], [/^MONTACARGA/, 'MON'],
+  [/^PRENSA/, 'PRE'], [/^(DOBLADORA|PLEGADORA)/, 'DOB'], [/^(ROLADORA|CILINDRADORA)/, 'ROL'],
+  [/^(CIZALLA|GUILLOTINA)/, 'CIZ'], [/^MEZCLADORA/, 'MEZ'], [/^(ARENADORA|GRANALLADORA)/, 'ARE'],
+  [/^(COMPUTADOR|PC\b|PORTATIL)/, 'PC'], [/^IMPRESORA/, 'IMP'], [/^(PLANTA ELECTRICA|GENERADOR)/, 'GEN'],
+  [/^BOMBA/, 'BOM'], [/^(VEHICULO|CAMION|CAMIONETA|MOTO)/, 'VEH'],
+]
+const sinTildes = s => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toUpperCase().trim()
+export function prefijoCodigo(nombre) {
+  const n = sinTildes(nombre || '')
+  if (!n) return ''
+  const tipo = TIPOS_CODIGO.find(([re]) => re.test(n))
+  return tipo ? tipo[1] : n.replace(/[^A-Z]/g, '').slice(0, 3)
+}
+// codigos: todos los códigos ya usados (incluye dados de baja); actual: el del equipo que se edita
+export function sugerirCodigo(nombre, codigos, actual = '') {
+  const pre = prefijoCodigo(nombre)
+  if (!pre) return ''
+  const patron = new RegExp(`^${pre}-(\\d+)$`)
+  if (patron.test(actual)) return actual
+  let max = 0
+  for (const c of codigos) { const m = patron.exec(c); if (m) max = Math.max(max, Number(m[1])) }
+  return `${pre}-${String(max + 1).padStart(3, '0')}`
+}
