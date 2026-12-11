@@ -104,7 +104,7 @@ export default function FichaEquipo({ equipo, tareas, ordenes, costoOrden, presu
             </div>
             <p className="text-xs text-feisen-texto-2">Es el mismo equipo de Costeo › Equipos de planta; con este valor se costean las piezas que pasan por él.</p>
           </> : (
-            <p className="text-sm text-feisen-texto-2">Sin valor en Costeo. Llénalo en «Editar ficha» › Valor del equipo{equipo.activo_fijo ? ` (activo fijo ${equipo.activo_fijo})` : ''}.</p>
+            <p className="text-sm text-feisen-texto-2">Sin valor en Costeo. Llénalo en «Editar ficha» › Valor y costeo{equipo.activo_fijo ? ` (activo fijo ${equipo.activo_fijo})` : ''}.</p>
           )}
         </section>
       )}

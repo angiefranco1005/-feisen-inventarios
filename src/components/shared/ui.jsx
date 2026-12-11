@@ -63,7 +63,8 @@ export function Contador({ valor, onCambiar, min = 0, paso = 1, etiqueta = 'Cant
 
 // Panel lateral (drawer): a la derecha en escritorio, pantalla completa en celular.
 // Se cierra con Esc, con la X o tocando fuera. Entra deslizando.
-export function PanelLateral({ etiqueta, encabezado, onCerrar, children }) {
+// ancho: clase de Tailwind escrita completa (p. ej. 'sm:w-[560px]') para paneles con formularios largos.
+export function PanelLateral({ etiqueta, encabezado, onCerrar, children, ancho = 'sm:w-[460px]' }) {
   const [visible, setVisible] = useState(false)
   const cerrarRef = useRef(null)
   const onCerrarRef = useRef(onCerrar)
@@ -82,7 +83,7 @@ export function PanelLateral({ etiqueta, encabezado, onCerrar, children }) {
       <div onClick={onCerrar}
         className={`!mt-0 fixed inset-0 z-40 bg-slate-900/25 transition-opacity duration-200 motion-reduce:transition-none ${visible ? 'opacity-100' : 'opacity-0'}`} />
       <aside role="dialog" aria-modal="true" aria-label={etiqueta}
-        className={`!mt-0 fixed z-40 inset-0 sm:inset-auto sm:top-0 sm:right-0 sm:bottom-0 sm:w-[460px] bg-white sm:border-l border-feisen-borde shadow-xl flex flex-col
+        className={`!mt-0 fixed z-40 inset-0 sm:inset-auto sm:top-0 sm:right-0 sm:bottom-0 ${ancho} bg-white sm:border-l border-feisen-borde shadow-xl flex flex-col
           transition-transform duration-300 ease-[cubic-bezier(.32,.72,0,1)] motion-reduce:transition-none ${visible ? 'translate-x-0' : 'translate-x-full'}`}>
         <div className="flex items-start gap-2 px-5 pt-4 pb-3 border-b border-feisen-borde-suave">
           <div className="flex-1 min-w-0">{encabezado}</div>

@@ -3415,3 +3415,9 @@ Pedido de Angie: lo que sale de la fundición de aluminio (poleas de la coquilla
   - El vaceadero quedó en 3.193,35 kg.
 - **Calidad (`NoConformidades.jsx`):** la NC de Fundición ya no crea la entrada "Vaceadero no conformidad NC-xxxx". Solo saca las piezas del stock, y los kg se siguen restando al moldeador en Nómina. Se cambió el aviso del formulario.
 - La Recogida ya no suma el peso de las NC desde el 10/12 (cc3c113a). Ahora ninguna pantalla suma NC al vaceadero.
+
+### 2026-12-11 — Ficha del equipo: editar por bloques
+- Al editar o crear un equipo, la ficha ahora va en 4 bloques que se abren y se cierran: Identificación, Datos técnicos y energía, Valor y costeo, Notas.
+- Cerrado, cada bloque dice si está completo o qué le falta (código, nombre, marca, modelo, qué hace, fecha en planta; fuente de energía y, si es eléctrica, voltaje y potencia; valor, saldo, vida útil y horas al año). Valor y costeo muestra el valor hora-máquina cuando está completo.
+- Equipo nuevo: abre en Identificación. Al editar: todos cerrados. Si al guardar hay un error, se abre el bloque donde está.
+- El panel es más ancho (560 px). Ningún dato ni regla de guardado cambió.

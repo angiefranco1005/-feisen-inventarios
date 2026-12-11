@@ -2,15 +2,16 @@ import { useState } from 'react'
 import { supabase } from '../../lib/supabase'
 import { formatCOP } from '../../utils/formatters'
 import { PanelLateral, Segmentado } from '../shared/ui'
+import { CheckCircle, ChevronDown } from '../shared/iconos'
 import { CENTROS_COSTO, nombreCentro } from '../costeo/utils/centrosCosto'
 import { calcularCostosEquipo } from '../costeo/utils/equipoCosto'
 import {
-  campo, etiquetaCampo, Titulo, FUENTES_ENERGIA, SERVICIOS, VOLTAJES, ESTADO_LLEGADA, FASES, kwDe, sugerirCodigo,
+  campo, etiquetaCampo, FUENTES_ENERGIA, SERVICIOS, VOLTAJES, ESTADO_LLEGADA, FASES, kwDe, sugerirCodigo,
 } from './comun'
 
 // Crear o editar la ficha de un equipo (solo ADMIN) con los datos del formato FO-MAN-001.
 // El área es una bodega; sin bodega = General (lo ven todos los jefes).
-// «Valor del equipo» se guarda en costeo_equipos_planta (lo usa Costeo para el valor hora-máquina):
+// «Valor y costeo» se guarda en costeo_equipos_planta (lo usa Costeo para el valor hora-máquina):
 // si el equipo no está vinculado, se crea allá al llenar algún valor, o se vincula con uno que ya exista.
 const NUEVO_COSTEO = 'nuevo'
 const SIN_COSTEO = 'ninguno'
@@ -27,6 +28,27 @@ const valoresCosteo = c => ({
   mantenimiento_anual: numeroCO(c?.mantenimiento_anual),
 })
 const CAMPOS_VALOR = ['valor_activo', 'saldo_pendiente_depreciar', 'vida_util_meses', 'horas_disponibles_anio', 'mantenimiento_anual']
+
+// "marca, modelo y 2 más"
+const listaFaltan = l => (l.length <= 2 ? l.join(' y ') : `${l.slice(0, 2).join(', ')} y ${l.length - 2} más`)
+
+// Un tema de la ficha que se abre y se cierra. Cerrado, dice si está completo o qué le falta.
+function Bloque({ titulo, abierto, onAlternar, resumen, faltan = [], children }) {
+  const completo = !resumen && faltan.length === 0
+  return (
+    <section className={`rounded-xl border ${abierto ? 'border-feisen-borde' : 'border-feisen-borde-suave'}`}>
+      <button type="button" onClick={onAlternar} aria-expanded={abierto}
+        className="w-full flex items-center gap-3 px-4 py-3 text-left rounded-xl hover:bg-feisen-fondo">
+        <ChevronDown size={16} className={`shrink-0 text-feisen-texto-2 transition-transform motion-reduce:transition-none ${abierto ? '' : '-rotate-90'}`} />
+        <span className="flex-1 font-semibold text-feisen-texto">{titulo}</span>
+        {resumen ? <span className="text-xs text-feisen-texto-2 text-right">{resumen}</span>
+          : completo ? <span className="inline-flex items-center gap-1 text-xs font-medium text-emerald-700"><CheckCircle size={14} />Completo</span>
+          : <span className="text-xs font-medium text-amber-700 text-right">Falta {listaFaltan(faltan)}</span>}
+      </button>
+      {abierto && <div className="px-4 pb-4 pt-1 space-y-3">{children}</div>}
+    </section>
+  )
+}
 
 export default function FormEquipo({ equipo, bodegas, equiposCosteo, tarifaKwh, codigosUsados, onCerrar, onGuardado }) {
   const nuevo = !equipo?.id
@@ -54,6 +76,10 @@ export default function FormEquipo({ equipo, bodegas, equiposCosteo, tarifaKwh, 
   const sugerido = sugerirCodigo(f.nombre, codigosUsados, equipo?.codigo || '')
   const cambiarNombre = val => setF(prev => ({ ...prev, nombre: val, ...(codigoPropio ? {} : { codigo: sugerirCodigo(val, codigosUsados) }) }))
   const cambiarV = (k, val) => setV(prev => ({ ...prev, [k]: val }))
+  // Bloques abiertos: un equipo nuevo arranca en Identificación; al editar, todos cerrados para ver qué falta.
+  const [abiertos, setAbiertos] = useState(() => new Set(nuevo ? ['ident'] : []))
+  const alternarBloque = id => setAbiertos(prev => { const s = new Set(prev); s.has(id) ? s.delete(id) : s.add(id); return s })
+  const abrir = id => setAbiertos(prev => new Set(prev).add(id))
   const alternar = (k, opcion) => cambiar(k, f[k].includes(opcion) ? f[k].filter(x => x !== opcion) : [...f[k], opcion])
 
   // Solo los de Costeo que no tienen ficha (o el propio)
@@ -64,16 +90,31 @@ export default function FormEquipo({ equipo, bodegas, equiposCosteo, tarifaKwh, 
   const hayValor = CAMPOS_VALOR.some(k => v[k] !== '')
   const vistaCosto = calcularCostosEquipo({ ...enAnios(Object.fromEntries(CAMPOS_VALOR.map(k => [k, numero(v[k]) || 0]))), kw_instalados: kw || 0, tarifa_kwh: tarifaKwh || 0 })
 
+  // Qué le falta a cada bloque (solo lo que más se usa; lo demás es opcional)
+  const vacio = k => !String(f[k] ?? '').trim()
+  const faltanIdent = [['codigo', 'código'], ['nombre', 'nombre'], ['marca', 'marca'], ['modelo', 'modelo'], ['funcion', 'qué hace'], ['fecha_compra', 'fecha en planta']]
+    .filter(([k]) => vacio(k)).map(([, t]) => t)
+  const electrica = f.fuentes_energia.includes('Eléctrica')
+  const faltanTec = [
+    f.fuentes_energia.length === 0 && 'fuente de energía',
+    electrica && !f.voltaje && 'voltaje',
+    electrica && vacio('potencia') && 'potencia',
+  ].filter(Boolean)
+  const faltanValor = costeoId === SIN_COSTEO ? [] : [['valor_activo', 'valor'], ['saldo_pendiente_depreciar', 'saldo'], ['vida_util_meses', 'vida útil'], ['horas_disponibles_anio', 'horas al año']]
+    .filter(([k]) => v[k] === '').map(([, t]) => t)
+  const resumenValor = costeoId === SIN_COSTEO ? 'No va a Costeo'
+    : faltanValor.length === 0 && vistaCosto.valorHora > 0 ? `${formatCOP(vistaCosto.valorHora)} la hora` : null
+
   const guardar = async () => {
     const codigo = f.codigo.trim().toUpperCase()
-    if (!codigo || !f.nombre.trim()) { setError('El código y el nombre son obligatorios.'); return }
-    if (codigosUsados.has(codigo) && codigo !== equipo?.codigo) { setError(`Ya hay un equipo con el código ${codigo}.`); return }
+    if (!codigo || !f.nombre.trim()) { abrir('ident'); setError('El código y el nombre son obligatorios.'); return }
+    if (codigosUsados.has(codigo) && codigo !== equipo?.codigo) { abrir('ident'); setError(`Ya hay un equipo con el código ${codigo}.`); return }
     const numeros = ['anio_fabricacion', 'amperaje', 'frecuencia_hz', 'potencia', 'num_motores'].map(k => [k, numero(f[k])])
-    if (numeros.some(([, n]) => n !== null && Number.isNaN(n))) { setError('Revisa los campos numéricos: solo números.'); return }
+    if (numeros.some(([, n]) => n !== null && Number.isNaN(n))) { abrir(Number.isNaN(numeros[0][1]) ? 'ident' : 'tec'); setError('Revisa los campos numéricos: solo números.'); return }
     const valores = Object.fromEntries(CAMPOS_VALOR.map(k => [k, numero(v[k])]))
-    if (Object.values(valores).some(n => n !== null && Number.isNaN(n))) { setError('Revisa el valor del equipo: solo números.'); return }
+    if (Object.values(valores).some(n => n !== null && Number.isNaN(n))) { abrir('valor'); setError('Revisa el valor del equipo: solo números.'); return }
     const llevarACosteo = costeoId !== SIN_COSTEO && (costeoId !== NUEVO_COSTEO || hayValor)
-    if (llevarACosteo && !v.centro_costo) { setError('Elige el centro de costo para llevar el equipo a Costeo.'); return }
+    if (llevarACosteo && !v.centro_costo) { abrir('valor'); setError('Elige el centro de costo para llevar el equipo a Costeo.'); return }
 
     setGuardando(true); setError('')
     let costeo_equipo_id = [NUEVO_COSTEO, SIN_COSTEO].includes(costeoId) ? null : costeoId
@@ -152,11 +193,11 @@ export default function FormEquipo({ equipo, bodegas, equiposCosteo, tarifaKwh, 
   )
 
   return (
-    <PanelLateral etiqueta={nuevo ? 'Nuevo equipo' : 'Editar equipo'} onCerrar={onCerrar}
+    <PanelLateral etiqueta={nuevo ? 'Nuevo equipo' : 'Editar equipo'} onCerrar={onCerrar} ancho="sm:w-[560px]"
       encabezado={<><p className="text-xs text-gray-400">Mantenimiento</p><h2 className="text-lg font-semibold text-feisen-texto">{nuevo ? 'Nuevo equipo' : `Editar ${equipo.codigo}`}</h2></>}>
 
-      <section className="space-y-3">
-        <Titulo>Identificación</Titulo>
+      <div className="space-y-2">
+      <Bloque titulo="Identificación" abierto={abiertos.has('ident')} onAlternar={() => alternarBloque('ident')} faltan={faltanIdent}>
         <div className="grid grid-cols-[7rem_1fr] gap-3">
           {input('codigo', 'Código', { placeholder: 'TAL-001', className: `${campo} uppercase`,
             onChange: e => { cambiar('codigo', e.target.value); setCodigoPropio(e.target.value.trim() !== '') } })}
@@ -199,10 +240,9 @@ export default function FormEquipo({ equipo, bodegas, equiposCosteo, tarifaKwh, 
           {input('proveedor_telefono', 'Teléfono del proveedor', { inputMode: 'tel' })}
         </div>
         <div><p className={etiquetaCampo}>Estado en que llegó</p>{opcion('estado_llegada', ESTADO_LLEGADA)}</div>
-      </section>
+      </Bloque>
 
-      <section className="space-y-3">
-        <Titulo>Datos técnicos y energía</Titulo>
+      <Bloque titulo="Datos técnicos y energía" abierto={abiertos.has('tec')} onAlternar={() => alternarBloque('tec')} faltan={faltanTec}>
         <div><p className={etiquetaCampo}>Fuente de energía</p>{chips('fuentes_energia', FUENTES_ENERGIA)}</div>
         <div><p className={etiquetaCampo}>Voltaje</p>
           <Segmentado valor={f.voltaje} onCambiar={val => cambiar('voltaje', f.voltaje === val ? '' : val)}
@@ -226,10 +266,9 @@ export default function FormEquipo({ equipo, bodegas, equiposCosteo, tarifaKwh, 
         </div>
         {input('capacidad', 'Capacidad', { placeholder: 'Ej.: 500 kg por colada, volteo Ø 400 mm' })}
         <div><p className={etiquetaCampo}>Otros servicios que usa</p>{chips('servicios', SERVICIOS)}</div>
-      </section>
+      </Bloque>
 
-      <section className="space-y-3">
-        <Titulo>Valor del equipo · Costeo</Titulo>
+      <Bloque titulo="Valor y costeo" abierto={abiertos.has('valor')} onAlternar={() => alternarBloque('valor')} faltan={faltanValor} resumen={resumenValor}>
         <div><label htmlFor="eq-costeo" className={etiquetaCampo}>Equipo en Costeo</label>
           <select id="eq-costeo" value={costeoId} onChange={e => elegirCosteo(e.target.value)} className={campo}>
             {!equipo?.costeo_equipo_id && <option value={NUEVO_COSTEO}>Crear en Costeo con estos datos</option>}
@@ -265,10 +304,13 @@ export default function FormEquipo({ equipo, bodegas, equiposCosteo, tarifaKwh, 
             <b className="tabular-nums font-semibold">{vistaCosto.valorHora > 0 ? formatCOP(vistaCosto.valorHora) : 'Faltan horas al año'}</b>
           </div>
         )}
-      </section>
+      </Bloque>
 
-      <div><label htmlFor="eq-notas" className={etiquetaCampo}>Notas</label>
-        <textarea id="eq-notas" rows={2} value={f.notas} onChange={e => cambiar('notas', e.target.value)} className={campo} /></div>
+      <Bloque titulo="Notas" abierto={abiertos.has('notas')} onAlternar={() => alternarBloque('notas')} resumen={f.notas.trim() ? 'Con notas' : 'Sin notas'}>
+        <label htmlFor="eq-notas" className="sr-only">Notas</label>
+        <textarea id="eq-notas" rows={3} value={f.notas} onChange={e => cambiar('notas', e.target.value)} className={campo} placeholder="Repuestos especiales, mañas de la máquina, contacto del técnico…" />
+      </Bloque>
+      </div>
 
       {error && <p className="text-sm text-feisen-rojo bg-feisen-rojo-suave rounded-lg px-3 py-2">{error}</p>}
 
