@@ -3406,3 +3406,12 @@ Pedido de Angie: lo que sale de la fundición de aluminio (poleas de la coquilla
   - Arena fina del 20/11: 1.049,9 kg, porque los otros 0,1 kg ya habían salido con la ORD-MOL-0012.
 - **Revisado antes de correrlo:** después del inventario físico del 2/11 solo hubo entradas de estos insumos, así que nada se descontó dos veces. La arena de la ORD-MOL-0014 (desde el 23/11) es de una fundida posterior.
 - **Stock en Fundición después:** hierro 8.999,5 kg; vaceadero 3.689,25; coke 2.725; arena fina 0; ferro silicio 0; ladrillo 205 und.
+
+## 2026-12-11 · Vaceadero: el peso de las NC ya no se suma aparte (y ajuste de −495,9 kg)
+- **Pedido de Fundición:** el peso de las piezas NC ya está dentro del vaceadero que se pesa y registra completo en cada fundida. Además, muchas NC están incompletas y no pesan lo de la pieza buena.
+- **Ajuste:** SAL-AF-0291, salida de 495,9 kg de VACEADERO en Fundición, fecha 11/12, referencia "AJUSTE VACEADERO NC". SQL en `supabase/migraciones/2026-12-11_ajuste_vaceadero_nc.sql`, aplicado con OK de Angie.
+  - Lo que el sistema había sumado: Calidad 44,95 kg + recogida ORD-MOL-0012 271,4 + ORD-MOL-0014 179,9 = 496,25 kg.
+  - Angie eligió la cifra de Fundición (495,9), así que quedan 0,35 kg sin restar.
+  - El vaceadero quedó en 3.193,35 kg.
+- **Calidad (`NoConformidades.jsx`):** la NC de Fundición ya no crea la entrada "Vaceadero no conformidad NC-xxxx". Solo saca las piezas del stock, y los kg se siguen restando al moldeador en Nómina. Se cambió el aviso del formulario.
+- La Recogida ya no suma el peso de las NC desde el 10/12 (cc3c113a). Ahora ninguna pantalla suma NC al vaceadero.

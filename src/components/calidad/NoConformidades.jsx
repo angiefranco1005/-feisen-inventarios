@@ -7,7 +7,7 @@ import Spinner from '../shared/Spinner'
 import Modal from '../shared/Modal'
 import Alerta from '../shared/Alerta'
 import { MOTIVOS_NC_FUNDICION } from '../fundicion/indicadoresFundicion'
-import { ITEM_VACEADERO_ID, nombreBodega } from '../../utils/bodegasCatalogo'
+import { nombreBodega } from '../../utils/bodegasCatalogo'
 import { ShieldAlert, Plus, RefreshCw, ChevronRight, Check, X, Search, User, AlertTriangle } from '../shared/iconos'
 
 // Tipos de defecto según el área (2026-11-20, KPIs 2027): Fundición usa la misma lista que la
@@ -199,8 +199,10 @@ export default function NoConformidades() {
     cargar()
   }
 
-  // Fundición: salen las piezas del stock y su peso entra al VACEADERO (se refunde). Cada movimiento
-  // se revisa antes de insertar (referencia = número de la NC), así un reintento no lo repite.
+  // Fundición: salen las piezas del stock. Su peso YA NO entra al VACEADERO (11/12/2026, pedido de
+  // Fundición): las NC van al vaceadero que se pesa y se registra completo en cada fundida/recogida, y
+  // muchas están incompletas (no pesan lo de la pieza buena). La salida se revisa antes de insertar
+  // (referencia = número de la NC), así un reintento no la repite.
   async function descontarInventario(p) {
     setGuardando(true); setMsg(null)
     try {
@@ -223,20 +225,11 @@ export default function NoConformidades() {
         })
         if (error) throw error
       }
-      const kg = Math.round(p.cantidad * p.peso * 1000) / 1000
-      if (kg > 0 && !(await ya('entrada', ITEM_VACEADERO_ID))) {
-        const { error } = await supabase.from('movimientos').insert({
-          ...base, numero: await generarNumero(perfil, 'ENT'), tipo: 'entrada', item_id: ITEM_VACEADERO_ID,
-          bodega_origen_id: null, bodega_destino_id: BODEGA_FUNDICION, cantidad: kg,
-          precio_costo_snapshot: 0, proveedor: 'Producción interna', motivo: `Vaceadero no conformidad ${p.numero}: ${p.cantidad} × ${p.nombre}`,
-        })
-        if (error) throw error
-      }
       setPendienteInv(null)
       setModalCrear(false)
       setForm(FORM_VACIO)
       setBusqItem('')
-      setMsg({ tipo: 'exito', texto: `${p.numero} registrada: salieron ${p.cantidad} × ${p.nombre} de Fundición${kg > 0 ? ` y ${kg.toLocaleString('es-CO')} kg entraron al vaceadero` : ''}.` })
+      setMsg({ tipo: 'exito', texto: `${p.numero} registrada: salieron ${p.cantidad} × ${p.nombre} de Fundición.` })
       cargar()
     } catch (e) {
       setPendienteInv(p)
@@ -608,7 +601,7 @@ export default function NoConformidades() {
             {esFund(form.bodega_id) ? (
               <p className="text-xs text-feisen-texto-2 bg-feisen-fondo px-3 py-2 rounded-xl flex gap-2">
                 <AlertTriangle size={16} className="shrink-0" />
-                Al registrar, las piezas salen del inventario de Fundición, su peso entra al vaceadero y los kg se le restan al moldeador en Fundición › Nómina.
+                Al registrar, las piezas salen del inventario de Fundición y los kg se le restan al moldeador en Fundición › Nómina. Su peso no se suma al vaceadero: va en el vaceadero que se pesa en cada fundida.
               </p>
             ) : (
               <p className="text-xs text-amber-600 font-medium bg-amber-50 px-3 py-2 rounded-xl flex gap-2">
