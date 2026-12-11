@@ -11,7 +11,9 @@ export function useUpdateAvailable() {
   useEffect(() => {
     async function verificar() {
       try {
-        const res = await fetch('/', {
+        // Con "?v=" el service worker no contesta con su copia guardada del index (antes
+        // contestaba él y nunca se veía la versión nueva)
+        const res = await fetch(`/?v=${Date.now()}`, {
           cache: 'no-store',
           headers: { 'Cache-Control': 'no-cache' },
         })
@@ -36,8 +38,21 @@ export function useUpdateAvailable() {
     return () => clearInterval(timer)
   }, [])
 
-  function actualizar() {
-    window.location.reload(true)
+  // Antes solo recargaba, y el service worker volvía a servir la versión guardada (pasó con
+  // el aviso de datos faltantes, 11/12/2026). Ahora borra el service worker y la copia
+  // guardada de la app y recarga: lo que llega es lo último publicado en Netlify.
+  async function actualizar() {
+    try {
+      if ('serviceWorker' in navigator) {
+        const regs = await navigator.serviceWorker.getRegistrations()
+        await Promise.all(regs.map(r => r.unregister()))
+      }
+      if (window.caches) {
+        const claves = await caches.keys()
+        await Promise.all(claves.map(k => caches.delete(k)))
+      }
+    } catch { /* si algo falla, igual recarga */ }
+    window.location.reload()
   }
 
   return { hayActualizacion, actualizar }

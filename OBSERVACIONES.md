@@ -3386,3 +3386,8 @@ Pedido de Angie: lo que sale de la fundición de aluminio (poleas de la coquilla
 ## 2026-12-11 · Centros de costo de equipos: AL, HR, FEISEN
 - Angie se topó con «Elige el centro de costo para llevar el equipo a Costeo» y pidió que sean solo AL, HR o FEISEN. Ya eran 3 (`Aluminio`, `Fundición`, `Feisen` en `costeo/utils/centrosCosto.js`); ahora se **muestran** como AL, HR y FEISEN (`nombreCentro()`) en la ficha de Mantenimiento y en Costeo › Equipos de planta. En la base se siguen guardando los nombres de antes (los usan CIF y `costeo_resumen`), así que no hubo migración. CIF sigue mostrando los nombres largos.
 - En la ficha de Mantenimiento el centro viene marcado en FEISEN, así que ya no frena al guardar. Para que esto no cree filas en Costeo vacías, el equipo solo se lleva a Costeo cuando hay algún valor escrito (antes bastaba con elegir el centro).
+
+## 2026-12-11 · "Actualizar app" no actualizaba (arreglado)
+- Angie seguía sin ver el aviso de datos faltantes aunque Netlify ya lo había publicado. Causa: `useUpdateAvailable` hacía `fetch('/')` y `location.reload()`, y las dos cosas las contestaba el service worker con la copia guardada: ni se detectaba la versión nueva ni el botón la traía.
+- Ahora la consulta va a `/?v=<hora>` (el service worker no la tiene guardada) y "Actualizar app" borra el service worker y las cachés antes de recargar. La sesión no se pierde (Supabase la guarda en localStorage, no en caché).
+- Gotcha: si alguien dice "no veo el cambio", primero que use "Actualizar app"; desde esta versión sí trae lo último. Quien tenga la versión anterior necesita una vez Cmd + Shift + R (o cerrar y abrir la app).
