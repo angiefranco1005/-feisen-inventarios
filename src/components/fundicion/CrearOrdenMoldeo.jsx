@@ -394,6 +394,33 @@ export default function CrearOrdenMoldeo() {
     setError(''); setSubiendo(true)
     try {
       const leida = leerPlantillaMoldeo(await archivo.arrayBuffer(), { maquinas, items: allItems })
+      // Se compara con el BOM del sistema (11/12/2026): una orden de 20 RANA GRANDE llegó sin el PLATO
+      // RANA CONVENCIONAL CON HUECO y hubo que agregarlo a mano como "Adicional". Lo que el archivo no
+      // trae de una máquina se agrega con la cantidad del BOM (sin moldeador) y se avisa; una pieza del
+      // BOM que venga en "Piezas sueltas" queda marcada como BOM.
+      const maqIds = Object.keys(leida.cantidades)
+      if (maqIds.length) {
+        const { data: bom, error: errBom } = await supabase.from('paquete_items')
+          .select('paquete_id, item_id, cantidad, items(nombre, peso_unitario)').in('paquete_id', maqIds)
+        if (errBom) throw errBom
+        const esperado = {}
+        for (const r of (bom || [])) {
+          const e = esperado[r.item_id] || (esperado[r.item_id] = { nombre: r.items?.nombre || '', peso: r.items?.peso_unitario || 0, cant: 0 })
+          e.cant += (Number(r.cantidad) || 0) * (Number(leida.cantidades[r.paquete_id]) || 0)
+        }
+        const agregadas = []
+        for (const [itemId, e] of Object.entries(esperado)) {
+          if (e.cant <= 0) continue
+          const suyas = leida.lineas.filter(l => l.item_id === itemId)
+          if (suyas.length) { suyas.forEach(l => { l.origen = 'bom' }); continue }
+          leida.lineas.push({ item_id: itemId, nombre: e.nombre, peso_unitario: e.peso, cantidad_planeada: e.cant, asignado_a: '', origen: 'bom' })
+          agregadas.push(`${e.nombre} (${e.cant})`)
+        }
+        if (agregadas.length) {
+          leida.lineas.sort((x, y) => x.nombre.localeCompare(y.nombre, 'es') || x.asignado_a.localeCompare(y.asignado_a, 'es'))
+          leida.avisos.unshift(`El archivo no traía ${agregadas.length === 1 ? 'esta pieza' : 'estas piezas'} del BOM de las máquinas y se ${agregadas.length === 1 ? 'agregó' : 'agregaron'} sin moldeador: ${agregadas.join(', ')}. Revise si se va a moldear y asígnele moldeador.`)
+        }
+      }
       const ids = [...new Set(leida.lineas.map(l => l.item_id))]
       let stockMap = {}
       if (ids.length && fundBodegaId) {

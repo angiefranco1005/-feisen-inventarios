@@ -3259,3 +3259,16 @@ Pedido de Angie: lo que sale de la fundición de aluminio (poleas de la coquilla
 - Angie llenó el valor del Taladro fresador (TAL-001) y no lo veía en el listado: la única columna de plata era «Costo en 2026», que es lo gastado en órdenes de mantenimiento cerradas, no el costeo. Ahora (solo ADMIN) hay una columna **Valor hora-máquina** con `calcularCostosEquipo` del equipo de Costeo vinculado, usando la tarifa única de `costeo_parametros`; «—» si no está vinculado o le faltan horas al año. La otra columna se renombró «Gasto mant. 2026».
 - Con sus datos (saldo 13.334.341, 60 meses, 2.016 h, 300.000 de mantenimiento, 15 kW) da 13.884 $/h; casi todo es energía (15 kW × 827,52 = 12.413 $/h).
 - La tabla ahora se puede desplazar de lado en pantallas angostas (antes las últimas columnas quedaban cortadas).
+
+## 2026-12-11 · Plantilla de moldeo: al subirla se completa con el BOM del sistema
+- **Reporte de Angie:** en la ORD-MOL-0014 (20 RANA GRANDE), al subir la plantilla no llegó el PLATO RANA CONVENCIONAL CON HUECO, y hubo que agregarlo a mano; quedó como "Adicional".
+- **Revisión:**
+  - El BOM tiene esa pieza, tanto en paquetes como en la tabla vieja.
+  - La plantilla que se descarga también la trae.
+  - Con un archivo limpio, la lectura la carga bien.
+  - Conclusión: la pieza se perdió en el archivo llenado (fila borrada o "Por máquina" vaciado). No tenemos ese archivo para confirmarlo.
+- **Cambio en `CrearOrdenMoldeo.subirPlantilla`:**
+  - Después de leer el archivo se compara con `paquete_items` de las máquinas que trae.
+  - Una pieza del BOM que no venga se agrega como BOM, con la cantidad (máquinas × por máquina) y sin moldeador, y se avisa arriba del paso 2.
+  - Si una pieza del BOM viene en "Piezas sueltas", queda marcada como BOM.
+- Probado en el demo con un archivo de RANA COMPACTADORA sin la CARCASA.
