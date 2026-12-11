@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { supabase } from '../../lib/supabase'
 import { formatCOP, formatNumber } from './utils/format'
-import { CENTROS_COSTO } from './utils/centrosCosto'
+import { CENTROS_COSTO, nombreCentro } from './utils/centrosCosto'
 import { calcularCostosEquipo } from './utils/equipoCosto'
 
 const FORM_VACIO = {
@@ -189,7 +189,7 @@ export default function EquiposMaestro() {
             >
               {CENTROS_COSTO.map((c) => (
                 <option key={c} value={c}>
-                  {c}
+                  {nombreCentro(c)}
                 </option>
               ))}
             </select>
@@ -290,7 +290,7 @@ export default function EquiposMaestro() {
               if (lista.length === 0) return null
               return (
                 <div key={centro} className="bg-white border border-feisen-borde rounded-lg overflow-hidden">
-                  <div className="px-4 py-2 bg-feisen-rojo text-white font-semibold text-sm">{centro}</div>
+                  <div className="px-4 py-2 bg-feisen-rojo text-white font-semibold text-sm">{nombreCentro(centro)}</div>
                   <div className="p-3 flex flex-col gap-3">
                     {lista.map((eq) => {
                       const { depreciacionAnual, energiaAnual, costoAnualTotal, valorHora } = calcularCostosEquipo(eq)

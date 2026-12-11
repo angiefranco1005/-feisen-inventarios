@@ -3,6 +3,7 @@ import { supabase } from '../../lib/supabase'
 import { useAuth } from '../../contexts/AuthContext'
 import { formatCOP } from '../../utils/formatters'
 import { calcularCostosEquipo } from '../costeo/utils/equipoCosto'
+import { nombreCentro } from '../costeo/utils/centrosCosto'
 import { PanelLateral, Segmentado } from '../shared/ui'
 import { CalendarCheck, ListChecks, Pencil, Plus, Trash2, Wrench } from '../shared/iconos'
 import {
@@ -85,7 +86,7 @@ export default function FichaEquipo({ equipo, tareas, ordenes, costoOrden, presu
           <Titulo>Valor y costeo</Titulo>
           {costeo ? <>
             <div className="grid grid-cols-2 gap-x-4 gap-y-2.5">
-              {dato('Centro de costo', costeo.centro_costo)}
+              {dato('Centro de costo', nombreCentro(costeo.centro_costo))}
               {dato('Activo fijo', equipo.activo_fijo)}
               {dato('Valor del activo', costeo.valor_activo > 0 && formatCOP(costeo.valor_activo))}
               {dato('Saldo por depreciar', costeo.saldo_pendiente_depreciar > 0 && formatCOP(costeo.saldo_pendiente_depreciar))}

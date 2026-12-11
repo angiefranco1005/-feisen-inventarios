@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { supabase } from '../../lib/supabase'
 import { formatCOP } from '../../utils/formatters'
 import { PanelLateral, Segmentado } from '../shared/ui'
-import { CENTROS_COSTO } from '../costeo/utils/centrosCosto'
+import { CENTROS_COSTO, nombreCentro } from '../costeo/utils/centrosCosto'
 import { calcularCostosEquipo } from '../costeo/utils/equipoCosto'
 import {
   campo, etiquetaCampo, Titulo, FUENTES_ENERGIA, SERVICIOS, VOLTAJES, ESTADO_LLEGADA, FASES, kwDe, sugerirCodigo,
@@ -22,7 +22,7 @@ const mesesDe = anios => (Number(anios) > 0 ? String(Math.round(Number(anios) * 
 const enAnios = ({ vida_util_meses, ...resto }) => ({ ...resto, vida_util_anios: vida_util_meses == null ? vida_util_meses : vida_util_meses / 12 })
 
 const valoresCosteo = c => ({
-  centro_costo: c?.centro_costo || '', valor_activo: numeroCO(c?.valor_activo), saldo_pendiente_depreciar: numeroCO(c?.saldo_pendiente_depreciar),
+  centro_costo: c?.centro_costo || 'Feisen', valor_activo: numeroCO(c?.valor_activo), saldo_pendiente_depreciar: numeroCO(c?.saldo_pendiente_depreciar),
   vida_util_meses: mesesDe(c?.vida_util_anios), horas_disponibles_anio: numeroCO(c?.horas_disponibles_anio),
   mantenimiento_anual: numeroCO(c?.mantenimiento_anual),
 })
@@ -61,7 +61,7 @@ export default function FormEquipo({ equipo, bodegas, equiposCosteo, tarifaKwh, 
   const elegirCosteo = id => { setCosteoId(id); if (![NUEVO_COSTEO, SIN_COSTEO].includes(id)) setV(valoresCosteo(equiposCosteo.find(c => c.id === id))) }
 
   const kw = kwDe(numero(f.potencia), f.potencia_unidad)
-  const hayValor = CAMPOS_VALOR.some(k => v[k] !== '') || v.centro_costo
+  const hayValor = CAMPOS_VALOR.some(k => v[k] !== '')
   const vistaCosto = calcularCostosEquipo({ ...enAnios(Object.fromEntries(CAMPOS_VALOR.map(k => [k, numero(v[k]) || 0]))), kw_instalados: kw || 0, tarifa_kwh: tarifaKwh || 0 })
 
   const guardar = async () => {
@@ -242,7 +242,7 @@ export default function FormEquipo({ equipo, bodegas, equiposCosteo, tarifaKwh, 
           </p>
         </div>
         <div><p className={etiquetaCampo}>Centro de costo</p>
-          <Segmentado valor={v.centro_costo} onCambiar={val => cambiarV('centro_costo', val)} opciones={CENTROS_COSTO.map(c => ({ valor: c, texto: c }))} />
+          <Segmentado valor={v.centro_costo} onCambiar={val => cambiarV('centro_costo', val)} opciones={CENTROS_COSTO.map(c => ({ valor: c, texto: nombreCentro(c) }))} />
         </div>
         <div className="grid grid-cols-2 gap-3">
           {inputValor('valor_activo', 'Valor del activo ($)')}

@@ -3381,3 +3381,7 @@ Pedido de Angie: lo que sale de la fundición de aluminio (poleas de la coquilla
 - Esto da exactamente los mismos totales que ya estaban guardados en las quincenas viejas (verificado con Angel Villarreal: 1.876.400 / 470.500 / 1.405.900), así que el bloque "Información" del desprendible desaparece y el subsidio sale en devengos y en deducciones (opción elegida por Angie).
 - Excel: columnas "Subsidio a SS (lo asume Feisen)" en devengos y "SS pagada por Feisen (subsidio)" + "Seguridad social (parte del trabajador)" en deducciones. EEFF: costo = total devengado.
 - Michael Stid Baquero: se llenó aporte_ss = 270.500 en su ficha (estaba vacío), autorizado por Angie.
+
+## 2026-12-11 · Centros de costo de equipos: AL, HR, FEISEN
+- Angie se topó con «Elige el centro de costo para llevar el equipo a Costeo» y pidió que sean solo AL, HR o FEISEN. Ya eran 3 (`Aluminio`, `Fundición`, `Feisen` en `costeo/utils/centrosCosto.js`); ahora se **muestran** como AL, HR y FEISEN (`nombreCentro()`) en la ficha de Mantenimiento y en Costeo › Equipos de planta. En la base se siguen guardando los nombres de antes (los usan CIF y `costeo_resumen`), así que no hubo migración. CIF sigue mostrando los nombres largos.
+- En la ficha de Mantenimiento el centro viene marcado en FEISEN, así que ya no frena al guardar. Para que esto no cree filas en Costeo vacías, el equipo solo se lleva a Costeo cuando hay algún valor escrito (antes bastaba con elegir el centro).
