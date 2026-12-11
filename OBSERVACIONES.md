@@ -3272,3 +3272,18 @@ Pedido de Angie: lo que sale de la fundición de aluminio (poleas de la coquilla
   - Una pieza del BOM que no venga se agrega como BOM, con la cantidad (máquinas × por máquina) y sin moldeador, y se avisa arriba del paso 2.
   - Si una pieza del BOM viene en "Piezas sueltas", queda marcada como BOM.
 - Probado en el demo con un archivo de RANA COMPACTADORA sin la CARCASA.
+
+## 2026-12-11 · Plantilla de moldeo: hoja «Por pieza» para asignar el moldeador una sola vez
+- **Pedido de Fundición:** igual que su hoja "CANT._PIEZAS PLANEADO", unificar las piezas que se comparten entre máquinas y asignar ahí el moldeador, en vez de hacerlo pieza por pieza en cada máquina.
+- **Nueva pestaña «Por pieza»** (segunda, después de "Por máquina"). Tiene una fila por pieza del BOM, con estas columnas:
+  - **Cantidad**, que se calcula: suma la pieza en todas las máquinas de "Por máquina" y queda vacía si no se produce.
+  - **Moldeador**, celda amarilla con la lista de RRHH.
+  - **Peso**, **Kg** y **Máquinas que la usan**.
+  - La tabla tiene filtro, para dejar solo las piezas que llevan cantidad.
+- **"Por máquina":** la columna Moldeador ahora solo muestra lo asignado en "Por pieza" (es una fórmula y no se edita). El resumen de la derecha (piezas, kg, piezas sin moldeador y carga por moldeador) se calcula desde "Por pieza" y "Piezas sueltas".
+- **Repartir una pieza entre dos moldeadores:** se asigna uno en la plantilla y se reparte en la app con "Repartir con otro moldeador".
+- **Lectura (`leerPlantillaMoldeo`):**
+  - Si el archivo trae "Por pieza", el moldeador de las piezas BOM sale de ahí.
+  - Las plantillas anteriores siguen funcionando: toman la columna D de "Por máquina".
+  - El conteo de "piezas sin moldeador" ahora es por línea final y no por cada máquina.
+- Probado en Node: plantilla con 2 mezcladoras que comparten BOCIN y CHUMACERA VOLTEO, más RANA GRANDE. Al leerla salen BOCIN 30, CHUMACERA VOLTEO 25 y una línea por pieza con su moldeador. Las fórmulas no se recalcularon en Excel en la prueba; se revisaron leyéndolas.

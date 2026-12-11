@@ -3,6 +3,9 @@
 //   · Por máquina:    un bloque por máquina. Se escribe cuántas máquinas se van a producir y debajo
 //                     salen solas sus piezas del BOM (máquinas × cantidad por máquina); a cada pieza
 //                     se le asigna el moldeador (ej.: 5 ANDAMIO COLGANTE → 10 PIÑON CORONA ANDAMIO…).
+//   · Por pieza:      (11/12/2026, pedido de Fundición) una fila por pieza del BOM con la cantidad
+//                     unificada de todas las máquinas que la usan; AQUÍ se asigna el moldeador, una vez
+//                     por pieza y no en cada máquina. "Por máquina" muestra lo asignado (solo lectura).
 //   · Piezas sueltas: Pieza · Cantidad · Moldeador, para lo que no sale de una máquina.
 // A la derecha de "Por máquina" va el resumen: piezas y kg, piezas sin moldeador y carga por moldeador.
 // Las listas (piezas, máquinas, BOM y moldeadores) se leen AL DÍA al descargar, por eso no es un
@@ -92,10 +95,16 @@ export function construirPlantillaMoldeo({ piezas, maquinas, bom, moldeadores })
   pm.pon('A2', 'Fecha de la orden', est.etiqueta)
   pm.pon('B2', serialFecha(hoyISO()), est.entrada, { z: 'dd/mm/yyyy' })
   pm.pon('C2', 'vale para las dos pestañas (un archivo = una orden)', est.gris)
-  pm.pon('A3', 'En cada máquina escriba cuántas va a producir (celda amarilla): sus piezas del BOM se calculan solas debajo. Luego asigne el moldeador a cada pieza.', est.normal)
+  pm.pon('A3', 'En cada máquina escriba cuántas va a producir (celda amarilla): sus piezas del BOM se calculan solas debajo. El moldeador se asigna en la pestaña "Por pieza", una vez por pieza.', est.normal)
   pm.pon('A4', 'Ej.: 5 en ANDAMIO COLGANTE → 10 PIÑON CORONA ANDAMIO, 10 SOPORTE POLEA ANDAMIO y 10 SOPORTE SIN FIN ANDAMIO. Las máquinas que no se producen se dejan en blanco.', est.gris)
-  ;['Máquina / pieza', 'Por máquina', 'Cantidad', 'Moldeador', 'Kg (se calcula)']
+  ;['Máquina / pieza', 'Por máquina', 'Cantidad', 'Moldeador (en "Por pieza")', 'Kg (se calcula)']
     .forEach((t, c) => pm.pon(XLSX.utils.encode_cell({ r: FILA_ENC - 1, c }), t, est.encab))
+
+  // Pestaña "Por pieza": una fila por pieza del BOM (orden alfabético), aquí va el moldeador
+  const piezasBom = [...new Set(bom.map(b => b.pieza))].sort((a, b) => a.localeCompare(b, 'es'))
+  const ppPrimera = FILA_ENC + 1, ppUltima = Math.max(FILA_ENC + piezasBom.length, ppPrimera)
+  const rpp = c => `'Por pieza'!$${c}$${ppPrimera}:$${c}$${ppUltima}`
+  const moldeadorDe = celda => `IFERROR(INDEX(${rpp('C')},MATCH(${celda},${rpp('A')},0))&"","")`
 
   let r = FILA_ENC + 1
   const filasMaquina = [], filasPieza = []
@@ -115,7 +124,7 @@ export function construirPlantillaMoldeo({ piezas, maquinas, bom, moldeadores })
       pm.pon(`A${r}`, b.pieza, est.pieza)
       pm.pon(`B${r}`, Number(b.cantidad) || 0, derecha(est.dato))
       pm.formula(`C${r}`, `IF($C$${fm}="","",$C$${fm}*B${r})`, est.calculo, '#,##0')
-      pm.pon(`D${r}`, '', est.entrada)
+      pm.formula(`D${r}`, `IF(C${r}="","",${moldeadorDe(`A${r}`)})`, est.calculo)
       pm.formula(`E${r}`, `IF(C${r}="","",C${r}*${pesoDe(`A${r}`)})`, est.calculo, '#,##0.00')
       r++
     }
@@ -128,13 +137,13 @@ export function construirPlantillaMoldeo({ piezas, maquinas, bom, moldeadores })
   const rs = c => `'Piezas sueltas'!${c}${sueltasPrimera}:${c}${sueltasUltima}`
   pm.pon('G6', 'Resumen de la orden', { font: fuente({ bold: true }) })
   pm.pon('G7', 'Piezas a moldear (máquinas)', est.normal)
-  pm.formula('H7', `SUMIFS(${rango('C')},${rango('B')},">0")`, est.negrita, '#,##0')
+  pm.formula('H7', `SUM(${rpp('B')})`, est.negrita, '#,##0')
   pm.pon('G8', 'Piezas sueltas', est.normal)
   pm.formula('H8', `SUM(${rs('B')})`, est.negrita, '#,##0')
   pm.pon('G9', 'Kg a moldear (todo)', est.normal)
-  pm.formula('H9', `SUMIFS(${rango('E')},${rango('B')},">0")+SUM(${rs('D')})`, est.negrita, '#,##0.00')
+  pm.formula('H9', `SUM(${rpp('E')})+SUM(${rs('D')})`, est.negrita, '#,##0.00')
   pm.pon('G10', 'Piezas sin moldeador', est.normal)
-  pm.formula('H10', `COUNTIFS(${rango('B')},">0",${rango('C')},">0",${rango('D')},"")+COUNTIFS(${rs('B')},">0",${rs('C')},"")`,
+  pm.formula('H10', `COUNTIFS(${rpp('B')},">0",${rpp('C')},"")+COUNTIFS(${rs('B')},">0",${rs('C')},"")`,
     { ...est.negrita, font: fuente({ bold: true, color: { rgb: 'B4271D' } }) }, '#,##0')
   pm.pon('G11', 'Debe quedar en 0 antes de subir el archivo.', est.gris)
 
@@ -145,8 +154,8 @@ export function construirPlantillaMoldeo({ piezas, maquinas, bom, moldeadores })
   nombresCarga.forEach((n, i) => {
     const fr = 15 + i
     pm.pon(`G${fr}`, n, est.dato)
-    pm.formula(`H${fr}`, `SUMIFS(${rango('C')},${rango('D')},G${fr},${rango('B')},">0")+SUMIFS(${rs('B')},${rs('C')},G${fr})`, derecha(est.dato), '#,##0')
-    pm.formula(`I${fr}`, `SUMIFS(${rango('E')},${rango('D')},G${fr},${rango('B')},">0")+SUMIFS(${rs('D')},${rs('C')},G${fr})`, derecha(est.dato), '#,##0.00')
+    pm.formula(`H${fr}`, `SUMIFS(${rpp('B')},${rpp('C')},G${fr})+SUMIFS(${rs('B')},${rs('C')},G${fr})`, derecha(est.dato), '#,##0')
+    pm.formula(`I${fr}`, `SUMIFS(${rpp('E')},${rpp('C')},G${fr})+SUMIFS(${rs('D')},${rs('C')},G${fr})`, derecha(est.dato), '#,##0.00')
   })
   if (!nombresCarga.length) pm.pon('G15', 'Sin lista de moldeadores de RRHH: la carga se ve en la app.', est.gris)
 
@@ -158,8 +167,34 @@ export function construirPlantillaMoldeo({ piezas, maquinas, bom, moldeadores })
     { sqref: 'B2', tipo: 'date', f1: FECHA_MIN, f2: FECHA_MAX, extra: 'operator="between"', titulo: 'Fecha', msg: 'Escriba una fecha, por ejemplo 25/11/2026.' },
     filasMaquina.length && { sqref: filasMaquina.map(f => `C${f}`).join(' '), tipo: 'whole', f1: 0, extra: 'operator="greaterThanOrEqual"',
       titulo: 'Máquinas', msg: 'Escriba cuántas máquinas va a producir (número entero).' },
-    filasPieza.length && validacionMoldeador(filasPieza.map(f => `D${f}`).join(' ')),
   ].filter(Boolean)
+
+  // ── Pestaña "Por pieza" ───────────────────────────────────────────────────────────────
+  // Cantidad = suma de esa pieza en todas las máquinas de "Por máquina" (como "Reunión" en la hoja de
+  // Fundición). Se asigna el moldeador una sola vez; si hay que repartirla, se reparte en la app.
+  const rpm = c => `'Por máquina'!$${c}$${FILA_ENC + 1}:$${c}$${ultimaPm}`
+  const pp = hoja()
+  pp.pon('A1', 'Por pieza · Fundición', est.titulo)
+  pp.pon('A2', 'Cantidad de cada pieza sumando todas las máquinas que la usan (se calcula de "Por máquina").', est.normal)
+  pp.pon('A3', 'Asigne aquí el moldeador (celda amarilla), una vez por pieza. Las piezas en blanco no se van a moldear.', est.gris)
+  pp.pon('A4', 'Si una pieza se reparte entre dos moldeadores, asigne uno aquí y repártala en la app con "Repartir con otro moldeador".', est.gris)
+  ;['Pieza', 'Cantidad (se calcula)', 'Moldeador', 'Peso (kg)', 'Kg (se calcula)', 'Máquinas que la usan']
+    .forEach((t, c) => pp.pon(XLSX.utils.encode_cell({ r: FILA_ENC - 1, c }), t, est.encab))
+  piezasBom.forEach((nombre, i) => {
+    const f = ppPrimera + i
+    pp.pon(`A${f}`, nombre, est.dato)
+    const suma = `SUMIFS(${rpm('C')},${rpm('A')},A${f},${rpm('B')},">0")`
+    pp.formula(`B${f}`, `IF(${suma}=0,"",${suma})`, est.calculo, '#,##0')
+    pp.pon(`C${f}`, '', est.entrada)
+    pp.formula(`D${f}`, pesoDe(`A${f}`), est.calculo, '#,##0.00')
+    pp.formula(`E${f}`, `IF(B${f}="","",B${f}*D${f})`, est.calculo, '#,##0.00')
+    pp.pon(`F${f}`, [...new Set(bom.filter(b => b.pieza === nombre).map(b => b.maquina))].join(', '), est.gris)
+  })
+  pp.ws['!ref'] = `A1:F${ppUltima}`
+  pp.ws['!cols'] = [{ wch: 40 }, { wch: 12 }, { wch: 34 }, { wch: 10 }, { wch: 12 }, { wch: 60 }]
+  pp.ws['!rows'] = Object.assign([], { [FILA_ENC - 1]: { hpt: 30 } })
+  pp.ws['!autofilter'] = { ref: `A${FILA_ENC}:F${ppUltima}` }
+  const validacionesPp = [piezasBom.length && validacionMoldeador(`C${ppPrimera}:C${ppUltima}`)].filter(Boolean)
 
   // ── Pestaña "Piezas sueltas" ───────────────────────────────────────────────────────────
   const ps = hoja()
@@ -199,6 +234,7 @@ export function construirPlantillaMoldeo({ piezas, maquinas, bom, moldeadores })
 
   const wb = XLSX.utils.book_new()
   XLSX.utils.book_append_sheet(wb, pm.ws, 'Por máquina')
+  XLSX.utils.book_append_sheet(wb, pp.ws, 'Por pieza')
   XLSX.utils.book_append_sheet(wb, ps.ws, 'Piezas sueltas')
   XLSX.utils.book_append_sheet(wb, wsBom, 'BOM')
   XLSX.utils.book_append_sheet(wb, wsPiezas, 'Piezas')
@@ -230,9 +266,10 @@ export function construirPlantillaMoldeo({ piezas, maquinas, bom, moldeadores })
     const i = Math.min(...antes.map(t => xml.indexOf(t)).filter(n => n >= 0))
     return xml.slice(0, i) + xmlValidaciones(validaciones) + xml.slice(i)
   }
-  for (let i = 1; i <= 5; i++) editar(`/xl/worksheets/sheet${i}.xml`, sinMarca)
+  for (let i = 1; i <= 6; i++) editar(`/xl/worksheets/sheet${i}.xml`, sinMarca)
   editar('/xl/worksheets/sheet1.xml', fijarYValidar(validacionesPm))
-  editar('/xl/worksheets/sheet2.xml', fijarYValidar(validacionesPs))
+  editar('/xl/worksheets/sheet2.xml', fijarYValidar(validacionesPp))
+  editar('/xl/worksheets/sheet3.xml', fijarYValidar(validacionesPs))
   editar('/xl/workbook.xml', xml => xml.includes('<calcPr')
     ? xml.replace(/<calcPr([^>]*?)\/>/, '<calcPr$1 fullCalcOnLoad="1"/>')
     : xml.replace('</workbook>', '<calcPr fullCalcOnLoad="1"/></workbook>'))
@@ -303,6 +340,16 @@ export function leerPlantillaMoldeo(buffer, { maquinas, items }) {
   }
 
   const avisos = []
+  // Moldeador por pieza (pestaña "Por pieza", plantillas desde el 11/12/2026). En las anteriores se
+  // asignaba en cada máquina (columna D de "Por máquina").
+  const pp = wb.Sheets['Por pieza']
+  const moldeadorPorPieza = new Map()
+  if (pp) {
+    for (let r = FILA_ENC + 1; r <= XLSX.utils.decode_range(pp['!ref'] || 'A1:A1').e.r + 1; r++) {
+      const a = val(pp, `A${r}`)
+      if (a != null && String(a).trim() !== '') moldeadorPorPieza.set(normNombre(a), String(val(pp, `C${r}`) ?? '').trim())
+    }
+  }
   const itemPorNombre = new Map(items.map(i => [normNombre(i.nombre), i]))
   const maqPorNombre = new Map(maquinas.map(m => [normNombre(m.nombre), m]))
 
@@ -312,12 +359,10 @@ export function leerPlantillaMoldeo(buffer, { maquinas, items }) {
   const ultimaFila = ws => XLSX.utils.decode_range(ws['!ref'] || 'A1:A1').e.r + 1
   const lineas = new Map()   // pieza|moldeador → línea
   const sinCatalogo = new Set()
-  let sinMoldeador = 0
   const sumar = (nombrePieza, cantidad, moldeador, origen) => {
     const item = itemPorNombre.get(normNombre(nombrePieza))
     if (!item) { sinCatalogo.add(String(nombrePieza).trim()); return }
     const mold = String(moldeador ?? '').trim()
-    if (!mold) sinMoldeador++
     const k = `${item.id}|${normNombre(mold)}`
     const l = lineas.get(k) || { item_id: item.id, nombre: item.nombre, peso_unitario: item.peso_unitario || 0,
       cantidad_planeada: 0, asignado_a: mold, origen }
@@ -344,7 +389,8 @@ export function leerPlantillaMoldeo(buffer, { maquinas, items }) {
       continue
     }
     const porMaquina = numero(b)
-    if (cantMaquina > 0 && Number.isFinite(porMaquina) && porMaquina > 0) sumar(a, cantMaquina * porMaquina, d, 'bom')
+    if (cantMaquina > 0 && Number.isFinite(porMaquina) && porMaquina > 0)
+      sumar(a, cantMaquina * porMaquina, pp ? (moldeadorPorPieza.get(normNombre(a)) || '') : d, 'bom')
   }
 
   // Piezas sueltas: Pieza · Cantidad · Moldeador
@@ -356,6 +402,7 @@ export function leerPlantillaMoldeo(buffer, { maquinas, items }) {
   }
 
   if (sinCatalogo.size) avisos.push(`No están en el catálogo de Fundición y no se cargaron: ${[...sinCatalogo].join(', ')}.`)
+  const sinMoldeador = [...lineas.values()].filter(l => !l.asignado_a).length
   if (sinMoldeador) avisos.push(`${sinMoldeador} pieza${sinMoldeador !== 1 ? 's quedaron' : ' quedó'} sin moldeador: asígnelo antes de guardar si corresponde.`)
   const resultado = [...lineas.values()].sort((x, y) => x.nombre.localeCompare(y.nombre, 'es') || x.asignado_a.localeCompare(y.asignado_a, 'es'))
   if (resultado.length === 0) throw new Error('La plantilla no tiene nada para moldear: escriba cuántas máquinas producir o agregue piezas sueltas.')
