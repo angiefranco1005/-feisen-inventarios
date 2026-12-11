@@ -314,10 +314,10 @@ export default function RecogidaFundida() {
       return
     }
 
-    // Piezas nuevas creadas sin peso: hay que pesarlas antes de recoger (los kg del moldeador y
-    // del vaceadero salen de ese peso)
+    // Piezas nuevas creadas sin peso: hay que pesarlas antes de recoger (los kg del moldeador salen de
+    // ese peso). Las no conformes ya no lo necesitan: su peso no se calcula (11/12/2026)
     const sinPeso = piezas.find(p => {
-      const cant = Number(getField(orden.id, p.id, 'conforme') || 0) + Number(getField(orden.id, p.id, 'nc') || 0)
+      const cant = Number(getField(orden.id, p.id, 'conforme') || 0)
       return cant > 0 && !(pesoDe(orden.id, p) > 0)
     })
     if (sinPeso) {
@@ -431,13 +431,11 @@ export default function RecogidaFundida() {
         }
       }
 
-      // 4. Entrada de VACEADERO = kg manual + kg de piezas NC (vuelven al horno)
+      // 4. Entrada de VACEADERO = solo los kg recogidos aparte, pesados (11/12/2026, pedido de Fundición).
+      // Las piezas no conformes ya NO suman su peso unitario: casi todas son incompletas (mal llenado) y
+      // pesan menos que la pieza terminada; su peso real se pesa junto con lo recogido aparte.
       const kgManual = Number(vaceaderoKg[orden.id] || 0)
-      const kgNC = piezas.reduce((s, p) => {
-        const nc   = Number(getField(orden.id, p.id, 'nc') || 0)
-        return s + nc * pesoDe(orden.id, p)
-      }, 0)
-      const kgVacTotal = kgManual + kgNC
+      const kgVacTotal = kgManual
       const vacPrevio = kgVacTotal > 0 ? await movimientosDe(ref, 'entrada', [VACEADERO_ITEM_ID]) : []
       if (kgVacTotal > 0 && vacPrevio.length === 0) {
         const numVac = await generarNumero(perfil, 'ENT')
@@ -454,7 +452,7 @@ export default function RecogidaFundida() {
           proveedor:             'Producción interna',
           referencia:            numOrden(orden.numero),
           fecha_movimiento:      fechaRecogida,
-          motivo:                `${deLaOrden} · Vaceadero: ${kgManual > 0 ? `${kgManual} kg manual` : ''}${kgManual > 0 && kgNC > 0 ? ' + ' : ''}${kgNC > 0 ? `${kgNC.toFixed(2)} kg piezas NC` : ''}`,
+          motivo:                `${deLaOrden} · Vaceadero recogido aparte: ${kgManual} kg`,
           foto_remision_url: null, destino: null,
           numero_of: null, serial_motor: null, cliente: null,
         })
@@ -722,13 +720,11 @@ export default function RecogidaFundida() {
                 {/* Detalle expandido */}
                 {abierta && exitoOrden !== orden.id && (() => {
                   const kgVacManual = Number(vaceaderoKg[orden.id] || 0)
-                  const kgVacNC = piezas.reduce((s, p) => {
-                    const nc   = Number(getField(orden.id, p.id, 'nc') || 0)
-                    return s + nc * pesoDe(orden.id, p)
-                  }, 0)
-                  const kgVacTotal = kgVacManual + kgVacNC
+                  const kgVacTotal = kgVacManual
                   const totConf = piezas.reduce((s, p) => s + Number(getField(orden.id, p.id, 'conforme') || 0), 0)
                   const totNC   = piezas.reduce((s, p) => s + Number(getField(orden.id, p.id, 'nc') || 0), 0)
+                  // No conformes: solo informativo, en unidades y % de lo recogido (no en kg)
+                  const pctNC   = totConf + totNC > 0 ? (totNC / (totConf + totNC)) * 100 : 0
                   const conCantidad = piezas.some(p => Number(getField(orden.id, p.id, 'conforme') || 0) + Number(getField(orden.id, p.id, 'nc') || 0) > 0)
                   const faltanAclarar = piezas.filter(p => {
                     const plan = Number(p.cantidad_planeada || 0)
@@ -843,7 +839,7 @@ export default function RecogidaFundida() {
                                 <div className="flex items-center justify-between gap-3 pt-2">
                                   <div className="min-w-0">
                                     <p className="text-sm font-medium text-feisen-texto">No conformes</p>
-                                    <p className="text-xs text-feisen-texto-2">Su peso va al vaceadero</p>
+                                    <p className="text-xs text-feisen-texto-2">Solo se cuentan; su peso real va en “recogidos aparte”</p>
                                   </div>
                                   <Contador etiqueta="No conformes" valor={getField(orden.id, p.id, 'nc')}
                                     onCambiar={v => setField(orden.id, p.id, 'nc', soloNumero(v))} />
@@ -923,8 +919,8 @@ export default function RecogidaFundida() {
                           const kgEntrada = Number(fundida?.hierro_colado || 0)
                           const kgPiezas  = calcKgPiezas(orden)
                           const hayPesos  = piezas.some(p => pesoDe(orden.id, p) > 0)
-                          // Vaceadero = manual + piezas NC con peso
-                          const kgVaceadero = kgVacManual + kgVacNC
+                          // Vaceadero = lo recogido aparte (pesado); las NC no suman peso unitario
+                          const kgVaceadero = kgVacManual
                           // Merma real = hierro - piezas buenas - vaceadero
                           const kgMerma  = kgEntrada - kgPiezas - kgVaceadero
                           const pctMerma = kgEntrada > 0 ? (kgMerma / kgEntrada * 100) : 0
@@ -935,7 +931,7 @@ export default function RecogidaFundida() {
                                 hierro={`${kg(kgEntrada, 1)} kg`}
                                 piezas={hayPesos ? `${kg(kgPiezas, 1)} kg` : 'Sin peso unitario'}
                                 vaceadero={`${kg(kgVaceadero, 2)} kg`}
-                                vaceaderoDetalle={kgVacNC > 0 && kgVacManual > 0 ? `${kg(kgVacNC, 2)} NC + ${kg(kgVacManual, 2)} manual` : null}
+                                vaceaderoDetalle={null}
                                 merma={hayPesos ? (kgMerma > 0 ? `${kg(kgMerma, 1)} kg` : '0 kg') : '—'}
                                 mermaPct={hayPesos && kgMerma > 0 ? `${kg(pctMerma, 1)} % del hierro` : null} />
                               {hayPesos && kgEntrada > 0 && (
@@ -972,22 +968,19 @@ export default function RecogidaFundida() {
                             <span className="absolute right-3 top-1/2 -translate-y-1/2 text-sm text-feisen-texto-2 pointer-events-none">kg</span>
                           </div>
                         </label>
-                        {(kgVacNC > 0 || kgVacManual > 0) && (
+                        <p className="text-xs text-feisen-texto-2">
+                          Pese aquí el vaceadero, lo recuperado y las piezas no conformes: su peso real es el que entra al inventario.
+                        </p>
+                        {totConf + totNC > 0 && (
                           <dl className="text-sm tabular-nums divide-y divide-feisen-borde-suave border border-feisen-borde-suave rounded-lg">
-                            {kgVacNC > 0 && (
-                              <div className="flex justify-between gap-3 px-3 py-2">
-                                <dt className="text-feisen-texto-2">Piezas NC <span className="text-xs">(por peso unitario)</span></dt>
-                                <dd className="text-feisen-texto">{kg(kgVacNC, 2)} kg</dd>
-                              </div>
-                            )}
-                            {kgVacManual > 0 && (
-                              <div className="flex justify-between gap-3 px-3 py-2">
-                                <dt className="text-feisen-texto-2">Recogido aparte</dt>
-                                <dd className="text-feisen-texto">{kg(kgVacManual, 2)} kg</dd>
-                              </div>
-                            )}
+                            <div className="flex justify-between gap-3 px-3 py-2">
+                              <dt className="text-feisen-texto-2">No conformes <span className="text-xs">(informativo)</span></dt>
+                              <dd className={totNC > 0 ? 'text-amber-700 font-medium' : 'text-feisen-texto'}>
+                                {totNC} und · {kg(pctNC, 1)} % de lo recogido
+                              </dd>
+                            </div>
                             <div className="flex justify-between gap-3 px-3 py-2 font-semibold">
-                              <dt className="text-feisen-texto">Total vaceadero</dt>
+                              <dt className="text-feisen-texto">Vaceadero que entra</dt>
                               <dd className="text-feisen-texto">{kg(kgVacTotal, 2)} kg</dd>
                             </div>
                           </dl>
@@ -1006,7 +999,7 @@ export default function RecogidaFundida() {
                         <div className="flex items-center gap-3 bg-white border border-feisen-borde rounded-xl shadow-sm pl-3 pr-2 py-2">
                           <div className="flex-1 min-w-0 text-sm leading-tight">
                             {conCantidad
-                              ? <p className="font-semibold text-feisen-texto tabular-nums">{totConf} conf · {totNC} NC</p>
+                              ? <p className="font-semibold text-feisen-texto tabular-nums">{totConf} conf · {totNC} NC{totNC > 0 ? ` (${kg(pctNC, 1)} %)` : ''}</p>
                               : <p className="font-semibold text-feisen-texto">Sin cantidades</p>}
                             <p className={`text-xs truncate ${faltanAclarar ? 'text-amber-700' : 'text-feisen-texto-2'}`}>
                               {faltanAclarar

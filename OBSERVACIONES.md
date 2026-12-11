@@ -3327,3 +3327,12 @@ Pedido de Angie: lo que sale de la fundición de aluminio (poleas de la coquilla
 - **Historial › detalle del movimiento:** ahora muestra el **Motivo** (antes no se veía en el detalle).
 - Los movimientos de recogidas anteriores no se tocaron: conservan la fecha de su orden.
 - Probado en el demo: la ORD-MOL-0140 (orden del 05/12) generó 3 entradas con fecha 11/12 y ese motivo.
+
+## 2026-12-11 · Recogida: las piezas no conformes ya no suman su peso al vaceadero
+- **Pedido de Fundición:** casi todas las no conformes son incompletas (mal llenado) y pesan menos que la pieza terminada. Su peso real se pesa después, junto con el vaceadero y lo recuperado, en "Recogido aparte".
+- **Vaceadero:** la entrada lleva solo los kg recogidos aparte. Antes era recogido aparte + no conformes × peso unitario. Motivo: "… · Vaceadero recogido aparte: X kg".
+- **No conformes:** quedan solo como información, en unidades y % de lo recogido. Se ven en la sección Vaceadero y en la barra de guardar, por ejemplo "4 conf · 2 NC (33,3 %)".
+- El balance de la fundida (merma) ya no suma el peso de las no conformes.
+- Una pieza sin peso solo exige pesarla si tiene conformes.
+- Los indicadores no cambian: ya leían el vaceadero de los movimientos.
+- Probado en el demo: la ORD-MOL-0140 con 2 no conformes y 7,5 kg recogidos aparte generó una entrada de vaceadero de 7,5 kg.
