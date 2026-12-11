@@ -3310,3 +3310,10 @@ Pedido de Angie: lo que sale de la fundición de aluminio (poleas de la coquilla
 - **ARENA GRUESA no existe en el catálogo.** Si es otra arena distinta de la ARENA 730, se crea como materia prima de Fundición y aparece sola en el avance.
 - El título pasó de "Arenas usadas" a "Arenas y materiales de moldeo".
 - Probado en el demo: la bentonita aparece en la lista y al guardar genera la salida de la bodega Fundición.
+
+## 2026-12-11 · Avance de moldeo: la arena deja de ser obligatoria
+- Pedido de Fundición: no siempre se usan todas las arenas, y algunos días ninguna.
+- Se quitó la regla que exigía kg de arena (o de material) al registrar piezas moldeadas, tanto en el avance del día como al corregir un avance ya guardado.
+- Se mantiene que los kg no pueden ser negativos.
+- Se mantiene que el avance debe traer algo: piezas o materiales.
+- Probado en el demo: un avance de 1 pieza sin arena se guarda y no genera salidas.

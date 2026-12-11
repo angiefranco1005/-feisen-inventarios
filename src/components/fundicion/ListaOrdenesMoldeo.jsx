@@ -332,11 +332,7 @@ export default function ListaOrdenesMoldeo() {
       setErrorAv(prev => ({ ...prev, [orden.id]: 'Ingresa al menos una cantidad de piezas o los kg de arena usados.' }))
       return
     }
-    // La arena es obligatoria con el avance de piezas, para que no se quede sin diligenciar
-    if (rows.length > 0 && filasArena.length === 0 && !arenaYaGuardada[orden.id] && arenas.length > 0) {
-      setErrorAv(prev => ({ ...prev, [orden.id]: 'Escribe los kg de arena usados ese día: es obligatorio al registrar el avance de piezas.' }))
-      return
-    }
+    // La arena ya no es obligatoria (11/12/2026, pedido de Fundición): no siempre se usan todas, o ninguna
     if (arenas.some(a => decimal(getArena(orden.id, a.id)) < 0)) {
       setErrorAv(prev => ({ ...prev, [orden.id]: 'Los kg de arena no pueden ser negativos.' }))
       return
@@ -432,11 +428,6 @@ export default function ListaOrdenesMoldeo() {
     const nuevasA = Object.fromEntries(arenas.map(a => [a.id, decimal(corr.arenas[a.id])]))
     if (Object.values(nuevasP).some(v => v < 0 || !Number.isFinite(v)) || Object.values(nuevasA).some(v => v < 0)) {
       setErrorCorr('Las cantidades no pueden ser negativas.'); return
-    }
-    const totalP = Object.values(nuevasP).reduce((s, v) => s + v, 0)
-    const totalA = Object.values(nuevasA).reduce((s, v) => s + v, 0)
-    if (totalP > 0 && totalA <= 0 && arenas.length > 0) {
-      setErrorCorr('Escribe los kg de arena usados ese día: es obligatorio cuando hay piezas moldeadas.'); return
     }
     const deltasA = arenas
       .map(a => ({ arena: a, delta: Math.round((nuevasA[a.id] - (corr.baseArenas[a.id] || 0)) * 1000) / 1000 }))
