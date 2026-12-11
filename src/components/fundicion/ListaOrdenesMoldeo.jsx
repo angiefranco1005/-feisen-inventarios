@@ -37,6 +37,8 @@ async function generarNumSalida(perfil) {
 }
 
 // Arenas de moldeo = materia prima de la bodega Fundición cuyo nombre dice ARENA (decisión de Angie, 11/11/2026).
+// Desde el 11/12/2026 (pedido de Fundición) también los demás materiales de la mezcla de moldeo:
+// CARBÓN MOLIDO, BENTONITA y CAOLÍN. El carbón coke NO: ese se gasta en el horno (fundida).
 // Su consumo se anota en el avance del día y sale del stock como consumo (sin bodega destino),
 // con referencia ORD-MOL-xxxx y la fecha del avance.
 const MOTIVO_ARENA = 'Consumo arena moldeo'
@@ -243,7 +245,7 @@ export default function ListaOrdenesMoldeo() {
     const { data: its } = await supabase.from('items')
       .select('id, nombre, unidad_medida, precio_costo, categoria_id')
       .eq('bodega_id', BODEGA_FUNDICION_ID).eq('activo', true)
-      .ilike('nombre', '%arena%')
+      .or('nombre.ilike.%arena%,nombre.ilike.carb%molido%,nombre.ilike.%bentonit%,nombre.ilike.%caol%')
       .order('nombre')
     const lista = (its || []).filter(i => i.categoria_id === CAT_MATERIA_PRIMA_FUNDICION_ID)
     if (lista.length === 0) { setArenas([]); return }
@@ -1470,8 +1472,8 @@ export default function ListaOrdenesMoldeo() {
             {/* Arenas usadas en el día: salen del stock de la bodega Fundición */}
             <section className="space-y-2">
               <div>
-                <h4 className="text-sm font-semibold text-feisen-texto">Arenas usadas</h4>
-                <p className="text-xs text-feisen-texto-2">Kg de arena gastados ese día. Se descuentan de la bodega Fundición. Deja en blanco las que no usaste.</p>
+                <h4 className="text-sm font-semibold text-feisen-texto">Arenas y materiales de moldeo</h4>
+                <p className="text-xs text-feisen-texto-2">Kg gastados ese día (arenas, carbón molido, bentonita, caolín). Se descuentan de la bodega Fundición. Deja en blanco los que no usaste.</p>
               </div>
               {arenaYaGuardada[orden.id] ? (
                 <p className="flex items-start gap-1.5 text-xs text-feisen-texto-2 bg-feisen-fondo rounded-lg px-3 py-2">
@@ -1479,7 +1481,7 @@ export default function ListaOrdenesMoldeo() {
                 </p>
               ) : arenas.length === 0 ? (
                 <p className="text-xs text-feisen-texto-2 bg-feisen-fondo rounded-lg px-3 py-2">
-                  No hay arenas en el catálogo de Fundición. Crea el producto como materia prima de la bodega Fundición con “ARENA” en el nombre y aparecerá aquí.
+                  No hay arenas en el catálogo de Fundición. Crea el producto como materia prima de la bodega Fundición con “ARENA” (o carbón molido, bentonita, caolín) en el nombre y aparecerá aquí.
                 </p>
               ) : (
                 <ul className="divide-y divide-feisen-borde-suave border-y border-feisen-borde-suave">

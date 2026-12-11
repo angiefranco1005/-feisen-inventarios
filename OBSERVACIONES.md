@@ -3297,3 +3297,16 @@ Pedido de Angie: lo que sale de la fundición de aluminio (poleas de la coquilla
   - Las piezas que ya estaban en la orden no cambian.
 - El campo "Moldeador asignado" de cada pieza también sugiere los nombres de la lista.
 - Probado en el demo: agregar sin moldeador muestra el aviso; con moldeador se agrega; si se borra el moldeador y se guarda, no deja guardar.
+
+## 2026-12-11 · Avance de moldeo: todos los materiales de la mezcla, no solo arenas
+- Pedido de Fundición: incluir carbón molido, arena fina, arena gruesa, bentonita, caolín y arena de peña.
+- El avance del día (`ListaOrdenesMoldeo.cargarArenas`) ahora lista la materia prima de la bodega Fundición cuyo nombre:
+  - contiene ARENA,
+  - empieza por CARB…MOLIDO,
+  - o contiene BENTONIT o CAOL.
+- Hoy salen ARENA 730, ARENA FINA, ARENA PEÑA, BENTONITA, CAOLIN ROJO y CARBÓN MOLIDO.
+- No entran CARBON COKE, que se gasta en el horno, ni FERROMOLIDO.
+- Se descuentan igual que las arenas: salida "Consumo arena moldeo" con referencia ORD-MOL-xxxx. También se corrigen igual al editar un avance ya guardado.
+- **ARENA GRUESA no existe en el catálogo.** Si es otra arena distinta de la ARENA 730, se crea como materia prima de Fundición y aparece sola en el avance.
+- El título pasó de "Arenas usadas" a "Arenas y materiales de moldeo".
+- Probado en el demo: la bentonita aparece en la lista y al guardar genera la salida de la bodega Fundición.
