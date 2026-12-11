@@ -3391,3 +3391,18 @@ Pedido de Angie: lo que sale de la fundición de aluminio (poleas de la coquilla
 - Angie seguía sin ver el aviso de datos faltantes aunque Netlify ya lo había publicado. Causa: `useUpdateAvailable` hacía `fetch('/')` y `location.reload()`, y las dos cosas las contestaba el service worker con la copia guardada: ni se detectaba la versión nueva ni el botón la traía.
 - Ahora la consulta va a `/?v=<hora>` (el service worker no la tiene guardada) y "Actualizar app" borra el service worker y las cachés antes de recargar. La sesión no se pierde (Supabase la guarda en localStorage, no en caché).
 - Gotcha: si alguien dice "no veo el cambio", primero que use "Actualizar app"; desde esta versión sí trae lo último. Quien tenga la versión anterior necesita una vez Cmd + Shift + R (o cerrar y abrir la app).
+
+## 2026-12-11 · Consumos de las fundidas del 4 y del 20 de noviembre (registro tardío)
+- Fundición envió una tabla con los consumos de las dos fundidas. Con OK de Angie, se registraron como salidas de la bodega FUNDICIÓN con la fecha de cada fundida:
+  - **SAL-AF-0289:** fundida del 04/11, 14 líneas.
+  - **SAL-AF-0290:** fundida del 20/11, 14 líneas.
+  - Referencia "FUNDIDA dd/mm/aaaa". SQL en `supabase/migraciones/2026-12-11_consumos_fundidas_4_y_20_nov.sql`.
+- **Motivos:**
+  - Horno (coke, caliza, slax, ferromolido, coverat, ferro silicio, plombagina, ladrillo, vaceadero, hierro): "Consumo horno fundición…". El Balance de hierro los cuenta como horno.
+  - Arenas, bentonita, caolín y carbón molido: "Consumo moldeo…".
+- **No se crearon filas en `fundidas`** porque faltan horneros, horas, etc. Desde ahora las fundidas se registran en el módulo.
+- **Supuestos:**
+  - ARENA GRUESA = ARENA 730 (no hay otra en el catálogo).
+  - Arena fina del 20/11: 1.049,9 kg, porque los otros 0,1 kg ya habían salido con la ORD-MOL-0012.
+- **Revisado antes de correrlo:** después del inventario físico del 2/11 solo hubo entradas de estos insumos, así que nada se descontó dos veces. La arena de la ORD-MOL-0014 (desde el 23/11) es de una fundida posterior.
+- **Stock en Fundición después:** hierro 8.999,5 kg; vaceadero 3.689,25; coke 2.725; arena fina 0; ferro silicio 0; ladrillo 205 und.
