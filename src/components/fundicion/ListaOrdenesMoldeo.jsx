@@ -12,6 +12,7 @@ import Modal from '../shared/Modal'
 import { EncabezadoPagina, Segmentado, Contador, PanelLateral, useAviso, useAtajoBuscar } from '../shared/ui'
 import { SelectorPieza } from './CrearOrdenMoldeo'
 import { crearPiezaFundicion, normalizarNombrePieza } from '../../utils/piezasFundicion'
+import { cargarMoldeadores, nombreCanonico, fueraDeLista } from '../../utils/moldeadores'
 
 function numOrden(n) { return `ORD-MOL-${String(n).padStart(4, '0')}` }
 function fmtFecha(f) {
@@ -520,15 +521,14 @@ export default function ListaOrdenesMoldeo() {
         cantidad_planeada: String(p.cantidad_planeada || ''),
         planOriginal: Number(p.cantidad_planeada) || 0,
         asignado_a: p.asignado_a || '',
+        asignadoOriginal: p.asignado_a || '',
         moldeado: avancesData[orden.id]?.[p.id]?.total || 0,
         quitar: false,
       })),
     })
     setMsgEdit(''); setEditNuevaItem(null); setEditNuevaCant(''); setEditNuevaMold(''); setEditAddErr(''); setEditCrear(null); setRepartir(null)
     setEditModal(orden)
-    supabase.rpc('moldeadores_fundicion').then(({ data, error }) => {
-      if (!error) setMoldeadoresLista((data || []).map(m => `${m.nombres || ''} ${m.apellidos || ''}`.trim()).filter(Boolean))
-    })
+    cargarMoldeadores().then(setMoldeadoresLista)
     // Lo moldeado se consulta de nuevo (puede no estar cargado o haber cambiado)
     const ids = piezasOrden.map(p => p.id)
     const [{ data: av }, { data: its }] = await Promise.all([
@@ -551,11 +551,12 @@ export default function ListaOrdenesMoldeo() {
     const mold = String(moldeador ?? '').trim()
     if (!item || !(n > 0)) { setEditAddErr('Elige la pieza y escribe una cantidad mayor que cero.'); return }
     if (!mold) { setEditAddErr(`Escribe el moldeador que hará ${item.nombre}.`); return }
+    if (fueraDeLista(moldeadoresLista, [mold]).length) { setEditAddErr(`"${mold}" no está en la lista de moldeadores de RRHH: elígelo de la lista (o escribe EXTERNO).`); return }
     setEditForm(prev => ({
       ...prev,
       piezas: [...prev.piezas, {
         clave: 'nueva-' + Date.now(), id: null, item_id: item.id, nombre: item.nombre,
-        cantidad_planeada: String(n), asignado_a: mold, moldeado: 0, quitar: false,
+        cantidad_planeada: String(n), asignado_a: nombreCanonico(moldeadoresLista, mold), moldeado: 0, quitar: false,
       }],
     }))
     setEditNuevaItem(null); setEditNuevaCant(''); setEditNuevaMold(''); setMsgEdit(''); setEditAddErr(''); setEditSelKey(k => k + 1)
@@ -588,6 +589,9 @@ export default function ListaOrdenesMoldeo() {
       if (n < minimoDe(p)) { setMsgEdit(`"${p.nombre}": ya tiene ${p.moldeado} moldeadas; la cantidad no puede quedar en menos de ${minimoDe(p)}.`); return }
       if (!p.id && !String(p.asignado_a || '').trim()) { setMsgEdit(`"${p.nombre}" es nueva en la orden: asígnale el moldeador antes de guardar.`); return }
     }
+    // Un solo nombre por moldeador (lista de RRHH o EXTERNO): se revisan las líneas nuevas o con el moldeador cambiado
+    const fuera = fueraDeLista(moldeadoresLista, quedan.filter(p => !p.id || p.asignado_a !== p.asignadoOriginal).map(p => p.asignado_a))
+    if (fuera.length) { setMsgEdit(`No está en la lista de moldeadores de RRHH: ${fuera.join(', ')}. Elígelo de la lista (o escribe EXTERNO).`); return }
     setEditGuardando(true)
     try {
       // Revisar en la base que las piezas a quitar sigan sin avance (alguien pudo registrarlo mientras tanto)
@@ -605,7 +609,7 @@ export default function ListaOrdenesMoldeo() {
       for (const p of quedan.filter(x => x.id)) {
         const { error: e2 } = await supabase.from('ordenes_moldeo_piezas').update({
           cantidad_planeada: Number(p.cantidad_planeada) || 0,
-          asignado_a: p.asignado_a.trim() || null,
+          asignado_a: nombreCanonico(moldeadoresLista, p.asignado_a) || null,
         }).eq('id', p.id)
         if (e2) throw e2
       }
@@ -617,7 +621,7 @@ export default function ListaOrdenesMoldeo() {
       if (nuevas.length) {
         const { data: ins, error: e4 } = await supabase.from('ordenes_moldeo_piezas').insert(nuevas.map(p => ({
           orden_id: editModal.id, item_id: p.item_id,
-          cantidad_planeada: Number(p.cantidad_planeada) || 0, asignado_a: p.asignado_a.trim() || null,
+          cantidad_planeada: Number(p.cantidad_planeada) || 0, asignado_a: nombreCanonico(moldeadoresLista, p.asignado_a) || null,
         }))).select('id')
         if (e4) throw e4
         // Si algo falla después y se reintenta, estas líneas ya no se vuelven a insertar
@@ -658,9 +662,10 @@ export default function ListaOrdenesMoldeo() {
     const total = Number(orig.cantidad_planeada) || 0
     const pendiente = pendienteDe(orig)
     const n = Number(repartir.cantidad) || 0
-    const quien = String(repartir.moldeador || '').trim()
+    const quien = nombreCanonico(moldeadoresLista, repartir.moldeador)
     if (!(n > 0)) { setMsgEdit(`"${orig.nombre}": escribe cuántas piezas hará el otro moldeador.`); return }
     if (!quien) { setMsgEdit('Escribe a qué moldeador pasan las piezas.'); return }
+    if (fueraDeLista(moldeadoresLista, [quien]).length) { setMsgEdit(`"${quien}" no está en la lista de moldeadores de RRHH: elígelo de la lista (o escribe EXTERNO).`); return }
     setEditForm(prev => {
       const piezas = []
       for (const p of prev.piezas) {
@@ -996,7 +1001,7 @@ export default function ListaOrdenesMoldeo() {
                                 onChange={e => setRepartir(r => ({ ...r, cantidad: e.target.value }))}
                                 aria-label={`Cuántas piezas de ${p.nombre} pasan a otro moldeador`}
                                 className={`${claseInput} w-24 shrink-0 tabular-nums`} />
-                              <input type="text" value={repartir.moldeador} placeholder="Otro moldeador"
+                              <input type="text" value={repartir.moldeador} placeholder="Otro moldeador" list="moldeadores-edicion"
                                 onChange={e => setRepartir(r => ({ ...r, moldeador: e.target.value }))}
                                 aria-label="Moldeador que hará esas piezas" className={claseInput} />
                             </div>

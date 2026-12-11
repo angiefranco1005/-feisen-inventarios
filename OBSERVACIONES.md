@@ -3336,3 +3336,17 @@ Pedido de Angie: lo que sale de la fundición de aluminio (poleas de la coquilla
 - Una pieza sin peso solo exige pesarla si tiene conformes.
 - Los indicadores no cambian: ya leían el vaceadero de los movimientos.
 - Probado en el demo: la ORD-MOL-0140 con 2 no conformes y 7,5 kg recogidos aparte generó una entrada de vaceadero de 7,5 kg.
+
+## 2026-12-11 · Moldeadores: un solo nombre por persona (el de RRHH)
+- **Problema:** la analítica mostraba 6 moldeadores, pero eran 3. En la ORD-MOL-0012 los nombres se escribieron a mano en corto; en la 0014, que vino de la plantilla, quedaron los nombres completos de RRHH.
+- **Datos:** `supabase/migraciones/2026-12-11_unificar_moldeadores.sql`, aplicado con OK de Angie. Cambió 39 líneas de órdenes y 8 no conformidades de Calidad.
+  - JAVIER BOLAÑOS → JAVIER BOLAÑOS GUASCA
+  - DANIEL VILLAREAL → ANGEL DANIEL VILLARREAL AVELLA
+  - ANTONIO VILLAREAL → YUSAKI ANTONIO VILLARREAL AVELLA
+  - Las no conformidades viejas con otros nombres (Nelson, Sanchez…) no se tocaron.
+- **Código:** se agregó `src/utils/moldeadores.js`, con la lista de RRHH (`moldeadores_fundicion()`) + EXTERNO.
+  - Nueva orden: el campo de moldeador sugiere la lista de RRHH. Antes sugería lo escrito a mano en ese computador (localStorage).
+  - Al guardar se usa el nombre tal como está en la lista, aunque se haya escrito con otras mayúsculas o sin tildes. Si el nombre no está en la lista, no deja guardar.
+  - Lo que llega de la plantilla también se pasa al nombre de RRHH.
+  - Editar orden y Repartir: la misma regla para las líneas nuevas o con el moldeador cambiado.
+  - Si la lista no se puede cargar (rol sin permiso), no se valida.

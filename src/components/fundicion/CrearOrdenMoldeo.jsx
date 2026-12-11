@@ -11,6 +11,7 @@ import {
 } from '../shared/iconos'
 import { EncabezadoPagina, Contador, PanelLateral } from '../shared/ui'
 import { descargarPlantillaMoldeo, leerPlantillaMoldeo } from '../../utils/plantillaMoldeo'
+import { cargarMoldeadores, nombreCanonico, fueraDeLista, sugerirMoldeadores } from '../../utils/moldeadores'
 
 function hoyCol() {
   return new Date().toLocaleDateString('en-CA', { timeZone: 'America/Bogota' })
@@ -135,30 +136,23 @@ export function SelectorPieza({ value, onChange, items, placeholder, excluirIds 
 }
 
 // ── Input con sugerencias localStorage ───────────────────────────────────────
-function InputSug({ value, onChange, placeholder, storageKey, etiqueta }) {
+// Moldeador: sugiere la lista de RRHH (11/12/2026). Antes sugería lo escrito a mano en este computador
+// (localStorage), y así quedaron nombres cortos distintos para la misma persona.
+function InputSug({ value, onChange, placeholder, etiqueta, opciones = [] }) {
   const [mostrar, setMostrar] = useState(false)
-  const [sugs,    setSugs]    = useState([])
-
-  function abrir() {
-    const saved = JSON.parse(localStorage.getItem(storageKey) || '[]')
-    setSugs(saved.filter(s => s.toLowerCase().includes((value || '').toLowerCase()) && s !== value))
-    setMostrar(true)
-  }
-  function guardar(v) {
-    if (!v?.trim()) return
-    const saved = JSON.parse(localStorage.getItem(storageKey) || '[]')
-    if (!saved.includes(v.trim()))
-      localStorage.setItem(storageKey, JSON.stringify([v.trim(), ...saved].slice(0, 40)))
-  }
+  const sugs = mostrar ? sugerirMoldeadores(opciones, value).filter(s => s !== value) : []
+  const fuera = opciones.length > 0 && fueraDeLista(opciones, [value]).length > 0
   return (
     <div className="relative">
-      <input type="text" value={value} onChange={e => onChange(e.target.value)}
-        onFocus={abrir}
-        onBlur={() => { setTimeout(() => setMostrar(false), 150); guardar(value) }}
+      <input type="text" value={value} onChange={e => { onChange(e.target.value); setMostrar(true) }}
+        onFocus={() => setMostrar(true)}
+        onBlur={() => { setTimeout(() => setMostrar(false), 150); const c = nombreCanonico(opciones, value); if (c !== value) onChange(c) }}
         placeholder={placeholder}
         aria-label={etiqueta}
-        className={claseInput}
+        aria-invalid={fuera || undefined}
+        className={`${claseInput} ${fuera ? 'border-amber-500' : ''}`}
       />
+      {fuera && !mostrar && <p className="mt-1 text-xs text-amber-700">No está en la lista de moldeadores de RRHH: elígelo de la lista.</p>}
       {mostrar && sugs.length > 0 && (
         <div className="absolute z-30 w-full bg-white border border-feisen-borde rounded-xl shadow-lg mt-1 max-h-[min(22rem,50vh)] overflow-y-auto overscroll-contain">
           {sugs.map(s => (
@@ -208,8 +202,9 @@ export default function CrearOrdenMoldeo() {
   const [errorNueva,     setErrorNueva]     = useState('')
   const inputArchivo = useRef(null)
   const [proximoNumero,  setProximoNumero]  = useState(null)
+  const [moldeadores,    setMoldeadores]    = useState([])   // lista de RRHH + EXTERNO
 
-  useEffect(() => { cargar() }, [])
+  useEffect(() => { cargar(); cargarMoldeadores().then(setMoldeadores) }, [])
 
   async function cargar() {
     const [{ data: maq }, { data: bod }, { data: lastOrd }] = await Promise.all([
@@ -429,7 +424,7 @@ export default function CrearOrdenMoldeo() {
       }
       setFecha(leida.fecha)
       setCantidades(leida.cantidades)
-      setPiezas(leida.lineas.map((l, i) => ({ ...l, clave: `${l.item_id}|${i}`, stock_actual: stockMap[l.item_id] ?? null })))
+      setPiezas(leida.lineas.map((l, i) => ({ ...l, asignado_a: nombreCanonico(moldeadores, l.asignado_a), clave: `${l.item_id}|${i}`, stock_actual: stockMap[l.item_id] ?? null })))
       setPlantillaCargada({ archivo: archivo.name, lineas: leida.lineas.length, avisos: leida.avisos })
       setOrdenCreada(null)
       setPaso(2)
@@ -443,6 +438,12 @@ export default function CrearOrdenMoldeo() {
   async function handleGuardar() {
     setError('')
     if (piezas.length === 0) { setError('Sin piezas en la orden.'); return }
+    // Un solo nombre por moldeador: el de la lista de RRHH (o EXTERNO)
+    const fuera = fueraDeLista(moldeadores, piezas.map(p => p.asignado_a))
+    if (fuera.length) {
+      setError(`${fuera.length === 1 ? 'Este moldeador no está' : 'Estos moldeadores no están'} en la lista de RRHH: ${fuera.join(', ')}. Elígelos de la lista (o escribe EXTERNO) para que la analítica no los cuente como otra persona.`)
+      return
+    }
     setGuardando(true)
     try {
       // Si un intento anterior ya creó la orden pero falló después, se reutiliza (no se duplica)
@@ -477,7 +478,7 @@ export default function CrearOrdenMoldeo() {
             orden_id:          orden.id,
             item_id:           p.item_id,
             cantidad_planeada: Number(p.cantidad_planeada),
-            asignado_a:        p.asignado_a?.trim() || null,
+            asignado_a:        nombreCanonico(moldeadores, p.asignado_a) || null,
           }))
         )
         if (err2) throw err2
@@ -801,7 +802,7 @@ export default function CrearOrdenMoldeo() {
                             etiqueta={`Cantidad de ${p.nombre}`} ancho="w-14" />
                           <InputSug value={p.asignado_a}
                             onChange={v => actualizarPieza(claveDe(p), 'asignado_a', v)}
-                            placeholder="Moldeador" etiqueta={`Moldeador de ${p.nombre}`} storageKey="feisen_moldeadores" />
+                            placeholder="Moldeador" etiqueta={`Moldeador de ${p.nombre}`} opciones={moldeadores} />
                         </div>
                         {cant >= 2 && (
                           <button type="button" onClick={() => repartirPieza(claveDe(p))}
