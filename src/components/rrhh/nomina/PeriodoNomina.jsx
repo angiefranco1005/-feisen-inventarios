@@ -420,7 +420,7 @@ export default function PeriodoNomina() {
               <th className="font-medium px-5 py-2">Centro de costo</th><th className="font-medium px-3 py-2 text-right">Personas</th>
               <th className="font-medium px-3 py-2 text-right">Devengado</th><th className="font-medium px-3 py-2 text-right">Deducciones</th>
               <th className="font-medium px-3 py-2 text-right">Total a pagar</th>
-              <th className="font-medium px-5 py-2 text-right" title="Subsidio de seguridad social que Feisen paga en la planilla. Informativo: no suma al devengado ni al total a pagar; sí es costo para la empresa.">SS que asume Feisen</th>
+              <th className="font-medium px-5 py-2 text-right" title="Subsidio de seguridad social que Feisen paga en la planilla. Ya está incluido en el devengado y se resta en deducciones: no cambia el total a pagar.">De esto, SS que asume Feisen</th>
             </tr></thead>
             <tbody className="divide-y divide-feisen-borde-suave">
               {porCentro.map(c => (

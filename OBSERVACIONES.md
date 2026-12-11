@@ -3374,3 +3374,10 @@ Pedido de Angie: lo que sale de la fundición de aluminio (poleas de la coquilla
 - No se exigen campos opcionales (teléfono fijo, barrio, correo corporativo, jefe, lugar de nacimiento, nivel educativo, estado civil, observaciones). A contratistas no se les piden cesantías ni caja; a aprendices, lo que no les aplica. En Pago solo se pide la cuenta y, a contratistas al día, el valor del día.
 - Se cierra con la X. Queda cerrado en ese navegador (localStorage `aviso-faltantes:<id>`) hasta que cambie la lista de faltantes. No sale para retirados.
 - Etiquetas de seguridad social en Pago ajustadas a la regla nueva: `aporte_ss` = valor de la planilla; `subsidio_ss` = lo que asume Feisen (informativo).
+
+## 2026-12-11 (ajuste) · Nómina: el subsidio de SS vuelve a sumar en el devengado
+- Angie aclaró: el devengado debe ser el costo de la persona (trabajo + subsidio), pero el subsidio no se le paga.
+- Regla vigente: devengado = trabajo + subsidio; deducciones = subsidio ("SS pagada por Feisen a la planilla") + aporte del trabajador máx(0, planilla − subsidio) + anticipos, etc. El neto no cambia.
+- Esto da exactamente los mismos totales que ya estaban guardados en las quincenas viejas (verificado con Angel Villarreal: 1.876.400 / 470.500 / 1.405.900), así que el bloque "Información" del desprendible desaparece y el subsidio sale en devengos y en deducciones (opción elegida por Angie).
+- Excel: columnas "Subsidio a SS (lo asume Feisen)" en devengos y "SS pagada por Feisen (subsidio)" + "Seguridad social (parte del trabajador)" en deducciones. EEFF: costo = total devengado.
+- Michael Stid Baquero: se llenó aporte_ss = 270.500 en su ficha (estaba vacío), autorizado por Angie.

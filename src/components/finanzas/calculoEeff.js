@@ -358,9 +358,8 @@ export async function leerErpMes(mes) {
   for (const x of liq || []) {
     quincenas.set(x.periodo.quincena, x.periodo.estado)
     const c = CENTRO_NOMINA[x.empleado?.centro_costo]
-    // Costo del trabajo = devengado + subsidio de seguridad social que asume Feisen (paga la planilla
-    // completa). Desde 2026-12-11 el subsidio ya no va en el devengado; costoEmpresa da el mismo valor
-    // para las quincenas viejas y las nuevas.
+    // Costo del trabajo = total devengado, que incluye el subsidio de seguridad social que asume
+    // Feisen (paga la planilla completa). costoEmpresa lo recalcula igual para quincenas viejas y nuevas.
     const costo = costoEmpresa(x)
     if (c) porCentro[c] += costo
     else if (x.empleado?.centro_costo === 'administracion') administracion += costo

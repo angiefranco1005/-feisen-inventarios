@@ -399,9 +399,8 @@ export default function LiquidacionPersona() {
               </div>
             </div>
             <p className="text-[11px] text-feisen-gris-medio mt-2">
-              El subsidio es informativo: no se suma al devengado ni se entrega en dinero, porque Feisen paga la planilla completa.
-              A la persona solo se le descuenta su parte: planilla − subsidio (si el subsidio cubre toda la planilla, no se le descuenta nada).
-              En el desprendible el subsidio sale en un bloque de información.
+              El subsidio suma en el devengado (es costo de la persona) y se resta en deducciones porque Feisen lo paga directo a la planilla:
+              no cambia lo que se le paga. A la persona solo se le descuenta su parte: planilla − subsidio (si el subsidio cubre toda la planilla, no se le descuenta nada).
             </p>
             {Number(liq.subsidio_ss || 0) > Number(liq.seguridad || 0) && (
               <p className="text-xs text-amber-700 mt-1">
@@ -413,6 +412,7 @@ export default function LiquidacionPersona() {
           {/* Deducciones */}
           <Tarjeta titulo="Deducciones">
             <div className={fila}>
+              {Number(liq.subsidio_ss || 0) > 0 && <div><L>SS pagada por Feisen (subsidio)</L><p className="text-sm text-feisen-texto py-2">{formatoPesos(liq.subsidio_ss)}</p></div>}
               <div><L>Seguridad social (parte del trabajador)</L><p className="text-sm text-feisen-texto py-2">{formatoPesos(descuentoSeguridad(liq))}</p></div>
               <div><L>Anticipo</L><Dinero value={liq.anticipo} disabled={cerrada} onChange={set('anticipo')} /></div>
               <div>
@@ -445,9 +445,7 @@ export default function LiquidacionPersona() {
               <div className="flex justify-between text-feisen-texto"><span>Total deducciones</span><span>− {formatoPesos(totales.total_deducciones)}</span></div>
               <div className="flex justify-between border-t border-feisen-borde-suave pt-2 text-base font-semibold text-feisen-azul"><span>A pagar</span><span>{formatoPesos(totales.neto)}</span></div>
               {Number(liq.subsidio_ss || 0) > 0 && (
-                <div className="flex justify-between text-xs text-feisen-gris-medio pt-1" title="Informativo: no suma al devengado ni al total a pagar">
-                  <span>SS que asume Feisen (informativo)</span><span>{formatoPesos(liq.subsidio_ss)}</span>
-                </div>
+                <p className="text-xs text-feisen-gris-medio pt-1">El devengado incluye {formatoPesos(liq.subsidio_ss)} de seguridad social que asume Feisen; se resta en deducciones, así que no cambia el pago.</p>
               )}
               {totales.neto < 0 && <p className="text-xs text-feisen-rojo">El total a pagar es negativo: revisa anticipos y deducciones.</p>}
             </div>

@@ -1,6 +1,6 @@
 import XLSX from 'xlsx-js-style'
 import { formatFechaHora, TIPOS_MOVIMIENTO } from './formatters'
-import { valorHoraNocturna, descuentoSeguridad } from '../components/rrhh/nomina/nominaCalculo'
+import { valorHoraNocturna, descuentoSeguridad, subsidioSeguridad } from '../components/rrhh/nomina/nominaCalculo'
 
 // ─────────────────────────────────────────────────────────────
 //  PALETA DE COLORES FEISEN
@@ -704,8 +704,8 @@ export function exportarNominaQuincena({ titulo, filas }) {
       ? ['Horas serv. adic. diurnos', 'Valor serv. adic. diurnos', 'Horas serv. adic. nocturnos', 'Valor serv. adic. nocturnos', 'Horas serv. adic. dom./fest.', 'Valor serv. adic. dom./fest.']
       : ['Horas extra diurnas', 'Valor extra diurnas (25 %)', 'Horas extra nocturnas', 'Valor extra nocturnas (75 %)', 'Horas dom./fest.', 'Valor dom./fest. (100 %)']
     const headers = ['Nombre', 'Documento', ...base, ...cExtra, 'Auxilio', 'Otros',
-      'Dto. tiempo o pieza dañada', 'Total devengado', 'Seguridad social (parte del trabajador)', 'Anticipo', 'Dotación, herramienta',
-      'Otras deducciones', 'Total deducciones', 'Total a pagar', 'Planilla SS (la paga Feisen)', 'SS que asume Feisen (informativo)', 'Firma recibido']
+      'Dto. tiempo o pieza dañada', 'Subsidio a SS (lo asume Feisen)', 'Total devengado', 'SS pagada por Feisen (subsidio)', 'Seguridad social (parte del trabajador)', 'Anticipo', 'Dotación, herramienta',
+      'Otras deducciones', 'Total deducciones', 'Total a pagar', 'Planilla SS (la paga Feisen)', 'Firma recibido']
     const datos = grupo.map(f => {
       const extra = n(f.horas_extra) * n(f.valor_hora_extra)
       const cols = h.k === 'destajo'
@@ -715,8 +715,8 @@ export function exportarNominaQuincena({ titulo, filas }) {
       const recargo = n(f.horas_extra_recargo) * vRecargo
       const nocturna = n(f.horas_extra_nocturna) * valorHoraNocturna(f)
       return [f.nombre, f.documento, ...cols, n(f.horas_extra), extra, n(f.horas_extra_nocturna), nocturna, n(f.horas_extra_recargo), recargo, n(f.auxilio), suma(f.otros_devengos),
-        n(f.descuento_tiempo_pieza), n(f.total_devengado), descuentoSeguridad(f), n(f.anticipo),
-        n(f.dotacion_herramienta), suma(f.otras_deducciones), n(f.total_deducciones), n(f.neto), n(f.seguridad), n(f.subsidio_ss), '']
+        n(f.descuento_tiempo_pieza), subsidioSeguridad(f), n(f.total_devengado), subsidioSeguridad(f), descuentoSeguridad(f), n(f.anticipo),
+        n(f.dotacion_herramienta), suma(f.otras_deducciones), n(f.total_deducciones), n(f.neto), n(f.seguridad), '']
     })
     const nBase = base.length
     const fmt = {}
@@ -733,7 +733,7 @@ export function exportarNominaQuincena({ titulo, filas }) {
     })
     if (h.k === 'dia') total[3] = ''   // sumar valores de día no tiene sentido
     hojaTabla(wb, h.nombre, `Planilla de pago — ${h.nombre}`, titulo, headers, datos, {
-      anchos: [28, 14, ...base.map(() => 13), 10, 14, 10, 14, 10, 14, 12, 12, 14, 15, 16, 12, 13, 13, 15, 15, 15, 16, 22],
+      anchos: [28, 14, ...base.map(() => 13), 10, 14, 10, 14, 10, 14, 12, 12, 14, 15, 15, 15, 16, 12, 13, 13, 15, 15, 15, 22],
       fmt, total,
     })
   }
