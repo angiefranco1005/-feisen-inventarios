@@ -181,8 +181,8 @@ const SECCIONES = [
 
 // ─── Aviso de datos faltantes (pedido de Angie, 2026-12-11) ───
 // Se revisan los campos de la ficha que sí importan (no los opcionales como teléfono fijo,
-// barrio o correo corporativo) y los documentos requeridos. El aviso se puede cerrar: queda
-// cerrado en este navegador hasta que cambie lo que falta.
+// barrio o correo corporativo) y los documentos requeridos. Sale siempre al abrir la ficha;
+// la X lo cierra solo mientras se está en ella.
 const NO_EXIGIDOS = new Set(['telefono', 'barrio', 'email_corporativo', 'jefe_id', 'observaciones', 'fecha_retiro',
   'motivo_retiro_tipo', 'motivo_retiro', 'estado', 'lugar_nacimiento', 'nivel_educativo', 'estado_civil'])
 const NO_APLICA = (k, e) => {
@@ -212,24 +212,25 @@ function datosFaltantes(emp) {
 }
 
 function AvisoFaltantes({ emp, onIr }) {
-  const [docsFaltan, setDocsFaltan] = useState(null)
+  const [docsFaltan, setDocsFaltan] = useState([])
   const [cerrado, setCerrado] = useState(false)
   useEffect(() => {
+    setCerrado(false)
+    setDocsFaltan([])
     supabase.from('empleado_documentos').select('tipo').eq('empleado_id', emp.id)
-      .then(({ data }) => { const t = new Set((data || []).map(d => d.tipo)); setDocsFaltan(DOCUMENTOS_REQUERIDOS.filter(d => !t.has(d))) })
+      .then(({ data, error }) => {
+        if (error) return
+        const t = new Set((data || []).map(d => d.tipo))
+        setDocsFaltan(DOCUMENTOS_REQUERIDOS.filter(d => !t.has(d)))
+      })
   }, [emp.id])
-  if (emp.estado === 'retirado' || docsFaltan === null) return null
+  if (emp.estado === 'retirado' || cerrado) return null
   const grupos = datosFaltantes(emp)
   if (docsFaltan.length) grupos.push({ seccion: 'documentos', label: 'Documentos', campos: docsFaltan })
   const total = grupos.reduce((t, g) => t + g.campos.length, 0)
   if (!total) return null
-  // Se cierra hasta que cambie lo que falta
-  const firma = grupos.map(g => g.campos.join('|')).join('#')
-  const clave = `aviso-faltantes:${emp.id}`
-  let guardado = null
-  try { guardado = localStorage.getItem(clave) } catch { /* sin almacenamiento */ }
-  if (cerrado || guardado === firma) return null
-  const cerrar = () => { try { localStorage.setItem(clave, firma) } catch { /* sin almacenamiento */ } setCerrado(true) }
+  // La X lo cierra solo mientras se está en la ficha: al volver a abrirla, sale otra vez
+  const cerrar = () => setCerrado(true)
 
   return (
     <div className="mt-4 border border-amber-200 bg-amber-50 text-amber-900 rounded-lg px-3 py-2.5 text-sm">

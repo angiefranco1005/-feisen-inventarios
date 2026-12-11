@@ -3372,7 +3372,8 @@ Pedido de Angie: lo que sale de la fundición de aluminio (poleas de la coquilla
 ## 2026-12-11 · Ficha del colaborador: aviso de datos faltantes
 - Debajo del encabezado de la ficha sale un aviso amarillo con lo que falta, agrupado por sección (cada sección es un enlace). Incluye los documentos requeridos que no se han subido.
 - No se exigen campos opcionales (teléfono fijo, barrio, correo corporativo, jefe, lugar de nacimiento, nivel educativo, estado civil, observaciones). A contratistas no se les piden cesantías ni caja; a aprendices, lo que no les aplica. En Pago solo se pide la cuenta y, a contratistas al día, el valor del día.
-- Se cierra con la X. Queda cerrado en ese navegador (localStorage `aviso-faltantes:<id>`) hasta que cambie la lista de faltantes. No sale para retirados.
+- Se cierra con la X, pero solo mientras se está en la ficha: al volver a abrirla sale otra vez (pedido de Angie: que sea un aviso que siempre aparezca). Ya no se guarda nada en localStorage. No sale para retirados.
+- Los datos de la ficha se muestran de una vez; los documentos que faltan se agregan cuando responde la consulta (antes el aviso esperaba esa consulta y, si no respondía, no salía nada).
 - Etiquetas de seguridad social en Pago ajustadas a la regla nueva: `aporte_ss` = valor de la planilla; `subsidio_ss` = lo que asume Feisen (informativo).
 
 ## 2026-12-11 (ajuste) · Nómina: el subsidio de SS vuelve a sumar en el devengado
