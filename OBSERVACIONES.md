@@ -3274,6 +3274,7 @@ Pedido de Angie: lo que sale de la fundición de aluminio (poleas de la coquilla
 - Probado en el demo con un archivo de RANA COMPACTADORA sin la CARCASA.
 
 ## 2026-12-11 · Plantilla de moldeo: hoja «Por pieza» para asignar el moldeador una sola vez
+- Ajuste: la pestaña se llama **CANT._PIEZAS PLANEADO**, como en la hoja de Fundición. Excel no acepta ":" en el nombre de una pestaña. Los archivos descargados antes con la pestaña "Por pieza" se siguen leyendo.
 - **Pedido de Fundición:** igual que su hoja "CANT._PIEZAS PLANEADO", unificar las piezas que se comparten entre máquinas y asignar ahí el moldeador, en vez de hacerlo pieza por pieza en cada máquina.
 - **Nueva pestaña «Por pieza»** (segunda, después de "Por máquina"). Tiene una fila por pieza del BOM, con estas columnas:
   - **Cantidad**, que se calcula: suma la pieza en todas las máquinas de "Por máquina" y queda vacía si no se produce.

@@ -3,7 +3,7 @@
 //   · Por máquina:    un bloque por máquina. Se escribe cuántas máquinas se van a producir y debajo
 //                     salen solas sus piezas del BOM (máquinas × cantidad por máquina); a cada pieza
 //                     se le asigna el moldeador (ej.: 5 ANDAMIO COLGANTE → 10 PIÑON CORONA ANDAMIO…).
-//   · Por pieza:      (11/12/2026, pedido de Fundición) una fila por pieza del BOM con la cantidad
+//   · CANT._PIEZAS PLANEADO (antes «Por pieza»): (11/12/2026, pedido de Fundición) una fila por pieza del BOM con la cantidad
 //                     unificada de todas las máquinas que la usan; AQUÍ se asigna el moldeador, una vez
 //                     por pieza y no en cada máquina. "Por máquina" muestra lo asignado (solo lectura).
 //   · Piezas sueltas: Pieza · Cantidad · Moldeador, para lo que no sale de una máquina.
@@ -46,6 +46,8 @@ const derecha = s => ({ ...s, alignment: { ...(s.alignment || {}), horizontal: '
 
 const FILA_ENC = 6           // encabezado de las tablas (1-based)
 const FILAS_SUELTAS = 120
+// Nombre de la pestaña de piezas unificadas, como en la hoja de Fundición (Excel no acepta ":" en el nombre)
+const HOJA_PIEZAS = 'CANT._PIEZAS PLANEADO'
 const serialFecha = iso => (Date.UTC(...iso.split('-').map((n, i) => Number(n) - (i === 1 ? 1 : 0))) - Date.UTC(1899, 11, 30)) / 86400000
 const FECHA_MIN = serialFecha('2026-01-01'), FECHA_MAX = serialFecha('2030-12-31')
 const VACIA = '§VACIA§'      // marca de celda vacía con estilo (se limpia en el XML, ver sinMarca)
@@ -95,15 +97,15 @@ export function construirPlantillaMoldeo({ piezas, maquinas, bom, moldeadores })
   pm.pon('A2', 'Fecha de la orden', est.etiqueta)
   pm.pon('B2', serialFecha(hoyISO()), est.entrada, { z: 'dd/mm/yyyy' })
   pm.pon('C2', 'vale para las dos pestañas (un archivo = una orden)', est.gris)
-  pm.pon('A3', 'En cada máquina escriba cuántas va a producir (celda amarilla): sus piezas del BOM se calculan solas debajo. El moldeador se asigna en la pestaña "Por pieza", una vez por pieza.', est.normal)
+  pm.pon('A3', 'En cada máquina escriba cuántas va a producir (celda amarilla): sus piezas del BOM se calculan solas debajo. El moldeador se asigna en la pestaña "CANT._PIEZAS PLANEADO", una vez por pieza.', est.normal)
   pm.pon('A4', 'Ej.: 5 en ANDAMIO COLGANTE → 10 PIÑON CORONA ANDAMIO, 10 SOPORTE POLEA ANDAMIO y 10 SOPORTE SIN FIN ANDAMIO. Las máquinas que no se producen se dejan en blanco.', est.gris)
-  ;['Máquina / pieza', 'Por máquina', 'Cantidad', 'Moldeador (en "Por pieza")', 'Kg (se calcula)']
+  ;['Máquina / pieza', 'Por máquina', 'Cantidad', 'Moldeador (en CANT._PIEZAS PLANEADO)', 'Kg (se calcula)']
     .forEach((t, c) => pm.pon(XLSX.utils.encode_cell({ r: FILA_ENC - 1, c }), t, est.encab))
 
   // Pestaña "Por pieza": una fila por pieza del BOM (orden alfabético), aquí va el moldeador
   const piezasBom = [...new Set(bom.map(b => b.pieza))].sort((a, b) => a.localeCompare(b, 'es'))
   const ppPrimera = FILA_ENC + 1, ppUltima = Math.max(FILA_ENC + piezasBom.length, ppPrimera)
-  const rpp = c => `'Por pieza'!$${c}$${ppPrimera}:$${c}$${ppUltima}`
+  const rpp = c => `'${HOJA_PIEZAS}'!$${c}$${ppPrimera}:$${c}$${ppUltima}`
   const moldeadorDe = celda => `IFERROR(INDEX(${rpp('C')},MATCH(${celda},${rpp('A')},0))&"","")`
 
   let r = FILA_ENC + 1
@@ -174,7 +176,7 @@ export function construirPlantillaMoldeo({ piezas, maquinas, bom, moldeadores })
   // Fundición). Se asigna el moldeador una sola vez; si hay que repartirla, se reparte en la app.
   const rpm = c => `'Por máquina'!$${c}$${FILA_ENC + 1}:$${c}$${ultimaPm}`
   const pp = hoja()
-  pp.pon('A1', 'Por pieza · Fundición', est.titulo)
+  pp.pon('A1', 'Cantidad de piezas planeado · Fundición', est.titulo)
   pp.pon('A2', 'Cantidad de cada pieza sumando todas las máquinas que la usan (se calcula de "Por máquina").', est.normal)
   pp.pon('A3', 'Asigne aquí el moldeador (celda amarilla), una vez por pieza. Las piezas en blanco no se van a moldear.', est.gris)
   pp.pon('A4', 'Si una pieza se reparte entre dos moldeadores, asigne uno aquí y repártala en la app con "Repartir con otro moldeador".', est.gris)
@@ -234,7 +236,7 @@ export function construirPlantillaMoldeo({ piezas, maquinas, bom, moldeadores })
 
   const wb = XLSX.utils.book_new()
   XLSX.utils.book_append_sheet(wb, pm.ws, 'Por máquina')
-  XLSX.utils.book_append_sheet(wb, pp.ws, 'Por pieza')
+  XLSX.utils.book_append_sheet(wb, pp.ws, HOJA_PIEZAS)
   XLSX.utils.book_append_sheet(wb, ps.ws, 'Piezas sueltas')
   XLSX.utils.book_append_sheet(wb, wsBom, 'BOM')
   XLSX.utils.book_append_sheet(wb, wsPiezas, 'Piezas')
@@ -342,7 +344,7 @@ export function leerPlantillaMoldeo(buffer, { maquinas, items }) {
   const avisos = []
   // Moldeador por pieza (pestaña "Por pieza", plantillas desde el 11/12/2026). En las anteriores se
   // asignaba en cada máquina (columna D de "Por máquina").
-  const pp = wb.Sheets['Por pieza']
+  const pp = wb.Sheets[HOJA_PIEZAS] || wb.Sheets['Por pieza']   // 'Por pieza': nombre de los primeros archivos (11/12/2026)
   const moldeadorPorPieza = new Map()
   if (pp) {
     for (let r = FILA_ENC + 1; r <= XLSX.utils.decode_range(pp['!ref'] || 'A1:A1').e.r + 1; r++) {
