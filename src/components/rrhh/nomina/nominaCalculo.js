@@ -119,8 +119,21 @@ export const valorHoraNocturna = (liq) => (liq.valor_hora_nocturna !== null && l
   ? num(liq.valor_hora_nocturna) : a100(num(liq.valor_hora_extra) * 1.4))
 export const valorHorasNocturna = (liq) => num(liq.horas_extra_nocturna) * valorHoraNocturna(liq)
 
+// ─── Seguridad social (decisión de Angie, 2026-12-11) ─────────────────────────
+// Feisen paga la planilla completa de cada persona (`seguridad` = valor de la
+// planilla). El subsidio (`subsidio_ss`) es la parte que Feisen asume: NO es un
+// devengo (no se le entrega a la persona), se muestra solo como información.
+// Lo que se le descuenta a la persona es la parte que le toca a ella:
+//   descuento = máx(0, planilla − subsidio)
+// Subsidio total (subsidio = planilla) → descuento 0. Subsidio parcial → la diferencia.
+// Para quien subsidio ≥ planilla el neto es el mismo que con la fórmula anterior
+// (antes: +subsidio en devengos y −planilla en deducciones).
+export const descuentoSeguridad = (liq) => Math.max(0, num(liq.seguridad) - num(liq.subsidio_ss))
+export const subsidioSeguridad = (liq) => num(liq.subsidio_ss)
+
 // Totales de una liquidación. Todos los conceptos suman si tienen valor
 // (un destajo puede tener además horas extra u otros, como en el Excel).
+// El subsidio de seguridad social no suma (es informativo, ver arriba).
 export function calcularTotales(liq, piezas = []) {
   const total_piezas = piezas.reduce((t, p) => t + num(p.cantidad) * num(p.valor_unitario), 0)
   const total_devengado = total_piezas
@@ -130,13 +143,32 @@ export function calcularTotales(liq, piezas = []) {
     + valorHorasRecargo(liq)   // domingo/festivo: recargo del 100 %
     + num(liq.valor_fijo)
     + num(liq.auxilio)
-    + num(liq.subsidio_ss)
     + sumaLista(liq.otros_devengos)
     - num(liq.descuento_tiempo_pieza)
-  const total_deducciones = num(liq.seguridad) + num(liq.anticipo) + num(liq.dotacion_herramienta) + sumaLista(liq.otras_deducciones)
+  const total_deducciones = descuentoSeguridad(liq) + num(liq.anticipo) + num(liq.dotacion_herramienta) + sumaLista(liq.otras_deducciones)
   const r = (n) => Math.round(n * 100) / 100
   return { total_piezas: r(total_piezas), total_devengado: r(total_devengado), total_deducciones: r(total_deducciones), neto: r(total_devengado - total_deducciones) }
 }
+
+// Totales de una liquidación YA GUARDADA, con la regla vigente. Las liquidaciones
+// anteriores al 2026-12-11 tienen guardado el subsidio dentro de total_devengado y
+// la planilla completa en total_deducciones; no se reescriben. Como el neto no
+// cambia con la regla nueva (en esas quincenas siempre planilla ≥ subsidio), se
+// parte del neto guardado: deducciones = regla nueva desde los campos, y
+// devengado = neto + deducciones. En una liquidación nueva esto da lo mismo que
+// lo guardado. Úsese en todo lo que lea totales de nomina_liquidaciones.
+export function totalesGuardados(l) {
+  if (l?.neto === null || l?.neto === undefined || l?.neto === '') {
+    return { total_devengado: num(l?.total_devengado), total_deducciones: num(l?.total_deducciones), neto: num(l?.neto) }
+  }
+  const r = (n) => Math.round(n * 100) / 100
+  const total_deducciones = descuentoSeguridad(l) + num(l.anticipo) + num(l.dotacion_herramienta) + sumaLista(l.otras_deducciones)
+  return { total_devengado: r(num(l.neto) + total_deducciones), total_deducciones: r(total_deducciones), neto: num(l.neto) }
+}
+
+// Costo del trabajo para Feisen: lo devengado más el subsidio de seguridad social
+// que Feisen asume (paga la planilla completa). Igual al total_devengado de antes.
+export const costoEmpresa = (l) => totalesGuardados(l).total_devengado + subsidioSeguridad(l)
 
 // ─── Huellero → horas extra sugeridas ────────────────────────────────────────
 // Reglas de Feisen (definidas por Angie, 2026-10-26):

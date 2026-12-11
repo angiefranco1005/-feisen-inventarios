@@ -453,7 +453,7 @@ export default function Eeff() {
             <SoloTotal nombre="De esa, la nómina ya cargada en el ERP (FC)" sangria valor={erp.nomina ? nominaDeLaVista() : null}
               nota={erp.cargando ? 'Leyendo la nómina…' : erp.error ? `Error: ${erp.error}`
                 : erp.nomina?.quincenas?.length
-                  ? `RRHH › Nómina · ${erp.nomina.quincenas.map(([q, e]) => `${q}.ª quincena${e !== 'cerrada' ? ` (${e})` : ''}`).join(' y ')} · total devengado de producción, sin administración`
+                  ? `RRHH › Nómina · ${erp.nomina.quincenas.map(([q, e]) => `${q}.ª quincena${e !== 'cerrada' ? ` (${e})` : ''}`).join(' y ')} · devengado más la seguridad social que asume Feisen, de producción, sin administración`
                   : 'Todavía no hay nómina cargada de este mes: escribe el valor abajo'} />
           )}
           {f.id === 'mano_obra' && centro && !esHistorico && (

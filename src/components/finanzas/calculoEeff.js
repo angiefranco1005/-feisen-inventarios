@@ -16,6 +16,7 @@ import { fetchAllPages } from '../../utils/fetchAllPages'
 import { normCentro, SIN_CENTRO } from './comun'
 import { CAT_FUNDIDO_HIERRO_ID, CAT_MATERIA_PRIMA_FUNDICION_ID } from '../../utils/bodegasCatalogo'
 import { HISTORICO, hayHistorico } from './eeffHistorico'
+import { costoEmpresa } from '../rrhh/nomina/nominaCalculo'
 
 export const PRECIO_KG_HIERRO = 5500
 export const DESCUENTOS = c => c === '530508' || c.startsWith('4175')
@@ -349,7 +350,7 @@ export async function leerErpMes(mes) {
 
   // Nómina del mes por centro (producción) y de administración
   const { data: liq } = await fetchAllPages((d, h) => supabase.from('nomina_liquidaciones')
-    .select('total_devengado, periodo:nomina_periodos!inner(anio, mes, quincena, estado), empleado:empleados!inner(centro_costo)')
+    .select('total_devengado, neto, subsidio_ss, seguridad, anticipo, dotacion_herramienta, otras_deducciones, periodo:nomina_periodos!inner(anio, mes, quincena, estado), empleado:empleados!inner(centro_costo)')
     .eq('periodo.anio', y).eq('periodo.mes', m).order('id').range(d, h))
   const porCentro = { construequipos: 0, hierro: 0, aluminio: 0 }
   let administracion = 0   // la gente de administración no tiene centro: va al renglón de nómina administrativa
@@ -357,8 +358,12 @@ export async function leerErpMes(mes) {
   for (const x of liq || []) {
     quincenas.set(x.periodo.quincena, x.periodo.estado)
     const c = CENTRO_NOMINA[x.empleado?.centro_costo]
-    if (c) porCentro[c] += Number(x.total_devengado) || 0
-    else if (x.empleado?.centro_costo === 'administracion') administracion += Number(x.total_devengado) || 0
+    // Costo del trabajo = devengado + subsidio de seguridad social que asume Feisen (paga la planilla
+    // completa). Desde 2026-12-11 el subsidio ya no va en el devengado; costoEmpresa da el mismo valor
+    // para las quincenas viejas y las nuevas.
+    const costo = costoEmpresa(x)
+    if (c) porCentro[c] += costo
+    else if (x.empleado?.centro_costo === 'administracion') administracion += costo
   }
   const nomina = { porCentro, administracion, personas: (liq || []).length, quincenas: [...quincenas.entries()].sort((a, b) => a[0] - b[0]) }
 

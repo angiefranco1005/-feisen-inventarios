@@ -6,7 +6,7 @@ import Alerta from '../../shared/Alerta'
 import { ArrowLeft, ChevronLeft, ChevronRight, Plus, X, Lock, Trash2, CalendarClock, Package, Fingerprint, FileText, ChevronDown } from '../../shared/iconos'
 import * as E from '../estilos'
 import { nombreCompleto, formatoPesos, formatoFecha, TIPOS_NOVEDAD, CENTROS_COSTO } from '../catalogosRRHH'
-import { MODALIDADES, calcularTotales, diasLaborales, diasAusente, valorHorasRecargo, valorHorasNocturna, esContratista, etiquetasPago, valoresHora, valorDiaBase } from './nominaCalculo'
+import { MODALIDADES, calcularTotales, totalesGuardados, descuentoSeguridad, diasLaborales, diasAusente, valorHorasRecargo, valorHorasNocturna, esContratista, etiquetasPago, valoresHora, valorDiaBase } from './nominaCalculo'
 import { generarDesprendibles } from '../../../utils/desprendiblePagoPDF'
 import { nombreQuincena, guardarLiquidacion, CAMPOS_PAGO_EMPLEADO } from './nominaQuincena'
 
@@ -125,7 +125,12 @@ export default function LiquidacionPersona() {
   }
 
   const cerrada = !!periodo && periodo.estado !== 'borrador'   // cerrada o aprobada: solo lectura
-  const totales = useMemo(() => (liq ? calcularTotales(liq, piezas) : null), [liq, piezas])
+  // Cerrada o aprobada: se respeta el neto guardado (las quincenas viejas tienen el subsidio dentro del devengado guardado)
+  const totales = useMemo(() => {
+    if (!liq) return null
+    const t = calcularTotales(liq, piezas)
+    return cerrada ? { ...t, ...totalesGuardados(liq) } : t
+  }, [liq, piezas, cerrada])
   // Al cambiar el valor del día (o el fijo) se recalculan los valores hora: día ÷ 8,4 × 1,25, × 1,75 y × 2
   const set = (k) => (v) => {
     setLiq(l => {
@@ -374,7 +379,6 @@ export default function LiquidacionPersona() {
               <div><L>{T.valorRecargo}</L><Dinero value={liq.valor_hora_recargo} disabled={cerrada} onChange={set('valor_hora_recargo')} /></div>
               <div className="flex items-end"><p className="text-sm text-feisen-texto py-2">= {formatoPesos(valorHorasRecargo(liq))}</p></div>
               <div><L>Auxilio de la quincena</L><Dinero value={liq.auxilio} disabled={cerrada} onChange={set('auxilio')} /></div>
-              <div><L>Subsidio a seguridad social</L><Dinero value={liq.subsidio_ss} disabled={cerrada} onChange={set('subsidio_ss')} /></div>
               <div><L>Descuento por tiempo o pieza dañada</L><Dinero value={liq.descuento_tiempo_pieza} disabled={cerrada} onChange={set('descuento_tiempo_pieza')} /></div>
             </div>
             <p className="text-[11px] text-feisen-gris-medio mt-2">Los valores hora se calculan del valor del día: ÷ 8,4 × 1,25 (adicional) y ÷ 8,4 × 2 (domingo/festivo). Puedes ajustarlos.</p>
@@ -385,9 +389,31 @@ export default function LiquidacionPersona() {
           </Tarjeta>
 
           {/* Deducciones */}
+          <Tarjeta titulo="Seguridad social">
+            <div className={fila}>
+              <div><L>Planilla (la paga Feisen)</L><Dinero value={liq.seguridad} disabled={cerrada} onChange={set('seguridad')} /></div>
+              <div><L>Subsidio que asume Feisen</L><Dinero value={liq.subsidio_ss} disabled={cerrada} onChange={set('subsidio_ss')} /></div>
+              <div>
+                <L>Descuento al trabajador</L>
+                <p className="text-sm font-medium text-feisen-texto py-2">{formatoPesos(descuentoSeguridad(liq))}</p>
+              </div>
+            </div>
+            <p className="text-[11px] text-feisen-gris-medio mt-2">
+              El subsidio es informativo: no se suma al devengado ni se entrega en dinero, porque Feisen paga la planilla completa.
+              A la persona solo se le descuenta su parte: planilla − subsidio (si el subsidio cubre toda la planilla, no se le descuenta nada).
+              En el desprendible el subsidio sale en un bloque de información.
+            </p>
+            {Number(liq.subsidio_ss || 0) > Number(liq.seguridad || 0) && (
+              <p className="text-xs text-amber-700 mt-1">
+                {Number(liq.seguridad || 0) ? 'El subsidio es mayor que la planilla' : 'Hay subsidio pero no hay valor de planilla'}: revisa el valor de la planilla (la diferencia no se le paga a la persona).
+              </p>
+            )}
+          </Tarjeta>
+
+          {/* Deducciones */}
           <Tarjeta titulo="Deducciones">
             <div className={fila}>
-              <div><L>Seguridad social (planilla)</L><Dinero value={liq.seguridad} disabled={cerrada} onChange={set('seguridad')} /></div>
+              <div><L>Seguridad social (parte del trabajador)</L><p className="text-sm text-feisen-texto py-2">{formatoPesos(descuentoSeguridad(liq))}</p></div>
               <div><L>Anticipo</L><Dinero value={liq.anticipo} disabled={cerrada} onChange={set('anticipo')} /></div>
               <div>
                 <L>Dotación / herramienta</L><Dinero value={liq.dotacion_herramienta} disabled={cerrada} onChange={set('dotacion_herramienta')} />
@@ -418,6 +444,11 @@ export default function LiquidacionPersona() {
               <div className="flex justify-between text-feisen-texto"><span>Total devengado</span><span>{formatoPesos(totales.total_devengado)}</span></div>
               <div className="flex justify-between text-feisen-texto"><span>Total deducciones</span><span>− {formatoPesos(totales.total_deducciones)}</span></div>
               <div className="flex justify-between border-t border-feisen-borde-suave pt-2 text-base font-semibold text-feisen-azul"><span>A pagar</span><span>{formatoPesos(totales.neto)}</span></div>
+              {Number(liq.subsidio_ss || 0) > 0 && (
+                <div className="flex justify-between text-xs text-feisen-gris-medio pt-1" title="Informativo: no suma al devengado ni al total a pagar">
+                  <span>SS que asume Feisen (informativo)</span><span>{formatoPesos(liq.subsidio_ss)}</span>
+                </div>
+              )}
               {totales.neto < 0 && <p className="text-xs text-feisen-rojo">El total a pagar es negativo: revisa anticipos y deducciones.</p>}
             </div>
             {!cerrada && (

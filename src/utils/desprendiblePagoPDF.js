@@ -1,9 +1,9 @@
 // Desprendible de pago de la nómina quincenal (RRHH). Un PDF con una página
-// por persona: devengos, deducciones, total a pagar y firma de recibido.
+// por persona: devengos, deducciones, información de seguridad social, total a pagar y firma de recibido.
 import { jsPDF } from 'jspdf'
 import autoTable from 'jspdf-autotable'
 import { FEISEN_LOGO_PNG, LOGO_ASPECT, NIT_FEISEN } from './exportOrdenCompraPDF'
-import { esContratista, etiquetasPago, valorHoraRecargo, valorHoraNocturna } from '../components/rrhh/nomina/nominaCalculo'
+import { esContratista, etiquetasPago, valorHoraRecargo, valorHoraNocturna, descuentoSeguridad } from '../components/rrhh/nomina/nominaCalculo'
 
 const AZUL = [6, 71, 148]
 const GRIS = [110, 110, 110]
@@ -24,15 +24,19 @@ export function conceptosLiquidacion(l) {
   if (n(l.horas_extra_nocturna)) dev.push([T.nocturna, cant(l.horas_extra_nocturna), pesos(valorHoraNocturna(l)), n(l.horas_extra_nocturna) * valorHoraNocturna(l)])
   if (n(l.horas_extra_recargo)) dev.push([T.recargo, cant(l.horas_extra_recargo), pesos(valorHoraRecargo(l)), n(l.horas_extra_recargo) * valorHoraRecargo(l)])
   if (n(l.auxilio)) dev.push(['Auxilio', '', '', n(l.auxilio)])
-  if (n(l.subsidio_ss)) dev.push(['Subsidio a seguridad social', '', '', n(l.subsidio_ss)])
   for (const o of l.otros_devengos || []) if (n(o.valor)) dev.push([o.concepto || 'Otro', '', '', n(o.valor)])
   if (n(l.descuento_tiempo_pieza)) dev.push(['Descuento por tiempo o pieza dañada', '', '', -n(l.descuento_tiempo_pieza)])
   const ded = []
-  if (n(l.seguridad)) ded.push(['Seguridad social (planilla)', n(l.seguridad)])
+  // Seguridad social: solo la parte que le toca a la persona (planilla − lo que asume Feisen)
+  if (descuentoSeguridad(l)) ded.push(['Seguridad social (aporte del trabajador)', descuentoSeguridad(l)])
   if (n(l.anticipo)) ded.push(['Anticipo', n(l.anticipo)])
   if (n(l.dotacion_herramienta)) ded.push(['Dotación / herramienta', n(l.dotacion_herramienta)])
   for (const o of l.otras_deducciones || []) if (n(o.valor)) ded.push([o.concepto || 'Otra deducción', n(o.valor)])
-  return { dev, ded }
+  // Información (no suma ni resta): la planilla la paga Feisen y el subsidio no se entrega en dinero
+  const info = []
+  if (n(l.subsidio_ss)) info.push(['Seguridad social que asume Feisen (subsidio)', n(l.subsidio_ss)])
+  if (n(l.seguridad)) info.push(['Valor total de la planilla de seguridad social (la paga Feisen)', n(l.seguridad)])
+  return { dev, ded, info }
 }
 
 // Encabezado y totales de las columnas numéricas alineados a la derecha, como los valores
@@ -62,7 +66,7 @@ function pagina(doc, l, periodo) {
   dato('Forma de pago', FORMA[l.modalidad] || l.modalidad, m + 95, y + 11)
   y += 24
 
-  const { dev, ded } = conceptosLiquidacion(l)
+  const { dev, ded, info } = conceptosLiquidacion(l)
   autoTable(doc, {
     startY: y,
     head: [['Devengos', 'Cantidad', 'Valor unitario', 'Total']],
@@ -89,6 +93,20 @@ function pagina(doc, l, periodo) {
     alternateRowStyles: { fillColor: GRIS_CLARO },
     didParseCell: alinearNumeros,
   })
+
+  // Información de seguridad social (no afecta los totales)
+  if (info.length) {
+    autoTable(doc, {
+      startY: doc.lastAutoTable.finalY + 5,
+      head: [['Información (no suma ni descuenta)', 'Valor']],
+      body: info.map(([c, t]) => [c, pesos(t)]),
+      margin: { left: m, right: m },
+      styles: { font: 'helvetica', fontSize: 8.5, textColor: [70, 70, 70], lineColor: [225, 225, 225] },
+      headStyles: { fillColor: [235, 240, 248], textColor: AZUL, fontStyle: 'bold' },
+      columnStyles: { 1: { halign: 'right', cellWidth: 34 } },
+      didParseCell: alinearNumeros,
+    })
+  }
 
   // Total a pagar
   y = doc.lastAutoTable.finalY + 8

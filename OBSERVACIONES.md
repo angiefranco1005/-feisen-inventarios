@@ -3350,3 +3350,27 @@ Pedido de Angie: lo que sale de la fundición de aluminio (poleas de la coquilla
   - Lo que llega de la plantilla también se pasa al nombre de RRHH.
   - Editar orden y Repartir: la misma regla para las líneas nuevas o con el moldeador cambiado.
   - Si la lista no se puede cargar (rol sin permiso), no se valida.
+
+## 2026-12-11 · Nómina: subsidio de seguridad social informativo
+- **Pedido de Angie:** el subsidio de seguridad social no se le paga a la persona en dinero. Feisen paga la planilla completa. Por eso el subsidio va en el desprendible solo como información, y a la persona solo se le descuenta lo que le toca a ella.
+- **Regla** (`nominaCalculo.js`):
+  - En la liquidación, `seguridad` sigue siendo el valor de la planilla y `subsidio_ss` lo que asume Feisen.
+  - El subsidio ya no suma al total devengado.
+  - Descuento de seguridad social = máx(0, planilla − subsidio), con `descuentoSeguridad()`.
+  - Subsidio total (270.500 / 270.500) → descuento 0. Subsidio parcial (150.000 / 270.500) → descuento 120.500.
+  - El neto no cambia mientras planilla ≥ subsidio.
+- **Costo para la empresa:** devengado + subsidio, con `costoEmpresa()`. Da lo mismo que el total devengado de antes. Lo usa el EEFF (costo de nómina por centro).
+- **Desprendible:** no lleva la línea "Subsidio a seguridad social" en devengos. La deducción se llama "Seguridad social (aporte del trabajador)". Hay un bloque nuevo, "Información (no suma ni descuenta)", con lo que asume Feisen y el valor total de la planilla.
+- **Excel:** la columna de seguridad es la parte del trabajador. Se agregaron las columnas "Planilla SS" y "SS que asume Feisen (informativo)".
+- **Quincenas viejas:** 2.ª oct, 1.ª nov y 2.ª nov 2026, todas aprobadas. Tienen guardado el subsidio dentro de `total_devengado` y la planilla completa en `total_deducciones`. No se reescribieron.
+  - Al leerlas, `totalesGuardados()` recalcula las deducciones con la regla nueva y toma devengado = neto guardado + deducciones. El neto guardado se respeta tal cual.
+  - En esas tres quincenas siempre planilla ≥ subsidio, así que el resultado es exacto: mismo neto, mismo costo y devengado sin el subsidio.
+  - Ejemplo, 2.ª nov: devengado 82.722.136 → 75.421.136, deducciones 21.164.300 → 13.863.300, neto 61.557.836 sin cambio, costo 82.722.136 sin cambio.
+  - Lo usan la quincena (totales, centros de costo, desprendibles y Excel), la liquidación cerrada y el EEFF.
+- **Pendiente:** en la ficha, el campo `aporte_ss` se sigue llamando "Seguridad social que se descuenta". Debe decir "Valor de la planilla de seguridad social".
+
+## 2026-12-11 · Ficha del colaborador: aviso de datos faltantes
+- Debajo del encabezado de la ficha sale un aviso amarillo con lo que falta, agrupado por sección (cada sección es un enlace). Incluye los documentos requeridos que no se han subido.
+- No se exigen campos opcionales (teléfono fijo, barrio, correo corporativo, jefe, lugar de nacimiento, nivel educativo, estado civil, observaciones). A contratistas no se les piden cesantías ni caja; a aprendices, lo que no les aplica. En Pago solo se pide la cuenta y, a contratistas al día, el valor del día.
+- Se cierra con la X. Queda cerrado en ese navegador (localStorage `aviso-faltantes:<id>`) hasta que cambie la lista de faltantes. No sale para retirados.
+- Etiquetas de seguridad social en Pago ajustadas a la regla nueva: `aporte_ss` = valor de la planilla; `subsidio_ss` = lo que asume Feisen (informativo).

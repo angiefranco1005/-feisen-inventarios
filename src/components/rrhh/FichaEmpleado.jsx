@@ -7,7 +7,7 @@ import Alerta from '../shared/Alerta'
 import {
   ArrowLeft, Camera, Pencil, User, Briefcase, HeartPulse, Wallet, FolderOpen,
   Upload, FileText, Trash2, ExternalLink, Mail, Smartphone, CalendarDays, AlertTriangle,
-  MapPin, Users, Building2, Contact, Clock, Shirt, CheckCircle2, Circle, ChevronDown, Plus, CalendarClock, Target,
+  MapPin, Users, Building2, Contact, Clock, Shirt, CheckCircle2, Circle, ChevronDown, Plus, CalendarClock, Target, X,
 } from '../shared/iconos'
 import {
   BUCKET_RRHH, AREAS, CENTROS_COSTO, TIPOS_DOCUMENTO, TIPOS_CONTRATO, esAprendiz, tieneFechaFin, TIPOS_VINCULACION, JORNADAS, GENEROS, ESTADOS_CIVILES,
@@ -163,8 +163,8 @@ const SECCIONES = [
         { k: 'valor_hora_nocturna', label: 'Valor hora adicional nocturna', tipo: 'money', nota: 'Día ÷ 8,4 × 1,75. Entre 7:00 p. m. y 6:00 a. m.' },
         { k: 'valor_hora_recargo', label: 'Valor hora domingo/festivo', tipo: 'money', nota: 'Día ÷ 8,4 × 2' },
         { k: 'auxilio_quincenal', label: 'Auxilio por quincena', tipo: 'money' },
-        { k: 'subsidio_ss', label: 'Subsidio a seguridad social', tipo: 'money', nota: 'Lo que Feisen le reconoce (p. ej. 270.500 o 150.000)' },
-        { k: 'aporte_ss', label: 'Seguridad social que se descuenta', tipo: 'money', nota: 'Valor de la planilla que paga Feisen' },
+        { k: 'subsidio_ss', label: 'Subsidio a seguridad social', tipo: 'money', nota: 'Parte de la planilla que asume Feisen (p. ej. 270.500 o 150.000). En el desprendible sale solo como información' },
+        { k: 'aporte_ss', label: 'Valor de la planilla de seguridad social', tipo: 'money', nota: 'La paga Feisen completa. Al trabajador se le descuenta planilla − subsidio' },
       ] },
       { id: 'cuenta', titulo: 'Cuenta para el pago de nómina', icon: Wallet, campos: [
         { k: 'banco', label: 'Banco' },
@@ -178,6 +178,79 @@ const SECCIONES = [
   { id: 'dotacion',  label: 'Dotación',  icon: Shirt },
   { id: 'documentos', label: 'Documentos', icon: FolderOpen },
 ]
+
+// ─── Aviso de datos faltantes (pedido de Angie, 2026-12-11) ───
+// Se revisan los campos de la ficha que sí importan (no los opcionales como teléfono fijo,
+// barrio o correo corporativo) y los documentos requeridos. El aviso se puede cerrar: queda
+// cerrado en este navegador hasta que cambie lo que falta.
+const NO_EXIGIDOS = new Set(['telefono', 'barrio', 'email_corporativo', 'jefe_id', 'observaciones', 'fecha_retiro',
+  'motivo_retiro_tipo', 'motivo_retiro', 'estado', 'lugar_nacimiento', 'nivel_educativo', 'estado_civil'])
+const NO_APLICA = (k, e) => {
+  const contratista = e.tipo_contrato === 'Contratista'
+  if (contratista && ['fondo_cesantias', 'caja_compensacion'].includes(k)) return true
+  if (e.tipo_contrato === 'Aprendiz SENA · etapa lectiva' && ['arl', 'nivel_riesgo_arl', 'fondo_pension', 'fondo_cesantias'].includes(k)) return true
+  if (e.tipo_contrato === 'Aprendiz SENA · etapa práctica' && ['fondo_pension', 'fondo_cesantias'].includes(k)) return true
+  return false
+}
+const vacio = (v) => v === null || v === undefined || (typeof v === 'string' && !v.trim()) || (Array.isArray(v) && !v.length)
+
+function datosFaltantes(emp) {
+  const grupos = []
+  for (const sec of SECCIONES) {
+    if (!sec.bloques || sec.id === 'pago') continue
+    const campos = sec.bloques.flatMap(b => b.campos)
+      .filter(c => !NO_EXIGIDOS.has(c.k) && (!c.visible || c.visible(emp)) && !NO_APLICA(c.k, emp) && vacio(emp[c.k]))
+      .map(c => c.label)
+    if (campos.length) grupos.push({ seccion: sec.id, label: sec.label, campos })
+  }
+  // Pago: la cuenta siempre; el valor que corresponde a su forma de pago
+  const pago = []
+  if (emp.tipo_contrato === 'Contratista' && emp.tipo_vinculacion === 'dia' && vacio(emp.valor_dia)) pago.push('Valor del día')
+  for (const [k, l] of [['banco', 'Banco'], ['tipo_cuenta', 'Tipo de cuenta'], ['numero_cuenta', 'Número de cuenta']]) if (vacio(emp[k])) pago.push(l)
+  if (pago.length) grupos.push({ seccion: 'pago', label: 'Pago', campos: pago })
+  return grupos
+}
+
+function AvisoFaltantes({ emp, onIr }) {
+  const [docsFaltan, setDocsFaltan] = useState(null)
+  const [cerrado, setCerrado] = useState(false)
+  useEffect(() => {
+    supabase.from('empleado_documentos').select('tipo').eq('empleado_id', emp.id)
+      .then(({ data }) => { const t = new Set((data || []).map(d => d.tipo)); setDocsFaltan(DOCUMENTOS_REQUERIDOS.filter(d => !t.has(d))) })
+  }, [emp.id])
+  if (emp.estado === 'retirado' || docsFaltan === null) return null
+  const grupos = datosFaltantes(emp)
+  if (docsFaltan.length) grupos.push({ seccion: 'documentos', label: 'Documentos', campos: docsFaltan })
+  const total = grupos.reduce((t, g) => t + g.campos.length, 0)
+  if (!total) return null
+  // Se cierra hasta que cambie lo que falta
+  const firma = grupos.map(g => g.campos.join('|')).join('#')
+  const clave = `aviso-faltantes:${emp.id}`
+  let guardado = null
+  try { guardado = localStorage.getItem(clave) } catch { /* sin almacenamiento */ }
+  if (cerrado || guardado === firma) return null
+  const cerrar = () => { try { localStorage.setItem(clave, firma) } catch { /* sin almacenamiento */ } setCerrado(true) }
+
+  return (
+    <div className="mt-4 border border-amber-200 bg-amber-50 text-amber-900 rounded-lg px-3 py-2.5 text-sm">
+      <div className="flex items-start gap-2">
+        <AlertTriangle {...E.ICONO} className="flex-shrink-0 text-amber-500 mt-0.5" />
+        <div className="flex-1 min-w-0">
+          <p className="font-medium">Faltan {total} {total === 1 ? 'dato' : 'datos'} por llenar en la ficha</p>
+          <ul className="mt-1 space-y-0.5">
+            {grupos.map(g => (
+              <li key={g.seccion} className="text-amber-800">
+                <button onClick={() => onIr(g.seccion)} className="font-medium text-feisen-azul hover:underline">{g.label}</button>
+                <span>: {g.campos.join(', ')}</span>
+              </li>
+            ))}
+          </ul>
+        </div>
+        <button onClick={cerrar} title="Cerrar aviso" className="p-1 -m-1 rounded text-amber-700 hover:bg-amber-100"><X size={15} strokeWidth={1.8} /></button>
+      </div>
+    </div>
+  )
+}
 
 export default function FichaEmpleado() {
   const { id } = useParams()
@@ -338,6 +411,8 @@ export default function FichaEmpleado() {
         </div>
 
         {msgFoto && <div className="mt-4"><Alerta tipo={msgFoto.tipo} mensaje={msgFoto.texto} /></div>}
+
+        <AvisoFaltantes emp={emp} onIr={cambiarTab} />
 
         {diasFin !== null && diasFin <= 45 && (
           <div className="mt-4 border border-amber-200 bg-amber-50 text-amber-800 rounded-lg px-3 py-2 text-sm space-y-1.5">

@@ -9,7 +9,7 @@ import Modal from '../../shared/Modal'
 import { ArrowLeft, Download, Lock, Unlock, ChevronRight, UserPlus, Search, AlertTriangle, FileText, Fingerprint, CalendarRange, CheckCircle2, Mail, MailX, Send, WhatsApp } from '../../shared/iconos'
 import * as E from '../estilos'
 import { nombreCompleto, iniciales, formatoPesos, urlsFirmadas, BUCKET_RRHH, CENTROS_COSTO, centroCostoLabel } from '../catalogosRRHH'
-import { MODALIDADES, diasLaborales, calcularTotales } from './nominaCalculo'
+import { MODALIDADES, diasLaborales, calcularTotales, totalesGuardados } from './nominaCalculo'
 import HuelleroQuincena from './HuelleroQuincena'
 import { generarDesprendibles, desprendibleBase64, nombreArchivoDesprendible } from '../../../utils/desprendiblePagoPDF'
 import { nombreQuincena, contextoQuincena, liquidacionSugerida, cambiarQuincena, rangoQuincena, CAMPOS_PAGO_EMPLEADO, huelleroDeQuincena, cambiosPorHuellero } from './nominaQuincena'
@@ -52,7 +52,9 @@ export default function PeriodoNomina() {
       ? await supabase.from('nomina_piezas').select('liquidacion_id, descripcion, cantidad, valor_unitario').in('liquidacion_id', ids)
       : { data: [] }
     setPeriodo(p)
-    setLiqs(ls || [])
+    // Totales con la regla vigente del subsidio de seguridad social (informativo):
+    // las quincenas anteriores al 2026-12-11 tienen el subsidio dentro del devengado guardado
+    setLiqs((ls || []).map(l => ({ ...l, ...totalesGuardados(l) })))
     setPiezas(pz || [])
     setEmpleados(emps || [])
     setFotos(await urlsFirmadas((emps || []).map(e => e.foto_path)))
@@ -80,7 +82,7 @@ export default function PeriodoNomina() {
     const filasC = [...CENTROS_COSTO.map(c => c.value), '']
       .map(v => {
         const ls = liqs.filter(l => (centroDe(l) || '') === v)
-        return { value: v, label: centroCostoLabel(v), personas: ls.length, devengado: suma(ls, 'total_devengado'), deducciones: suma(ls, 'total_deducciones'), neto: suma(ls, 'neto') }
+        return { value: v, label: centroCostoLabel(v), personas: ls.length, devengado: suma(ls, 'total_devengado'), subsidio: suma(ls, 'subsidio_ss'), deducciones: suma(ls, 'total_deducciones'), neto: suma(ls, 'neto') }
       })
     return filasC.filter(f => f.value || f.personas)
   }, [liqs, empPorId])
@@ -413,11 +415,12 @@ export default function PeriodoNomina() {
           {fCentro && <button onClick={() => setFCentro('')} className={`${E.btnTextoAzul} -mr-2`}>Ver todos</button>}
         </div>
         <div className="overflow-x-auto">
-          <table className="w-full text-sm min-w-[560px]">
+          <table className="w-full text-sm min-w-[680px]">
             <thead><tr className="text-left text-xs text-feisen-gris-medio border-b border-feisen-borde-suave">
               <th className="font-medium px-5 py-2">Centro de costo</th><th className="font-medium px-3 py-2 text-right">Personas</th>
               <th className="font-medium px-3 py-2 text-right">Devengado</th><th className="font-medium px-3 py-2 text-right">Deducciones</th>
-              <th className="font-medium px-5 py-2 text-right">Total a pagar</th>
+              <th className="font-medium px-3 py-2 text-right">Total a pagar</th>
+              <th className="font-medium px-5 py-2 text-right" title="Subsidio de seguridad social que Feisen paga en la planilla. Informativo: no suma al devengado ni al total a pagar; sí es costo para la empresa.">SS que asume Feisen</th>
             </tr></thead>
             <tbody className="divide-y divide-feisen-borde-suave">
               {porCentro.map(c => (
@@ -427,7 +430,8 @@ export default function PeriodoNomina() {
                   <td className="px-3 py-2 text-right text-feisen-texto-2">{c.personas}</td>
                   <td className="px-3 py-2 text-right text-feisen-texto-2">{formatoPesos(c.devengado)}</td>
                   <td className="px-3 py-2 text-right text-feisen-texto-2">{formatoPesos(c.deducciones)}</td>
-                  <td className="px-5 py-2 text-right font-medium text-feisen-texto">{formatoPesos(c.neto)}</td>
+                  <td className="px-3 py-2 text-right font-medium text-feisen-texto">{formatoPesos(c.neto)}</td>
+                  <td className="px-5 py-2 text-right text-feisen-gris-medio">{c.subsidio ? formatoPesos(c.subsidio) : '—'}</td>
                 </tr>
               ))}
             </tbody>
