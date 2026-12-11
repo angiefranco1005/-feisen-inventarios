@@ -1084,6 +1084,7 @@ export default function Historial() {
           {dato('N° OF / orden', p.numero_of)}
           {dato('Pedido', p.pedidos?.numero)}
           {dato(p.proveedor === 'Producción interna' ? 'Colada' : 'Notas', p.referencia)}
+          {dato('Motivo', p.motivo)}
           {dato(seriales.length > 1 ? `Seriales motor · ${seriales.length}` : 'Serial motor', seriales.length > 1
             ? <ul className="space-y-0.5 font-mono text-[13px]">{seriales.map(sr => <li key={sr}>{sr}</li>)}</ul>
             : seriales[0])}

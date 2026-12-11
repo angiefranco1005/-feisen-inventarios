@@ -355,6 +355,11 @@ export default function RecogidaFundida() {
         if (error) throw error
       }
 
+      // Fecha de los movimientos = el día en que se registra la recogida (hora Colombia), no la fecha de la
+      // orden (11/12/2026, pedido de Fundición por trazabilidad). La fecha de la orden queda en el motivo.
+      const fechaRecogida = new Date().toLocaleDateString('en-CA', { timeZone: 'America/Bogota' })
+      const deLaOrden = `Recogida ${numOrden(orden.numero)} · orden del ${fmtFecha(orden.fecha)}`
+
       // 2. Movimientos de entrada por piezas conformes (se omite si un intento anterior ya la guardó)
       const piezasConformes = piezas.filter(p => Number(getField(orden.id, p.id, 'conforme') || 0) > 0)
       const entradasPrevias = piezasConformes.length > 0
@@ -374,9 +379,9 @@ export default function RecogidaFundida() {
             usuario_id:            perfil.id,
             proveedor:             'Producción interna',
             referencia:            numOrden(orden.numero),
-            fecha_movimiento:      orden.fecha || null,
+            fecha_movimiento:      fechaRecogida,
             foto_remision_url: null, destino: null,
-            numero_of: null, serial_motor: null, motivo: null, cliente: null,
+            numero_of: null, serial_motor: null, motivo: deLaOrden, cliente: null,
           }))
         )
         if (errMov) throw errMov
@@ -417,7 +422,7 @@ export default function RecogidaFundida() {
             centro_costo:          ccFundicion,
             usuario_id:            perfil.id,
             referencia:            `${numOrden(orden.numero)} · ${numFun(fundida.numero)}`,
-            fecha_movimiento:      orden.fecha || null,
+            fecha_movimiento:      fechaRecogida,
             motivo:                'Consumo horno fundición',
             foto_remision_url: null, destino: null,
             numero_of: null, serial_motor: null, cliente: null, proveedor: null,
@@ -448,8 +453,8 @@ export default function RecogidaFundida() {
           usuario_id:            perfil.id,
           proveedor:             'Producción interna',
           referencia:            numOrden(orden.numero),
-          fecha_movimiento:      orden.fecha || null,
-          motivo:                `Vaceadero recogida: ${kgManual > 0 ? `${kgManual} kg manual` : ''}${kgManual > 0 && kgNC > 0 ? ' + ' : ''}${kgNC > 0 ? `${kgNC.toFixed(2)} kg piezas NC` : ''}`,
+          fecha_movimiento:      fechaRecogida,
+          motivo:                `${deLaOrden} · Vaceadero: ${kgManual > 0 ? `${kgManual} kg manual` : ''}${kgManual > 0 && kgNC > 0 ? ' + ' : ''}${kgNC > 0 ? `${kgNC.toFixed(2)} kg piezas NC` : ''}`,
           foto_remision_url: null, destino: null,
           numero_of: null, serial_motor: null, cliente: null,
         })

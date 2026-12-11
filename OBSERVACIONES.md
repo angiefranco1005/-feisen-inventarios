@@ -3317,3 +3317,13 @@ Pedido de Angie: lo que sale de la fundición de aluminio (poleas de la coquilla
 - Se mantiene que los kg no pueden ser negativos.
 - Se mantiene que el avance debe traer algo: piezas o materiales.
 - Probado en el demo: un avance de 1 pieza sin arena se guarda y no genera salidas.
+
+## 2026-12-11 · Recogida de moldeo: los movimientos llevan la fecha del registro, no la de la orden
+- Pedido de Fundición, por trazabilidad: la fecha de la orden y la de la recogida son independientes.
+- `RecogidaFundida`: las entradas de piezas conformes, la de vaceadero y la salida de hierro (fundidas viejas) llevan `fecha_movimiento` = el día en que se registra la recogida (hora Colombia). Antes llevaban la fecha de la orden.
+- La fecha de la orden queda en el motivo:
+  - Piezas conformes: "Recogida ORD-MOL-xxxx · orden del dd/mm/aaaa".
+  - Vaceadero: el mismo texto, seguido de "· Vaceadero: …".
+- **Historial › detalle del movimiento:** ahora muestra el **Motivo** (antes no se veía en el detalle).
+- Los movimientos de recogidas anteriores no se tocaron: conservan la fecha de su orden.
+- Probado en el demo: la ORD-MOL-0140 (orden del 05/12) generó 3 entradas con fecha 11/12 y ese motivo.
