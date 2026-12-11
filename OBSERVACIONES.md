@@ -3288,3 +3288,12 @@ Pedido de Angie: lo que sale de la fundición de aluminio (poleas de la coquilla
   - Las plantillas anteriores siguen funcionando: toman la columna D de "Por máquina".
   - El conteo de "piezas sin moldeador" ahora es por línea final y no por cada máquina.
 - Probado en Node: plantilla con 2 mezcladoras que comparten BOCIN y CHUMACERA VOLTEO, más RANA GRANDE. Al leerla salen BOCIN 30, CHUMACERA VOLTEO 25 y una línea por pieza con su moldeador. Las fórmulas no se recalcularon en Excel en la prueba; se revisaron leyéndolas.
+
+## 2026-12-11 · Editar orden de moldeo: una pieza nueva exige moldeador
+- Pedido de Fundición: al agregar una pieza a una orden ya creada, se debe pedir el moldeador antes de guardar.
+- En **Editar ORD-MOL** (`ListaOrdenesMoldeo`), el recuadro "Agregar pieza" ahora tiene el campo **Moldeador \***, con sugerencias de la lista de RRHH (`moldeadores_fundicion()`).
+  - Sin moldeador, la pieza no se agrega y el aviso sale en el mismo recuadro.
+  - "Guardar cambios" no deja guardar si una pieza nueva quedó sin moldeador.
+  - Las piezas que ya estaban en la orden no cambian.
+- El campo "Moldeador asignado" de cada pieza también sugiere los nombres de la lista.
+- Probado en el demo: agregar sin moldeador muestra el aviso; con moldeador se agrega; si se borra el moldeador y se guarda, no deja guardar.

@@ -201,6 +201,10 @@ export default function ListaOrdenesMoldeo() {
   const [editItems,         setEditItems]         = useState([])    // catálogo de piezas de Fundición para agregar
   const [editNuevaItem,     setEditNuevaItem]     = useState(null)
   const [editNuevaCant,     setEditNuevaCant]     = useState('')
+  // Moldeador de la pieza que se agrega (11/12/2026, pedido de Fundición: no se agrega sin moldeador)
+  const [editNuevaMold,     setEditNuevaMold]     = useState('')
+  const [moldeadoresLista,  setMoldeadoresLista]  = useState([])
+  const [editAddErr,        setEditAddErr]        = useState('')   // error del recuadro Agregar pieza
   const [editCrear,         setEditCrear]         = useState(null)  // { nombre, peso } pieza nueva que no existe
   const [editCreando,       setEditCreando]       = useState(false)
   const [editSelKey,        setEditSelKey]        = useState(0)     // reinicia el buscador al agregar
@@ -527,8 +531,11 @@ export default function ListaOrdenesMoldeo() {
         quitar: false,
       })),
     })
-    setMsgEdit(''); setEditNuevaItem(null); setEditNuevaCant(''); setEditCrear(null); setRepartir(null)
+    setMsgEdit(''); setEditNuevaItem(null); setEditNuevaCant(''); setEditNuevaMold(''); setEditAddErr(''); setEditCrear(null); setRepartir(null)
     setEditModal(orden)
+    supabase.rpc('moldeadores_fundicion').then(({ data, error }) => {
+      if (!error) setMoldeadoresLista((data || []).map(m => `${m.nombres || ''} ${m.apellidos || ''}`.trim()).filter(Boolean))
+    })
     // Lo moldeado se consulta de nuevo (puede no estar cargado o haber cambiado)
     const ids = piezasOrden.map(p => p.id)
     const [{ data: av }, { data: its }] = await Promise.all([
@@ -546,17 +553,19 @@ export default function ListaOrdenesMoldeo() {
   const minimoDe = p => p.id ? Math.min(p.moldeado || 0, p.planOriginal ?? (p.moldeado || 0)) : 0
   const pendienteDe = p => Math.max(0, (Number(p.cantidad_planeada) || 0) - (p.moldeado || 0))
 
-  function agregarEnEdicion(item, cant) {
+  function agregarEnEdicion(item, cant, moldeador) {
     const n = Number(cant) || 0
-    if (!item || !(n > 0)) { setMsgEdit('Elige la pieza y escribe una cantidad mayor que cero.'); return }
+    const mold = String(moldeador ?? '').trim()
+    if (!item || !(n > 0)) { setEditAddErr('Elige la pieza y escribe una cantidad mayor que cero.'); return }
+    if (!mold) { setEditAddErr(`Escribe el moldeador que hará ${item.nombre}.`); return }
     setEditForm(prev => ({
       ...prev,
       piezas: [...prev.piezas, {
         clave: 'nueva-' + Date.now(), id: null, item_id: item.id, nombre: item.nombre,
-        cantidad_planeada: String(n), asignado_a: '', moldeado: 0, quitar: false,
+        cantidad_planeada: String(n), asignado_a: mold, moldeado: 0, quitar: false,
       }],
     }))
-    setEditNuevaItem(null); setEditNuevaCant(''); setMsgEdit(''); setEditSelKey(k => k + 1)
+    setEditNuevaItem(null); setEditNuevaCant(''); setEditNuevaMold(''); setMsgEdit(''); setEditAddErr(''); setEditSelKey(k => k + 1)
   }
 
   async function crearEnEdicion() {
@@ -564,7 +573,7 @@ export default function ListaOrdenesMoldeo() {
     try {
       const it = await crearPiezaFundicion({ nombre: editCrear?.nombre, peso: editCrear?.peso, bodegaId: BODEGA_FUNDICION_ID, conocidos: editItems })
       setEditItems(prev => prev.some(i => i.id === it.id) ? prev : [...prev, it].sort((a, b) => a.nombre.localeCompare(b.nombre, 'es')))
-      if (Number(editNuevaCant) > 0) agregarEnEdicion(it, editNuevaCant)
+      if (Number(editNuevaCant) > 0 && editNuevaMold.trim()) agregarEnEdicion(it, editNuevaCant, editNuevaMold)
       else setEditNuevaItem(it)
       setEditCrear(null)
     } catch (e) {
@@ -584,6 +593,7 @@ export default function ListaOrdenesMoldeo() {
       const n = Number(p.cantidad_planeada) || 0
       if (!(n > 0)) { setMsgEdit(`"${p.nombre}": la cantidad debe ser mayor que cero (o quita la pieza).`); return }
       if (n < minimoDe(p)) { setMsgEdit(`"${p.nombre}": ya tiene ${p.moldeado} moldeadas; la cantidad no puede quedar en menos de ${minimoDe(p)}.`); return }
+      if (!p.id && !String(p.asignado_a || '').trim()) { setMsgEdit(`"${p.nombre}" es nueva en la orden: asígnale el moldeador antes de guardar.`); return }
     }
     setEditGuardando(true)
     try {
@@ -919,16 +929,22 @@ export default function ListaOrdenesMoldeo() {
                   </div>
                 </div>
               )}
+              <input type="text" value={editNuevaMold} placeholder="Moldeador *" list="moldeadores-edicion"
+                aria-label="Moldeador de la pieza a agregar" onChange={e => setEditNuevaMold(e.target.value)}
+                onKeyDown={e => e.key === 'Enter' && agregarEnEdicion(editNuevaItem, editNuevaCant, editNuevaMold)}
+                className={claseInput} />
+              <datalist id="moldeadores-edicion">{moldeadoresLista.map(n => <option key={n} value={n} />)}</datalist>
               <div className="flex gap-2">
                 <input type="number" inputMode="numeric" min="1" value={editNuevaCant} placeholder="Cantidad"
                   aria-label="Cantidad de la pieza a agregar" onChange={e => setEditNuevaCant(e.target.value)}
-                  onKeyDown={e => e.key === 'Enter' && agregarEnEdicion(editNuevaItem, editNuevaCant)}
+                  onKeyDown={e => e.key === 'Enter' && agregarEnEdicion(editNuevaItem, editNuevaCant, editNuevaMold)}
                   className={`${claseInput} tabular-nums`} />
-                <button type="button" onClick={() => agregarEnEdicion(editNuevaItem, editNuevaCant)}
+                <button type="button" onClick={() => agregarEnEdicion(editNuevaItem, editNuevaCant, editNuevaMold)}
                   className="shrink-0 inline-flex items-center gap-1.5 border border-feisen-azul text-feisen-azul bg-white rounded-lg px-4 min-h-[44px] text-sm font-semibold hover:bg-feisen-azul-suave">
                   <Plus size={16} /> Agregar
                 </button>
               </div>
+              {editAddErr && <p role="alert" className="text-xs text-feisen-rojo">{editAddErr}</p>}
             </div>
 
             {editForm.piezas.length > 0 && (
@@ -966,7 +982,7 @@ export default function ListaOrdenesMoldeo() {
                           </div>
                           <label className="block">
                             <span className="text-[11px] text-feisen-texto-2 block mb-0.5">Moldeador asignado</span>
-                            <input type="text" value={p.asignado_a}
+                            <input type="text" value={p.asignado_a} list="moldeadores-edicion"
                               onChange={e => setPieza(p.clave, 'asignado_a', e.target.value)}
                               readOnly={p.moldeado > 0 && perfil?.rol !== 'ADMIN'}
                               placeholder="Nombre del moldeador" className={`${claseInput} read-only:bg-feisen-fondo read-only:text-feisen-texto-2`} />
