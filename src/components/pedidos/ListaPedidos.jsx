@@ -548,6 +548,9 @@ export default function ListaPedidos() {
   const [motoresRec,    setMotoresRec]    = useState(new Set()) // item_id de motores
   const [serialesRec,   setSerialesRec]   = useState({})        // pedido_item.id → [serial…]
   const [errorRec,      setErrorRec]      = useState('')
+  // Entradas a mano de los mismos productos, hechas después de pedir y sin pedido asociado:
+  // casi siempre son esta misma compra registrada por Movimientos › Entrada (ver iniciarRecibido)
+  const [entradasPrevias, setEntradasPrevias] = useState([])
   const [confirmElim,   setConfirmElim]   = useState(null)
   const [confirmCerrar, setConfirmCerrar] = useState(null) // pedido a cerrar
   const [motivoCierre,  setMotivoCierre]  = useState('')
@@ -750,11 +753,29 @@ export default function ListaPedidos() {
     setCantRec(inicial)
     setFechaRecepcion(hoyCol())
     setSerialesRec({}); setMotoresRec(new Set()); setErrorRec('')
+    setEntradasPrevias([])
     setModalRecibido({ pedido, conEntrada })
     const ids = (pedido.pedido_items || []).map(it => it.item_id).filter(Boolean)
     if (ids.length) {
       supabase.from('items').select('id, bodegas(nombre)').in('id', ids).then(({ data }) =>
         setMotoresRec(new Set((data || []).filter(i => esBodegaMotores(i.bodegas?.nombre)).map(i => i.id))))
+      // ¿Ya se registró esta compra a mano? (14/12/2026: en noviembre la lámina de Corte y Doblez
+      // entró dos veces: a mano al llegar y otra vez al recibir el pedido con la casilla marcada.)
+      // Se buscan entradas de compra (sin bodega de origen, sin pedido) de estos productos desde que
+      // se hizo el pedido. Si hay, la casilla de crear entrada arranca desmarcada.
+      if (conEntrada) {
+        supabase.from('movimientos')
+          .select('id, numero, cantidad, fecha_movimiento, created_at, proveedor, item_id, items(nombre)')
+          .in('item_id', ids).in('tipo', ['entrada', 'entrada_compra'])
+          .is('pedido_id', null).is('bodega_origen_id', null).eq('revertido', false)
+          .gte('created_at', pedido.fecha_solicitud || pedido.created_at)
+          .order('created_at')
+          .then(({ data }) => {
+            if (!data?.length) return
+            setEntradasPrevias(data)
+            setModalRecibido(m => (m && m.pedido.id === pedido.id ? { ...m, conEntrada: false } : m))
+          })
+      }
     }
   }
 
@@ -1352,6 +1373,19 @@ export default function ListaPedidos() {
               </div>
             )}
             <p className="text-sm text-gray-500">Ingresa la cantidad que llegó realmente de cada ítem.</p>
+            {entradasPrevias.length > 0 && (
+              <div className="bg-amber-50 border border-amber-200 rounded-xl px-3 py-2.5 text-sm text-amber-800 space-y-1.5">
+                <p className="font-semibold">Ojo: esto ya parece registrado a mano</p>
+                <ul className="text-xs space-y-0.5">
+                  {entradasPrevias.map(e => (
+                    <li key={e.id}>
+                      {e.numero || 'Entrada'} · {new Date(`${e.fecha_movimiento || e.created_at.slice(0, 10)}T12:00:00`).toLocaleDateString('es-CO', { day: 'numeric', month: 'short' })} · {Number(e.cantidad).toLocaleString('es-CO')} {e.items?.nombre}{e.proveedor ? ` · ${e.proveedor}` : ''}
+                    </li>
+                  ))}
+                </ul>
+                <p className="text-xs">Por eso la casilla de crear entrada quedó desmarcada. Márcala solo si es otra compra distinta; si no, se sumaría dos veces.</p>
+              </div>
+            )}
             <label className="flex items-start gap-3 bg-feisen-fondo rounded-xl px-3 py-3 cursor-pointer">
               <input type="checkbox" checked={modalRecibido.conEntrada}
                 onChange={e => setModalRecibido(m => ({ ...m, conEntrada: e.target.checked }))}

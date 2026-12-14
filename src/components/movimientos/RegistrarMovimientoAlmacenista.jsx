@@ -238,7 +238,7 @@ export default function RegistrarMovimientoAlmacenista() {
   function queryPedidos() {
     let q = supabase.from('pedidos')
       .select('id, numero, estado, area, pedido_items(descripcion, cantidad, unidad)')
-      .in('estado', ['pendiente', 'en_transito'])
+      .in('estado', ['pendiente', 'en_transito', 'parcialmente_recibido'])
       .order('created_at', { ascending: false })
       .limit(50)
     if (!esAdmin) q = q.eq('solicitante_id', perfil.id)
@@ -412,7 +412,7 @@ export default function RegistrarMovimientoAlmacenista() {
     setBodega(b)
     const [{ data: its }, { data: peds }, { data: allBods }] = await Promise.all([
       fetchAllPages((d, h) => supabase.from('items').select('id, nombre, unidad_medida, bodega_id, precio_costo, peso_unitario').eq('bodega_id', b.id).eq('activo', true).order('nombre').order('id').range(d, h)),
-      supabase.from('pedidos').select('id, numero, estado, area, pedido_items(descripcion, cantidad, unidad)').in('estado', ['pendiente', 'en_transito']).order('created_at', { ascending: false }).limit(50),
+      supabase.from('pedidos').select('id, numero, estado, area, pedido_items(descripcion, cantidad, unidad)').in('estado', ['pendiente', 'en_transito', 'parcialmente_recibido']).order('created_at', { ascending: false }).limit(50),
       supabase.from('bodegas').select('id, nombre').eq('activo', true).order('nombre'),
     ])
     setItems(its || [])
@@ -556,6 +556,60 @@ export default function RegistrarMovimientoAlmacenista() {
     return `${prefix}${String(n + 1).padStart(4, '0')}`
   }
 
+  // Marca como recibido (total o parcial) el pedido asociado a una entrada a mano, con las
+  // cantidades que entraron. Mismo efecto que "Recibir sin entrada" en Pedidos.
+  // Devuelve un texto corto para el aviso; si algo falla, lo deja en el error para que se haga a mano.
+  async function recibirPedidoDesdeEntrada(idPedido, agrupados, numero) {
+    const { data: ped, error: errPed } = await supabase.from('pedidos')
+      .select('id, numero, pedido_items(id, item_id, descripcion, cantidad, unidad, cantidad_recibida)')
+      .eq('id', idPedido).maybeSingle()
+    if (errPed || !ped) {
+      setError(`La entrada ${numero} quedó, pero no se pudo leer el pedido. Márcalo en Pedidos como recibido SIN entrada.`)
+      return ''
+    }
+    const lineas = ped.pedido_items || []
+    const restante = {}
+    agrupados.forEach(p => { restante[p.item_id] = (restante[p.item_id] || 0) + Number(p.cantidad) })
+    // Reparte lo que entró entre las líneas del pedido con ese producto, llenando primero lo pendiente
+    const nuevas = {}
+    let tocadas = 0
+    for (const l of lineas) {
+      const ya = Number(l.cantidad_recibida || 0)
+      nuevas[l.id] = ya
+      if (!l.item_id || !restante[l.item_id]) continue
+      const pendiente = Math.max(0, Number(l.cantidad) - ya)
+      const esUltima = !lineas.some(o => o !== l && o.item_id === l.item_id && lineas.indexOf(o) > lineas.indexOf(l))
+      const toma = esUltima ? restante[l.item_id] : Math.min(pendiente, restante[l.item_id])
+      if (toma <= 0) continue
+      nuevas[l.id] = ya + toma
+      restante[l.item_id] -= toma
+      tocadas++
+    }
+    if (!tocadas) {
+      setError(`La entrada ${numero} quedó, pero ningún producto coincide con las líneas de ${ped.numero}. Márcalo en Pedidos como recibido SIN entrada.`)
+      return ''
+    }
+    const completo = lineas.every(l => nuevas[l.id] >= Number(l.cantidad))
+    const estado = completo ? 'recibido' : 'parcialmente_recibido'
+    const { data: upd, error: errUpd } = await supabase.from('pedidos')
+      .update({ estado, ...(completo ? { fecha_recibido: new Date().toISOString() } : {}) })
+      .eq('id', ped.id).select('id')
+    if (errUpd || !upd?.length) {
+      setError(`La entrada ${numero} quedó, pero no se pudo marcar ${ped.numero} como recibido. Márcalo en Pedidos como recibido SIN entrada.`)
+      return ''
+    }
+    await Promise.all(lineas.filter(l => nuevas[l.id] !== Number(l.cantidad_recibida || 0)).map(l =>
+      supabase.from('pedido_items').update({ cantidad_recibida: nuevas[l.id] }).eq('id', l.id)))
+    const faltan = lineas.filter(l => nuevas[l.id] < Number(l.cantidad))
+      .map(l => `${l.descripcion}: falta ${Number(l.cantidad) - nuevas[l.id]} ${l.unidad || ''}`.trim()).join(', ')
+    await supabase.from('pedido_historial').insert({
+      pedido_id: ped.id, usuario_id: perfil.id, accion: estado,
+      detalle: (completo ? 'Recibido completo' : `Llegó incompleto. ${faltan}`) + ` · Entrada a mano ${numero}`,
+    })
+    setPedidos(prev => completo ? prev.filter(p => p.id !== ped.id) : prev.map(p => p.id === ped.id ? { ...p, estado } : p))
+    return completo ? `${ped.numero} quedó recibido` : `${ped.numero} quedó recibido en parte`
+  }
+
   // ── SUBMIT ENTRADA ──
   async function handleEntrada(e) {
     e.preventDefault()
@@ -595,6 +649,9 @@ export default function RegistrarMovimientoAlmacenista() {
       const { error: err } = await supabase.from('movimientos').insert(payloads)
       if (err) { setError('Error al guardar: ' + err.message); return }
       if (esCompra) guardarSugerencia('feisen_proveedores', proveedor.trim())
+      // Con pedido asociado, la entrada también deja el pedido recibido; así nadie lo vuelve a
+      // recibir en Pedidos con "Crear entrada" y la compra no se suma dos veces (14/12/2026).
+      const avisoPedido = (esCompra && pedidoId) ? await recibirPedidoDesdeEntrada(pedidoId, agrupados, numero) : ''
       // Resetear formulario inmediatamente
       setProveedor('')
       setColada('')
@@ -603,7 +660,7 @@ export default function RegistrarMovimientoAlmacenista() {
       setFechaMov(HOY_COL)
       setFirmaEntradaUrl(null)
       setFormKey(k => k + 1)
-      avisar(`Entrada ${numero} registrada`, verEnHistorial)
+      avisar(`Entrada ${numero} registrada${avisoPedido ? ` · ${avisoPedido}` : ''}`, verEnHistorial)
       window.scrollTo({ top: 0, behavior: 'smooth' })
       cargarStock(bodega.id)
     } catch (err) {
@@ -962,7 +1019,7 @@ export default function RegistrarMovimientoAlmacenista() {
                       <option value="">Sin pedido asociado</option>
                       {pedidos.map(p => (
                         <option key={p.id} value={p.id}>
-                          {p.numero} · {p.estado === 'en_transito' ? 'En tránsito' : 'Pendiente'}{p.area ? ` · ${p.area}` : ''}
+                          {p.numero} · {p.estado === 'en_transito' ? 'En tránsito' : p.estado === 'parcialmente_recibido' ? 'Recibido en parte' : 'Pendiente'}{p.area ? ` · ${p.area}` : ''}
                         </option>
                       ))}
                     </select>
