@@ -12,7 +12,7 @@ import { calcularInventario, conceptoInventario } from './inventarioBalance'
 import { calcularBalanceHistorico, hayBalanceHistorico } from './balanceHistorico'
 import { INDICADORES_PYG, calcularIndicadoresPyg, formatearIndicador, mejoraFrenteA } from './indicadoresResultados'
 import { INDICADORES_BALANCE, calcularIndicadoresBalance } from './indicadoresBalance'
-import { MES_CORTO, calculoPorMes, nombreLargo, ultimoDia, useAno, useBalanceMeses } from './datosAno'
+import { MES_CORTO, MES_LARGO, calculoPorMes, nombreLargo, ultimoDia, useAno, useBalanceMeses } from './datosAno'
 
 // EEFF consolidados de Feisen y FC, armados paso a paso con el método de Angie (empezó con octubre 2026).
 // Estructura = hoja "P&G CONSOLIDADO" de su Excel EEFF 2026. Ver OBSERVACIONES.md (2026-11-11).
