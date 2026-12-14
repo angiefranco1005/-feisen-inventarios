@@ -376,3 +376,27 @@ function avanceEvaluaciones(ciclo, evaluaciones, empleados) {
     pendientes: evs.filter(e => e.estado !== 'completa').map(e => nombre(e.empleado_id)).sort(),
   }
 }
+
+// ── Valor por categoría (pedido de Angie, 2026-12-14) ───────────────────
+// Sale de las mismas filas de stock de cargarFoto (productos activos con existencia, por bodega),
+// así que suma igual que "Valor del inventario". Se agrupa por bodega + categoría: con "Todas
+// las bodegas" cada fila dice de qué bodega es. Los nombres de categoría terminan en " - BODEGA"
+// (p. ej. "POLEAS - ALMACEN"): si ese final es la misma bodega se quita para no repetirla.
+const sinTildes = s => (s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').trim().toUpperCase()
+export function valorPorCategoria(bodegas, bodegaId = '') {
+  const grupos = {}
+  for (const b of bodegas) {
+    if (bodegaId && b.id !== bodegaId) continue
+    for (const f of b.filas) {
+      const k = `${b.id}|${f.categoria}`
+      const g = (grupos[k] ||= { clave: k, categoria: f.categoria, bodegaId: b.id, bodega: b.nombre, valor: 0, items: new Set() })
+      g.valor += f.valor
+      g.items.add(f.item_id)
+    }
+  }
+  return Object.values(grupos).map(g => {
+    const i = g.categoria.lastIndexOf(' - ')
+    const corto = i > 0 && sinTildes(g.categoria.slice(i + 3)) === sinTildes(g.bodega) ? g.categoria.slice(0, i) : g.categoria
+    return { clave: g.clave, categoria: g.categoria, nombre: corto, bodegaId: g.bodegaId, bodega: g.bodega, valor: g.valor, productos: g.items.size }
+  }).sort((x, y) => y.valor - x.valor || y.productos - x.productos || x.nombre.localeCompare(y.nombre))
+}

@@ -3,7 +3,7 @@ import { useNavigate, useSearchParams } from 'react-router-dom'
 import { useAuth } from '../../../contexts/AuthContext'
 import Spinner from '../../shared/Spinner'
 import { TIPOS_NOVEDAD, motivoRetiroLabel } from '../../rrhh/catalogosRRHH'
-import { cargarFoto, cargarPeriodo, rangoPeriodo, opcionesMeses, rotacionPeriodo, retirosPorMotivo } from './datosInicio'
+import { cargarFoto, cargarPeriodo, rangoPeriodo, opcionesMeses, rotacionPeriodo, retirosPorMotivo, valorPorCategoria } from './datosInicio'
 import { Warehouse, Truck, Wrench, Flame, HardHat, ShieldAlert, RefreshCw, Target, LogOut } from '../../shared/iconos'
 import DashboardVentas from '../../of/ventas/DashboardVentas'
 import DashboardOF from '../../of/Dashboard'
@@ -47,6 +47,7 @@ const CON_PERIODO = ['produccion', 'personas']
 const MESES = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre']
 const DIAS  = ['Domingo', 'Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado']
 const fmt = n => Number(n ?? 0).toLocaleString('es-CO', { maximumFractionDigits: 1 })
+const cop = n => `$ ${Math.round(Number(n) || 0).toLocaleString('es-CO')}`
 const millones = n => `$${(Number(n || 0) / 1e6).toLocaleString('es-CO', { minimumFractionDigits: 1, maximumFractionDigits: 1 })} M`
 const cap = s => (s || '').charAt(0) + (s || '').slice(1).toLowerCase()
 const leer = (k, def) => { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : def } catch { return def } }
@@ -141,6 +142,7 @@ export default function InicioGerencia({ modo = 'gerencia' }) {
   const [bodRot, setBodRotEstado] = useState(() => leer('inicio-rotacion-bodega', ''))
   const setBodRot = v => setBodRotEstado(prev => { const n = typeof v === 'function' ? v(prev) : v; guardar('inicio-rotacion-bodega', n); return n })
   const [params, setParams]       = useSearchParams()
+  const [verTodasCat, setVerTodasCat] = useState(false)   // valor por categoría: top 8 o todas
   const guardada = leer(claveVista, vistas[0].id)
   const vista = vistas.some(v => v.id === params.get('vista')) ? params.get('vista')
     : vistas.some(v => v.id === guardada) ? guardada : vistas[0].id
@@ -270,6 +272,11 @@ export default function InicioGerencia({ modo = 'gerencia' }) {
   const quietosLista = bodRotObj
     ? bodRotObj.quietos.slice(0, 12).map(f => ({ ...f, bodega: '' }))
     : bodegas.flatMap(b => b.quietos.map(f => ({ ...f, bodega: cap(b.nombre) }))).sort((x, y) => y.valor - x.valor).slice(0, 8)
+  // Valor por categoría: respeta el mismo filtro de bodega de la rotación
+  const porCategoria = valorPorCategoria(bodegas, bodRotSel)
+  const catLista = verTodasCat ? porCategoria : porCategoria.slice(0, 8)
+  const maxCat = Math.max(1, ...porCategoria.map(c => c.valor))
+  const totCat = porCategoria.reduce((t, c) => t + c.valor, 0)
   const rotTot = bodegasRot.reduce((t, b) => ({
     valor: t.valor + b.valor, quieto: t.quieto + b.rot.r60 + b.rot.r90 + b.rot.nunca, n: t.n + b.quietos.length,
     nunca: t.nunca + b.quietos.filter(f => f.dias === null).length,
@@ -379,6 +386,42 @@ export default function InicioGerencia({ modo = 'gerencia' }) {
                   ))}
                 </div>
               )}
+
+              {/* Valor por categoría (2026-12-14): mismo filtro de bodega que la rotación */}
+              <div className="mt-5 pt-4 border-t border-feisen-borde-suave">
+                <div className="flex flex-wrap items-start justify-between gap-2 mb-2">
+                  <div>
+                    <h4 className="text-[13px] font-semibold">Valor por categoría <Etiqueta /></h4>
+                    <p className="text-xs text-gray-400">{porCategoria.length} categorías · {bodRotObj ? cap(bodRotObj.nombre) : 'todas las bodegas'} · {millones(totCat)}</p>
+                  </div>
+                  <select value={bodRotSel} onChange={e => { setBodRot(e.target.value); setVerTodasCat(false) }} aria-label="Bodega del valor por categoría"
+                    className={`border rounded-md px-2 py-1 text-[12.5px] ${bodRotSel ? 'border-feisen-azul bg-feisen-azul-suave text-feisen-azul font-semibold' : 'border-feisen-borde bg-white'}`}>
+                    <option value="">Todas las bodegas</option>
+                    {bodegas.map(b => <option key={b.id} value={b.id}>{cap(b.nombre)}</option>)}
+                  </select>
+                </div>
+                {porCategoria.length === 0 ? <p className="text-sm text-feisen-texto-2 py-2">No hay productos con existencia en esta bodega.</p> : (
+                  <div className="divide-y divide-feisen-borde-suave">
+                    {catLista.map(c => (
+                      <div key={c.clave} className="grid grid-cols-[1fr,72px,40px] gap-2.5 items-center text-[12.5px] py-1.5">
+                        <span className="min-w-0">
+                          <span className="block truncate" title={c.categoria}>{c.nombre}</span>
+                          <span className="block text-[11.5px] text-gray-400">{bodRotObj ? '' : `${cap(c.bodega)} · `}{fmt(c.productos)} producto{c.productos === 1 ? '' : 's'}</span>
+                          <span className="block h-1 rounded mt-0.5 bg-feisen-azul" style={{ width: `${(c.valor / maxCat) * 100}%` }} />
+                        </span>
+                        <span className="text-right font-semibold tabular-nums" title={cop(c.valor)}>{c.valor > 0 ? millones(c.valor) : '—'}</span>
+                        <span className="text-right text-xs text-gray-400 tabular-nums">{totCat ? fmt((c.valor / totCat) * 100) : 0}%</span>
+                      </div>
+                    ))}
+                  </div>
+                )}
+                <div className="flex flex-wrap items-center justify-between gap-2 mt-2">
+                  {porCategoria.length > 8
+                    ? <button onClick={() => setVerTodasCat(v => !v)} className="text-[13px] font-medium text-feisen-azul hover:underline">{verTodasCat ? 'Ver solo las 8 primeras' : `Ver todas (${porCategoria.length})`}</button>
+                    : <span />}
+                  <button onClick={() => navigate('/reportes/corte')} className="text-[13px] font-medium text-feisen-azul hover:underline">Ver a una fecha en Corte de inventario →</button>
+                </div>
+              </div>
             </div>
 
             {/* Pareto */}
