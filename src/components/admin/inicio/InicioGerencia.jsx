@@ -12,6 +12,7 @@ import DashboardLogistica from '../../logistica/Dashboard'
 import IndicadoresLogistica from './IndicadoresLogistica'
 import MotoresOF from '../../logistica/MotoresOF'
 import AnaliticaFundicion from '../../fundicion/AnaliticaFundicion'
+import FinanzasInicio from './FinanzasInicio'
 
 // Inicio de gerencia: une el antiguo Inicio y Analítica, por pestañas para no llenar la
 // pantalla (2026-11-04): cada módulo tiene su pestaña (Ventas = dashboard de Odoo, Pedidos OF =
@@ -29,6 +30,9 @@ const VISTAS = [
   // Analítica de Fundición (09/12/2026): en el Inicio como las demás, ya no en el menú
   { id: 'fundicion',   texto: 'Fundición' },
   { id: 'personas',    texto: 'RRHH' },
+  // Finanzas (11/12/2026): márgenes por centro y endeudamiento, con el mismo cálculo de
+  // Finanzas › EEFF. Va de última porque es la que más tarda en cargar (recorre el año).
+  { id: 'finanzas',    texto: 'Finanzas' },
 ]
 // Inicio de Logística (Efraín, 2026-11-20): su inicio de siempre + Inventarios y Logística de gerencia
 const VISTAS_LOGISTICA = [
@@ -120,9 +124,10 @@ export default function InicioGerencia({ modo = 'gerencia' }) {
   const esLog = modo === 'logistica'
   // Inicio de Recursos Humanos (Zaray, 2026-11-20): solo la pestaña RRHH de gerencia
   const esRRHH = modo === 'rrhh'
-  const vistas = esLog ? VISTAS_LOGISTICA : esRRHH ? VISTAS_RRHH : VISTAS
+  const { perfil, puede } = useAuth()
+  const vistas = esLog ? VISTAS_LOGISTICA : esRRHH ? VISTAS_RRHH
+    : VISTAS.filter(v => v.id !== 'finanzas' || puede('finanzas'))
   const claveVista = esLog ? 'inicio-log-vista' : esRRHH ? 'inicio-rrhh-vista' : 'inicio-vista'
-  const { perfil } = useAuth()
   const navigate = useNavigate()
   const [foto, setFoto]           = useState(null)
   const [error, setError]         = useState(null)
@@ -319,6 +324,7 @@ export default function InicioGerencia({ modo = 'gerencia' }) {
       {vista === 'ventas' && <DashboardVentas />}
       {vista === 'of' && <DashboardOF />}
       {vista === 'fundicion' && <AnaliticaFundicion enInicio />}
+      {vista === 'finanzas' && <FinanzasInicio />}
 
       {informe && <InformeSinRotacion bodegas={bodegas} bodega={bodRotSel} onBodega={setBodRot} onVolver={() => abrirInforme(false)} />}
 

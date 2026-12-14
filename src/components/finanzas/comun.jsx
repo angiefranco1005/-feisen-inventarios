@@ -109,12 +109,28 @@ export function Cargando({ texto = 'Consultando Odoo…' }) {
   )
 }
 
+// Cuando el servidor de Odoo se cae o está reiniciando no contesta con un error, sino con
+// una página web de error ("Odoo.sh | Platform Error"). Esa página entraba tal cual a la
+// pantalla y se veía un bloque de HTML en rojo que no le dice nada a nadie (visto el
+// 11/12/2026 en Indicadores). Aquí se traduce a lo que de verdad pasó y qué hacer.
+export function mensajeOdoo(crudo) {
+  const txt = String(crudo || '')
+  if (!/<html|<!doctype|Platform Error/i.test(txt)) return { texto: txt, ayuda: '' }
+  const empresa = txt.split(':')[0]
+  const quien = /^(Feisen|FC)$/.test(empresa.trim()) ? ` de ${empresa.trim()}` : ''
+  return {
+    texto: `El servidor de Odoo${quien} no contestó: devolvió una página de error de la plataforma (Odoo.sh), no datos.`,
+    ayuda: 'Casi siempre es pasajero: pasa mientras Odoo reinicia o cuando la consulta tarda demasiado. Espera un momento y dale Reintentar. Si sigue igual un buen rato, revisa en odoo.sh que la instancia esté arriba.',
+  }
+}
+
 export function ErrorOdoo({ mensaje, onReintentar }) {
+  const { texto, ayuda } = mensajeOdoo(mensaje)
   return (
     <div className="bg-white border border-feisen-borde rounded-xl px-6 py-10 text-center space-y-2">
       <p className="font-semibold text-feisen-texto">No se pudo leer Odoo</p>
-      <p className="text-sm text-feisen-rojo max-w-lg mx-auto">{mensaje}</p>
-      <p className="text-xs text-feisen-texto-2 max-w-lg mx-auto">Si dice que rechazó la clave API, hay que crear una clave nueva en Odoo (duración "Persistente") y guardarla en Supabase › Edge Functions › Secrets.</p>
+      <p className="text-sm text-feisen-rojo max-w-lg mx-auto">{texto}</p>
+      <p className="text-xs text-feisen-texto-2 max-w-lg mx-auto">{ayuda || 'Si dice que rechazó la clave API, hay que crear una clave nueva en Odoo (duración "Persistente") y guardarla en Supabase › Edge Functions › Secrets.'}</p>
       <button type="button" onClick={onReintentar} className="mt-2 inline-flex items-center min-h-[40px] px-4 rounded-lg border border-feisen-borde bg-white text-sm font-medium text-feisen-texto hover:bg-feisen-fondo">Reintentar</button>
     </div>
   )

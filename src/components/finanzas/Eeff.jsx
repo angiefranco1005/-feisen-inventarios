@@ -12,6 +12,7 @@ import { calcularInventario, conceptoInventario } from './inventarioBalance'
 import { calcularBalanceHistorico, hayBalanceHistorico } from './balanceHistorico'
 import { INDICADORES_PYG, calcularIndicadoresPyg, formatearIndicador, mejoraFrenteA } from './indicadoresResultados'
 import { INDICADORES_BALANCE, calcularIndicadoresBalance } from './indicadoresBalance'
+import { MES_CORTO, calculoPorMes, nombreLargo, ultimoDia, useAno, useBalanceMeses } from './datosAno'
 
 // EEFF consolidados de Feisen y FC, armados paso a paso con el método de Angie (empezó con octubre 2026).
 // Estructura = hoja "P&G CONSOLIDADO" de su Excel EEFF 2026. Ver OBSERVACIONES.md (2026-11-11).
@@ -110,7 +111,6 @@ const BaseVertical = createContext(0)
 // Los EEFF del ERP arrancan en 2026 (antes todo estaba en SIIGO y en el Excel)
 const ANIOS = Array.from({ length: Math.max(1, Number(hoyCol().slice(0, 4)) - 2025) }, (_, i) => String(2026 + i))
 
-const MES_CORTO =['Ene', 'Feb', 'Mar', 'Abr', 'May', 'Jun', 'Jul', 'Ago', 'Sep', 'Oct', 'Nov', 'Dic']
 // Todos los meses que se pueden escoger, del más nuevo al más viejo: desde enero de 2026 hasta el mes
 // en curso. Se arma una lista y no un calendario para que escoger el mes sea un clic y se lea el nombre.
 const MESES_ELEGIBLES = ANIOS.flatMap(a => Array.from({ length: 12 }, (_, i) => `${a}-${String(i + 1).padStart(2, '0')}`))
@@ -124,8 +124,6 @@ const mesDeEntrada = () => (Number(hoyCol().slice(8, 10)) >= DIA_CAMBIO_DE_MES
   ? MESES_ELEGIBLES[0]
   : MESES_ELEGIBLES[1] || MESES_ELEGIBLES[0])
 
-const MES_LARGO = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre']
-const nombreLargo = mes => MES_LARGO[Number(mes.slice(5, 7)) - 1]
 
 // ── Barra de controles ──
 // Cada control es un grupo con su etiqueta chiquita al lado. Los grupos se acomodan solos:
@@ -706,49 +704,6 @@ export default function Eeff() {
 // TODO EL AÑO
 // ─────────────────────────────────────────────────────────────────────────────
 
-// Trae el año mes por mes: una tanda de llamadas por mes, en fila, pintando lo que ya llegó.
-// Lo que ya se pidió se guarda, así que cambiar el filtro de centro **no vuelve a pedir nada**:
-// el reparto por centro se calcula con los mismos datos.
-function useAno(anio, activo) {
-  const [meses, setMeses] = useState({})       // { '2026-01': { pyg, compras, hierro, nomina, manual } }
-  const [estado, setEstado] = useState({ cargando: false, listos: 0, actual: null, error: '' })
-  const guardados = useRef({})
-  const anioRef = useRef(anio)
-  const tanda = useRef(0)
-
-  const lista = useMemo(() => {
-    const hasta = hoyCol().slice(0, 4) === anio ? Number(hoyCol().slice(5, 7)) : 12
-    return Array.from({ length: hasta }, (_, i) => `${anio}-${String(i + 1).padStart(2, '0')}`)
-  }, [anio])
-
-  const cargar = useCallback(async (forzar) => {
-    const mio = ++tanda.current
-    if (anioRef.current !== anio || forzar) { guardados.current = {}; setMeses({}); anioRef.current = anio }
-    // Los meses anteriores a octubre salen del Excel (eeffHistorico.js): no se le piden a Odoo
-    const faltan = lista.filter(m => !guardados.current[m] && !hayHistorico(m))
-    if (!faltan.length) { setEstado({ cargando: false, listos: lista.length, actual: null, error: '' }); return }
-    setEstado({ cargando: true, listos: lista.length - faltan.length, actual: faltan[0], error: '' })
-    const fallos = []
-    for (const m of faltan) {
-      if (tanda.current !== mio) return              // se cambió de año o se pidió actualizar: se abandona esta tanda
-      setEstado(e => ({ ...e, actual: m }))
-      try {
-        const [odoo, erp] = await Promise.all([leerOdooMes(m), leerErpMes(m)])
-        guardados.current[m] = { ...odoo, hierro: erp.hierro?.valor, nomina: erp.nomina, manual: erp.manual }
-      } catch (e) {
-        fallos.push(`${nombreLargo(m)} (${e.message || 'sin detalle'})`)
-        guardados.current[m] = { fallo: true, manual: {} }
-      }
-      if (tanda.current !== mio) return
-      setMeses({ ...guardados.current })
-      setEstado(e => ({ ...e, listos: e.listos + 1 }))
-    }
-    setEstado({ cargando: false, listos: lista.length, actual: null, error: fallos.length ? `No se pudo leer ${fallos.join(' · ')}` : '' })
-  }, [anio, lista])
-
-  useEffect(() => { if (activo) cargar(false) }, [activo, cargar])
-  return { meses, lista, ...estado, recargar: () => cargar(true) }
-}
 
 // Los renglones de la tabla del año. Cada uno sabe sacar su valor del cálculo de un mes
 // (el mismo `calcularMes` de la vista mensual), así que no hay ninguna cuenta repetida aquí.
@@ -783,16 +738,7 @@ function renglonesAno(centroId) {
 function VistaAno({ ano, anio, centroId, tituloVista, formato }) {
   // Un cálculo por mes, con la misma función de la vista mensual. Cambiar de centro rehace solo
   // esta cuenta (es instantánea): no se vuelve a pedir nada a Odoo.
-  const porMes = useMemo(() => ano.lista.map(mes => {
-    if (hayHistorico(mes)) return { mes, listo: true, fallo: false, historico: true, calc: calcularMesHistorico(mes, centroId) }
-    const d = ano.meses[mes]
-    return {
-      mes,
-      listo: !!d && !d.fallo,
-      fallo: !!d?.fallo,
-      calc: d ? calcularMes({ pyg: d.pyg, compras: d.compras, hierro: d.hierro, nomina: d.nomina, manual: d.manual, centroId }) : null,
-    }
-  }), [ano.meses, ano.lista, centroId])
+  const porMes = useMemo(() => calculoPorMes(ano, centroId), [ano, centroId])
 
   const filas = useMemo(() => renglonesAno(centroId), [centroId])
   const listos = porMes.filter(x => x.listo)
@@ -1022,11 +968,6 @@ function useInventario(mes, activo) {
 // Cuatro caben en pantalla y alcanzan para ver una tendencia; más columnas no se leen.
 const MESES_COMPARA = 4
 
-const ultimoDia = mes => {
-  const [a, m] = mes.split('-').map(Number)
-  return `${mes}-${String(new Date(a, m, 0).getDate()).padStart(2, '0')}`
-}
-
 // Los meses del comparativo: el elegido y los anteriores, sin salirse del año.
 function mesesComparados(mes) {
   const [a, m] = mes.split('-').map(Number)
@@ -1036,95 +977,6 @@ function mesesComparados(mes) {
   return lista
 }
 
-// El balance de varios meses a la vez, para el comparativo y el análisis horizontal.
-//
-// Cada mes necesita cuatro cosas: los saldos de Odoo cortados a fin de ese mes, el
-// inventario del ERP cortado igual, las casillas que escribió Angie de ese mes, y el
-// resultado del ejercicio acumulado hasta ahí.
-//
-// El resultado se calcula una sola vez para todos: se recorre el año de enero al último
-// mes pedido sumando la utilidad, y se guarda el acumulado de cada mes por el camino. Así
-// comparar cuatro meses no cuesta cuatro recorridos del año sino uno, y los meses
-// anteriores a octubre salen del Excel sin pedirle nada a la red.
-function useBalanceMeses(meses, activo) {
-  const [estado, setEstado] = useState({ porMes: {}, cargando: false, listos: 0, actual: null, error: '', listo: false })
-  const clave = meses.join(',')
-  const cargar = useCallback(async () => {
-    setEstado({ porMes: {}, cargando: true, listos: 0, actual: meses[0], error: '', listo: false })
-    const fallos = []
-
-    // 1. El resultado acumulado de cada mes, en un solo recorrido del año
-    const anio = meses[0].slice(0, 4)
-    const hastaNum = Number(meses[meses.length - 1].slice(5, 7))
-    const acumulado = {}
-    let suma = 0
-    for (let i = 1; i <= hastaNum; i++) {
-      const m = `${anio}-${String(i).padStart(2, '0')}`
-      try {
-        if (hayHistorico(m)) suma += calcularMesHistorico(m, null).utilidadNeta
-        else {
-          const [odoo, erp] = await Promise.all([leerOdooMes(m), leerErpMes(m)])
-          suma += calcularMes({
-            pyg: odoo.pyg, compras: odoo.compras,
-            hierro: erp.hierro?.valor, nomina: erp.nomina, manual: erp.manual, centroId: null,
-          }).utilidadNeta
-        }
-      } catch (e) {
-        fallos.push(`la utilidad de ${nombreLargo(m)}`)
-      }
-      acumulado[m] = Math.round(suma)
-    }
-
-    // 2. El balance de cada mes del comparativo
-    const porMes = {}
-    for (const m of meses) {
-      setEstado(e => ({ ...e, actual: m }))
-      // Hasta septiembre mandan las cifras del Excel de Angie, igual que en el P&G
-      if (hayBalanceHistorico(m)) {
-        porMes[m] = calcularBalanceHistorico(m, acumulado[m] ?? null)
-        setEstado(e => ({ ...e, porMes: { ...porMes }, listos: Object.keys(porMes).length }))
-        continue
-      }
-      try {
-        const [bal, inv, man] = await Promise.all([
-          supabase.functions.invoke('finanzas-balance', { body: { mes: m } }),
-          supabase.rpc('finanzas_inventario', { hasta: ultimoDia(m) }),
-          supabase.from('eeff_manual').select('concepto, valor').eq('mes', m).eq('empresa', 'total'),
-        ])
-        const datos = bal.data
-        if (bal.error || datos?.error) throw new Error(datos?.error || bal.error.message)
-        if (inv.error) throw new Error(inv.error.message)
-        const manual = Object.fromEntries((man.data || []).map(x => [x.concepto, Number(x.valor)]))
-        const bancos = Object.fromEntries(
-          Object.entries(manual).filter(([c]) => c.startsWith('banco:')).map(([c, v]) => [c.slice('banco:'.length), v]),
-        )
-        // La deuda corriente escrita de ese mes entra igual que en la vista de un mes. Sin
-        // ella toda la deuda financiera contaba como no corriente, y la razón corriente de
-        // octubre salía 1,07 aquí y 0,94 en la pantalla del mes (visto el 19/11/2026).
-        porMes[m] = calcularBalance(
-          datos, bancos, calcularInventario(inv.data || [], manual),
-          acumulado[m] ?? null, manual[CONCEPTO_DEUDA_CORRIENTE] ?? null,
-        )
-      } catch (e) {
-        fallos.push(`${nombreLargo(m)} (${e.message || 'sin detalle'})`)
-      }
-      setEstado(e => ({ ...e, porMes: { ...porMes }, listos: Object.keys(porMes).length }))
-    }
-
-    setEstado({
-      porMes, cargando: false, listo: true, listos: Object.keys(porMes).length, actual: null,
-      error: fallos.length ? `No se pudo leer ${fallos.join(' · ')}` : '',
-    })
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [clave])
-  const pedido = useRef(null)
-  useEffect(() => {
-    if (!activo || pedido.current === cargar) return
-    pedido.current = cargar
-    cargar()
-  }, [cargar, activo])
-  return { ...estado, meses, recargar: cargar }
-}
 
 // El resultado del ejercicio del balance: **la utilidad de nuestro P&G**, acumulada de
 // enero hasta el mes del balance. No sale de las cuentas de patrimonio de Odoo.
