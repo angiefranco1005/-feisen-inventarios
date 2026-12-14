@@ -491,7 +491,9 @@ export default function Eeff() {
     else ano.recargar()
   }
   return (
-    <div className={`${verAno || verIndicadores ? 'max-w-[90rem]' : 'max-w-5xl'} mx-auto space-y-5 pb-24 lg:pb-8`}>
+    // El comparativo del balance también es ancho (varios meses + variación + %): con el
+    // ancho normal las dos últimas columnas quedaban cortadas (14/12/2026).
+    <div className={`${verAno || verIndicadores || compararBal ? 'max-w-[90rem]' : 'max-w-5xl'} mx-auto space-y-5 pb-24 lg:pb-8`}>
       <EncabezadoPagina modulo="Finanzas" titulo="EEFF"
         subtitulo={verIndicadores
           ? 'Cómo va el negocio en cifras: la liquidez y el endeudamiento del balance, y los márgenes del estado de resultados mes a mes.'
