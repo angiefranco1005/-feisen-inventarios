@@ -6,6 +6,7 @@
 export const GRUPOS_GUIA = [
   { clave: 'base', titulo: 'Lo que pide la norma', detalle: 'La base del sistema: sin esto no hay certificación.' },
   { clave: 'procesos', titulo: 'Procesos de la planta', detalle: 'Cómo se trabaja en cada área. Empieza por los que más problemas dan.' },
+  { clave: 'rrhh', titulo: 'Recursos Humanos', detalle: 'Cómo se vincula, forma, paga, dota y retira al personal.' },
   { clave: 'formatos', titulo: 'Formatos', detalle: 'Hojas para dejar evidencia de lo que se hace.' },
 ]
 
@@ -388,6 +389,146 @@ export const GUIA_ISO = [
       seguridad: 'Nunca introducir herramientas o material húmedo. Nadie sin protección completa a menos de [3] metros del horno durante la colada. En caso de derrame, alejarse y no usar agua.',
     },
   },
+  // ---------------- Recursos Humanos ----------------
+  {
+    clave: 'rh-seleccion', grupo: 'rrhh', tipo: 'procedimiento', area: 'Recursos Humanos', titulo: 'Selección y contratación de personal',
+    clausula: '7.1.2 · 7.2', porque: 'La norma pide contar con las personas necesarias y demostrar que son competentes desde que entran. Aquí se define cómo se escoge y se vincula a alguien.',
+    responsable: 'Coordinador de Recursos Humanos', dirigido: ['RRHH', 'JEFE_FUNDICION', 'JEFE_MECANIZADOS', 'JEFE_ENSAMBLE', 'JEFE_MANTENIMIENTO', 'JEFE_VENTAS', 'LOGISTICA'],
+    contenido: {
+      objetivo: 'Establecer cómo se solicita, selecciona y contrata al personal para que cada cargo quede ocupado por alguien que cumple su perfil y con todos los requisitos legales al día.',
+      alcance: 'Aplica a todos los cargos de Feisen, de planta y administrativos. Empieza cuando un jefe de área pide una persona y termina cuando la persona firma el contrato y queda creada en la app.',
+      responsables: [
+        { cargo: 'Jefe de área', responsabilidad: 'Solicita la vacante, participa en la entrevista y prueba técnica y decide entre los finalistas.' },
+        { cargo: 'Coordinador de Recursos Humanos', responsabilidad: 'Publica la vacante, preselecciona, verifica referencias, gestiona exámenes, afiliaciones y contrato.' },
+        { cargo: 'Gerente General', responsabilidad: 'Aprueba la apertura de la vacante y el salario.' },
+      ],
+      definiciones: [
+        { termino: 'Perfil del cargo', significado: 'Educación, experiencia, habilidades y riesgos del cargo; está en la ficha del cargo en la app (Organigrama).' },
+        { termino: 'Examen médico de ingreso', significado: 'Evaluación médica ocupacional que dice si la persona es apta para el cargo, antes de empezar a trabajar.' },
+      ],
+      pasos: [
+        p('Solicitar la vacante', 'El jefe de área explica a RRHH qué cargo necesita, por qué (reemplazo o cargo nuevo) y para cuándo.', 'Jefe de área', '[Requisición de personal]'),
+        p('¿Gerencia aprueba la vacante?', 'Revisar si el cargo está en el organigrama y el presupuesto, y fijar el salario.', 'Gerente General', '', { decision: true, siNo: 'Se archiva la solicitud y se le explica al jefe de área por qué.' }),
+        p('Publicar la vacante', 'Publicar en [Computrabajo / SENA / redes / referidos] con los requisitos del perfil del cargo.', 'Coordinador de Recursos Humanos'),
+        p('Preseleccionar hojas de vida', 'Revisar que cumplan el perfil y llamar a los que pasan para una primera entrevista telefónica.', 'Coordinador de Recursos Humanos'),
+        p('Entrevistar y hacer prueba técnica', 'Entrevista con RRHH y el jefe de área; para cargos de planta, prueba práctica en el puesto.', 'Jefe de área', '[Formato de entrevista]'),
+        p('Verificar referencias', 'Llamar a mínimo [2] referencias laborales del finalista.', 'Coordinador de Recursos Humanos'),
+        p('¿Es apto en el examen médico de ingreso?', 'Enviar al examen médico ocupacional de ingreso según los riesgos del cargo.', 'Coordinador de Recursos Humanos', 'Certificado de aptitud médica', { decision: true, siNo: 'Si no es apto o tiene restricciones que el cargo no permite, se continúa con el siguiente finalista.' }),
+        p('Afiliar a seguridad social', 'Afiliar a EPS, pensión, ARL y caja de compensación antes del primer día de trabajo.', 'Coordinador de Recursos Humanos', 'Certificados de afiliación'),
+        p('Firmar el contrato y crear al colaborador', 'Firmar el contrato y crear la ficha del colaborador en la app (Recursos Humanos › Colaboradores) con sus documentos.', 'Coordinador de Recursos Humanos', 'Ficha del colaborador en la app'),
+      ],
+      registros: [
+        { nombre: 'Hoja de vida, contrato y documentos del colaborador', responsable: 'Coordinador de Recursos Humanos', donde: 'App Feisen (ficha del colaborador)', tiempo: 'Mientras dure el contrato + [10 años]' },
+        { nombre: 'Certificado de aptitud médica', responsable: 'Coordinador de Recursos Humanos', donde: '[Historia laboral / IPS]', tiempo: '[20 años]' },
+        { nombre: 'Certificados de afiliación', responsable: 'Coordinador de Recursos Humanos', donde: 'App Feisen (ficha del colaborador)', tiempo: 'Mientras dure el contrato' },
+      ],
+    },
+  },
+  {
+    clave: 'rh-induccion', grupo: 'rrhh', tipo: 'procedimiento', area: 'Recursos Humanos', titulo: 'Inducción y reinducción',
+    clausula: '7.2 · 7.3', porque: 'La norma exige que cada persona conozca la política de calidad, su papel y las consecuencias de no seguir los procedimientos. La inducción es donde se demuestra.',
+    responsable: 'Coordinador de Recursos Humanos', dirigido: ['RRHH', 'JEFE_FUNDICION', 'JEFE_MECANIZADOS', 'JEFE_ENSAMBLE', 'JEFE_MANTENIMIENTO', 'JEFE_VENTAS', 'LOGISTICA'],
+    contenido: {
+      objetivo: 'Establecer cómo se recibe a cada persona nueva y cómo se refuerza cada año lo que todos deben saber de la empresa, la seguridad y su cargo.',
+      alcance: 'Aplica a todo el personal nuevo y a los que cambian de cargo, y a todo el personal una vez al año (reinducción). Empieza el primer día de trabajo y termina con la evaluación del periodo de prueba.',
+      responsables: [
+        { cargo: 'Coordinador de Recursos Humanos', responsabilidad: 'Hace la inducción general y lleva los registros.' },
+        { cargo: 'Jefe de área', responsabilidad: 'Hace la inducción en el puesto y evalúa el periodo de prueba.' },
+        { cargo: 'Colaborador', responsabilidad: 'Asiste, firma la asistencia y confirma en la app que leyó los documentos de su cargo.' },
+      ],
+      pasos: [
+        p('Hacer la inducción general', 'Primer día: historia y productos de Feisen, organigrama, horario, Reglamento Interno de Trabajo, política de calidad y seguridad y salud en el trabajo.', 'Coordinador de Recursos Humanos', 'Lista de asistencia a capacitación'),
+        p('Entregar dotación y elementos de protección', 'Entregar la dotación y los EPP que exige el cargo, según el procedimiento de dotación.', 'Coordinador de Recursos Humanos', 'Entrega de dotación y EPP'),
+        p('Hacer la inducción en el puesto', 'Mostrar el puesto, las máquinas, los riesgos y los procedimientos e instructivos del cargo.', 'Jefe de área', 'Lista de asistencia a capacitación'),
+        p('Confirmar la lectura de los documentos del cargo', 'El colaborador lee en la app los manuales dirigidos a su cargo y marca «Leído y entendido».', 'Colaborador', 'Lecturas en la app'),
+        p('¿Supera el periodo de prueba?', 'Antes de que termine el periodo de prueba, el jefe evalúa si la persona hace bien su trabajo.', 'Jefe de área', '[Evaluación del periodo de prueba]', { decision: true, siNo: 'Se termina el contrato dentro del periodo de prueba, con la asesoría de RRHH.' }),
+        p('Hacer la reinducción anual', 'Una vez al año, repasar con todo el personal los cambios de la empresa, de los procedimientos y de seguridad.', 'Coordinador de Recursos Humanos', 'Lista de asistencia a capacitación'),
+      ],
+      registros: [
+        { nombre: 'Lista de asistencia a inducción', responsable: 'Coordinador de Recursos Humanos', donde: '[Carpeta de RRHH]', tiempo: '[2 años]' },
+        { nombre: 'Confirmaciones de lectura', responsable: 'Automático', donde: 'App Feisen (Manuales)', tiempo: 'Indefinido' },
+      ],
+    },
+  },
+  {
+    clave: 'rh-nomina', grupo: 'rrhh', tipo: 'procedimiento', area: 'Recursos Humanos', titulo: 'Novedades de personal y nómina',
+    clausula: '7.1.2', porque: 'Pagar bien y a tiempo depende de que las novedades (incapacidades, permisos, horas extra) lleguen completas y con soporte. Este documento evita los reprocesos.',
+    responsable: 'Coordinador de Recursos Humanos', dirigido: ['RRHH', 'JEFE_FUNDICION', 'JEFE_MECANIZADOS', 'JEFE_ENSAMBLE', 'JEFE_MANTENIMIENTO', 'JEFE_VENTAS', 'LOGISTICA'],
+    contenido: {
+      objetivo: 'Establecer cómo se reportan y soportan las novedades de personal y cómo se liquida, aprueba y paga la nómina cada quincena.',
+      alcance: 'Aplica a todo el personal con contrato laboral. Empieza cuando ocurre una novedad y termina con el pago y el envío de los desprendibles.',
+      responsables: [
+        { cargo: 'Jefe de área', responsabilidad: 'Reporta las novedades de su equipo (permisos, ausencias, horas extra, producción a destajo) con soporte.' },
+        { cargo: 'Coordinador de Recursos Humanos', responsabilidad: 'Registra las novedades en la app, liquida la nómina y envía los desprendibles.' },
+        { cargo: 'Gerente General', responsabilidad: 'Revisa y aprueba la nómina antes del pago.' },
+      ],
+      pasos: [
+        p('Reportar la novedad', 'Reportar a RRHH la novedad con su soporte (incapacidad, permiso firmado, autorización de horas extra) a más tardar [el día siguiente].', 'Jefe de área'),
+        p('¿El soporte es válido?', 'Revisar que el soporte esté completo y firmado (las incapacidades, expedidas por la EPS o transcritas).', 'Coordinador de Recursos Humanos', '', { decision: true, siNo: 'Se devuelve al jefe de área para que la complete; sin soporte no se paga como novedad.' }),
+        p('Registrar la novedad en la app', 'Registrar la novedad en Recursos Humanos › Novedades con su soporte adjunto.', 'Coordinador de Recursos Humanos', 'Novedad en la app'),
+        p('Liquidar la nómina', 'Liquidar la quincena en Recursos Humanos › Nómina: básico, novedades, destajo, deducciones.', 'Coordinador de Recursos Humanos', 'Nómina en la app'),
+        p('¿Gerencia aprueba la nómina?', 'Revisar totales y novedades fuera de lo normal antes de pagar.', 'Gerente General', '', { decision: true, siNo: 'Se corrige lo observado y se vuelve a presentar.' }),
+        p('Pagar y enviar desprendibles', 'Pagar por [banco] y enviar el desprendible a cada colaborador desde la app.', 'Coordinador de Recursos Humanos', 'Desprendibles enviados desde la app'),
+        p('Pagar la seguridad social', 'Liquidar y pagar la planilla PILA dentro de la fecha que corresponde.', 'Coordinador de Recursos Humanos', 'Planilla PILA'),
+      ],
+      registros: [
+        { nombre: 'Novedades con soportes', responsable: 'Coordinador de Recursos Humanos', donde: 'App Feisen (Novedades)', tiempo: 'Indefinido' },
+        { nombre: 'Nómina liquidada y desprendibles', responsable: 'Coordinador de Recursos Humanos', donde: 'App Feisen (Nómina)', tiempo: 'Indefinido' },
+        { nombre: 'Planillas PILA', responsable: 'Coordinador de Recursos Humanos', donde: '[Carpeta de RRHH / operador PILA]', tiempo: '[5 años]' },
+      ],
+    },
+  },
+  {
+    clave: 'rh-retiro', grupo: 'rrhh', tipo: 'procedimiento', area: 'Recursos Humanos', titulo: 'Retiro de personal',
+    clausula: '7.1.2', porque: 'Un retiro mal hecho trae demandas, herramientas que no vuelven y afiliaciones que se siguen pagando. Este documento deja cada paso claro.',
+    responsable: 'Coordinador de Recursos Humanos', dirigido: ['RRHH'],
+    contenido: {
+      objetivo: 'Establecer cómo se tramita el retiro de un colaborador, por renuncia o terminación, para cumplir la ley y recuperar lo que es de la empresa.',
+      alcance: 'Aplica a todo retiro de personal con contrato laboral. Empieza con la renuncia o la decisión de terminar el contrato y termina con la liquidación pagada y las desafiliaciones hechas.',
+      responsables: [
+        { cargo: 'Coordinador de Recursos Humanos', responsabilidad: 'Tramita el retiro, el paz y salvo, la liquidación y las desafiliaciones.' },
+        { cargo: 'Jefe de área', responsabilidad: 'Recibe herramientas, dotación y elementos a cargo de la persona.' },
+        { cargo: 'Gerente General', responsabilidad: 'Decide las terminaciones y aprueba la liquidación.' },
+      ],
+      pasos: [
+        p('Recibir la renuncia o decidir la terminación', 'Recibir la renuncia por escrito, o documentar la decisión de terminar el contrato. Si es por justa causa, se sigue el debido proceso del Reglamento Interno de Trabajo (descargos).', 'Coordinador de Recursos Humanos', 'Carta de renuncia o de terminación'),
+        p('Hacer el paz y salvo', 'Recoger herramientas, dotación pendiente, carné y equipos; firmar el paz y salvo con cada área.', 'Jefe de área', '[Paz y salvo]'),
+        p('Ordenar el examen médico de egreso', 'Entregar la orden del examen médico ocupacional de egreso.', 'Coordinador de Recursos Humanos', 'Orden de examen de egreso'),
+        p('Liquidar y pagar', 'Liquidar salarios, prestaciones y vacaciones pendientes y pagarlos al terminar el contrato.', 'Coordinador de Recursos Humanos', 'Liquidación del contrato'),
+        p('Desafiliar y entregar certificados', 'Reportar el retiro a EPS, pensión, ARL y caja; entregar el certificado laboral y la carta para retiro de cesantías.', 'Coordinador de Recursos Humanos', 'Certificado laboral'),
+        p('Desactivar al colaborador en la app', 'Marcar el retiro en la ficha del colaborador y desactivar su usuario de la app si tenía.', 'Coordinador de Recursos Humanos', 'Ficha del colaborador en la app'),
+      ],
+      registros: [
+        { nombre: 'Carta de renuncia o terminación, paz y salvo y liquidación', responsable: 'Coordinador de Recursos Humanos', donde: 'App Feisen (ficha del colaborador)', tiempo: '[10 años]' },
+      ],
+    },
+  },
+  {
+    clave: 'rh-dotacion', grupo: 'rrhh', tipo: 'procedimiento', area: 'Recursos Humanos', titulo: 'Entrega de dotación y elementos de protección',
+    clausula: '7.1.4', porque: 'La dotación es obligación legal y los elementos de protección cuidan a la gente en una planta con metal caliente y máquinas. Hay que poder demostrar cada entrega.',
+    responsable: 'Coordinador de Recursos Humanos', dirigido: ['RRHH', 'JEFE_FUNDICION', 'JEFE_MECANIZADOS', 'JEFE_ENSAMBLE', 'JEFE_MANTENIMIENTO'],
+    contenido: {
+      objetivo: 'Establecer cómo se entregan, registran y reponen la dotación y los elementos de protección personal de cada cargo.',
+      alcance: 'Aplica a todo el personal. Empieza con la definición de qué necesita cada cargo y termina con la entrega firmada y la reposición de lo que se desgasta.',
+      responsables: [
+        { cargo: 'Coordinador de Recursos Humanos', responsabilidad: 'Compra, entrega y registra la dotación y los EPP.' },
+        { cargo: 'Jefe de área', responsabilidad: 'Vigila que se usen y pide la reposición cuando se dañan.' },
+        { cargo: 'Colaborador', responsabilidad: 'Usa y cuida lo que recibe y avisa cuando está dañado.' },
+      ],
+      recursos: ['Matriz de elementos de protección por cargo', 'Bodega de Administración en la app (dotación, aseo y papelería)'],
+      pasos: [
+        p('Definir lo que necesita cada cargo', 'Con base en los riesgos del cargo, definir la dotación y los EPP (por ejemplo careta y polainas en fundición, gafas y protección auditiva en mecanizado).', 'Coordinador de Recursos Humanos', '[Matriz de EPP por cargo]'),
+        p('Entregar la dotación de ley', 'A quien gana hasta dos salarios mínimos, entregar dotación tres veces al año: [30 de abril, 31 de agosto y 20 de diciembre].', 'Coordinador de Recursos Humanos', 'Entrega de dotación y EPP'),
+        p('Registrar la salida en la app', 'Registrar la salida de la bodega de Administración para que el inventario cuadre.', 'Coordinador de Recursos Humanos', 'Movimiento de salida en la app'),
+        p('Firmar la entrega', 'El colaborador firma lo que recibe en el formato de entrega.', 'Colaborador', 'Entrega de dotación y EPP'),
+        p('¿El elemento está en buen estado?', 'En las inspecciones de [cada mes], revisar el estado de los EPP en uso.', 'Jefe de área', '', { decision: true, siNo: 'Se repone el elemento y se registra la nueva entrega.' }),
+      ],
+      registros: [
+        { nombre: 'Entrega de dotación y EPP firmada', responsable: 'Coordinador de Recursos Humanos', donde: '[Carpeta de RRHH]', tiempo: '[3 años]' },
+        { nombre: 'Salidas de la bodega de Administración', responsable: 'Coordinador de Recursos Humanos', donde: 'App Feisen (Inventario)', tiempo: 'Indefinido' },
+      ],
+    },
+  },
   // ---------------- Formatos ----------------
   {
     clave: 'formato-recepcion', grupo: 'formatos', tipo: 'formato', area: 'Inventarios', titulo: 'Inspección de recepción de materia prima',
@@ -426,6 +567,19 @@ export const GUIA_ISO = [
       filas: '20',
       instrucciones: ['Cada asistente firma personalmente.', 'Adjuntar la evaluación de la capacitación si se hizo.'],
       firmas: ['Capacitador', 'Coordinador de Recursos Humanos'],
+    },
+  },
+  {
+    clave: 'formato-dotacion', grupo: 'formatos', tipo: 'formato', area: 'Recursos Humanos', titulo: 'Entrega de dotación y elementos de protección',
+    clausula: '7.1.4', porque: 'Es la evidencia de que cada persona recibió su dotación y sus EPP; la pide el procedimiento de dotación y cualquier inspección de seguridad.',
+    responsable: 'Coordinador de Recursos Humanos', dirigido: ['RRHH'],
+    contenido: {
+      proposito: 'Registrar cada entrega de dotación o de elementos de protección personal. Lo llena RRHH y lo firma quien recibe.',
+      encabezado: ['Fecha', 'Colaborador', 'Cédula', 'Cargo', 'Tipo de entrega (dotación de ley / EPP / reposición)'],
+      columnas: [{ nombre: 'Elemento' }, { nombre: 'Talla' }, { nombre: 'Cantidad' }, { nombre: 'Motivo' }, { nombre: 'Firma de recibido' }],
+      filas: '10',
+      instrucciones: ['Un formato por colaborador y por entrega.', 'Si es reposición, escribir en Motivo qué pasó con el elemento anterior.'],
+      firmas: ['Entregó (Recursos Humanos)', 'Recibió (Colaborador)'],
     },
   },
 ]
