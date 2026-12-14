@@ -3421,3 +3421,8 @@ Pedido de Angie: lo que sale de la fundición de aluminio (poleas de la coquilla
 - Cerrado, cada bloque dice si está completo o qué le falta (código, nombre, marca, modelo, qué hace, fecha en planta; fuente de energía y, si es eléctrica, voltaje y potencia; valor, saldo, vida útil y horas al año). Valor y costeo muestra el valor hora-máquina cuando está completo.
 - Equipo nuevo: abre en Identificación. Al editar: todos cerrados. Si al guardar hay un error, se abre el bloque donde está.
 - El panel es más ancho (560 px). Ningún dato ni regla de guardado cambió.
+
+## 2026-12-14 — Login: mensaje distinto cuando no hay conexión
+- Mateo (almacenista) no podía ingresar y la app decía "Correo o contraseña incorrectos". Su cuenta estaba bien (activa, sin bloqueo, usada ese día en otro equipo) y no había intentos fallidos en los logs de Supabase: la app mostraba ese mensaje para CUALQUIER error, también sin internet.
+- Ahora `src/utils/erroresAuth.js` separa: sin conexión / servidor caído, demasiados intentos (429), correo sin confirmar, usuario bloqueado y desactivado; solo credenciales malas dicen "incorrectos". Se usa en LoginPage (ingreso y recuperar) y ResetPasswordPage. El correo se envía sin espacios (trim).
+- Gotcha: los usuarios casi nunca escriben la contraseña (la sesión se renueva sola), así que olvidarla es común; se cambia desde Configuración › Usuarios.

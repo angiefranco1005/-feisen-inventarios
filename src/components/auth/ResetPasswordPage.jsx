@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom'
 import { supabase } from '../../lib/supabase'
 import { Eye, EyeOff, CheckCircle, AlertCircle } from '../shared/iconos'
 import logoFeisen from '../../assets/logo-feisen.png'
+import { mensajeErrorGeneral } from '../../utils/erroresAuth'
 
 export default function ResetPasswordPage() {
   const navigate = useNavigate()
@@ -29,7 +30,7 @@ export default function ResetPasswordPage() {
     setError('')
     const { error: err } = await supabase.auth.updateUser({ password })
     setCargando(false)
-    if (err) { setError('No se pudo actualizar la contraseña. Intenta de nuevo.'); return }
+    if (err) { setError(mensajeErrorGeneral(err, 'No se pudo actualizar la contraseña. Intenta de nuevo.')); return }
     setListo(true)
     setTimeout(() => navigate('/login'), 3000)
   }

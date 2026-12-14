@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { useAuth } from '../../contexts/AuthContext'
 import { supabase } from '../../lib/supabase'
 import { Eye, EyeOff, LogIn, AlertCircle, CheckCircle, ArrowLeft } from '../shared/iconos'
+import { mensajeErrorLogin, mensajeErrorGeneral } from '../../utils/erroresAuth'
 import logoFeisen from '../../assets/logo-feisen.png'
 
 export default function LoginPage() {
@@ -20,9 +21,9 @@ export default function LoginPage() {
     setError('')
     setCargando(true)
     try {
-      await login(email, password)
+      await login(email.trim(), password)
     } catch (err) {
-      setError(/desactivado/.test(err?.message || '') ? err.message : 'Correo o contraseña incorrectos. Verifica tus datos.')
+      setError(mensajeErrorLogin(err))
     } finally {
       setCargando(false)
     }
@@ -32,11 +33,11 @@ export default function LoginPage() {
     e.preventDefault()
     setCargando(true)
     setError('')
-    const { error: err } = await supabase.auth.resetPasswordForEmail(emailRecuperar, {
+    const { error: err } = await supabase.auth.resetPasswordForEmail(emailRecuperar.trim(), {
       redirectTo: `${window.location.origin}/reset-password`
     })
     setCargando(false)
-    if (err) { setError('No se pudo enviar el correo. Verifica el email.'); return }
+    if (err) { setError(mensajeErrorGeneral(err, 'No se pudo enviar el correo. Verifica el email.')); return }
     setEnviado(true)
   }
 
