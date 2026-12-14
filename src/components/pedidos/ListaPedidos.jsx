@@ -18,6 +18,7 @@ import { fetchAllPages } from '../../utils/fetchAllPages'
 import { siguienteNumero } from '../../utils/siguienteNumero'
 import { CAT_PRODUCTO_MECANIZADO_ID, esAluminioMecanizado } from '../../utils/bodegasCatalogo'
 import ModalEvaluarProveedor from './ModalEvaluarProveedor'
+import ViajePedido, { recienRecibido } from './ViajePedido'
 import { esBodegaMotores, ajustarSeriales, problemaSeriales, serialesYaEnBodega, CamposSerial } from '../shared/seriales'
 
 const ESTADO_CONFIG = {
@@ -159,11 +160,6 @@ function EtapasPedidos({ pedidos, filtro, onFiltro }) {
 // Responde 3 cosas de un vistazo: qué se pidió, quién lo pidió y en qué va. Un solo botón
 // con el paso que sigue (Generar OC / Recibir); el resto de acciones en el menú ⋯ y todo el
 // detalle (productos, observación, foto, OC, entradas, historial) en el panel lateral.
-const ICONO_ETAPA = { pendiente: ClipboardList, en_transito: Truck, parcialmente_recibido: PackageOpen, recibido: PackageCheck, cerrado: Lock }
-const CAJA_ETAPA  = {
-  pendiente: 'bg-gray-100 text-feisen-texto-2', en_transito: 'bg-feisen-azul-suave text-feisen-azul',
-  parcialmente_recibido: 'bg-amber-50 text-amber-700', recibido: 'bg-emerald-50 text-emerald-700', cerrado: 'bg-gray-100 text-gray-400',
-}
 const fechaCorta = f => new Date(f.length === 10 ? f + 'T12:00:00' : f).toLocaleDateString('es-CO', { day: 'numeric', month: 'short' }).replace('.', '')
 const dias = n => `${n} ${n === 1 ? 'día hábil' : 'días hábiles'}`
 
@@ -214,7 +210,6 @@ function textoCompra(p, ordenes) {
 }
 
 function TarjetaPedido({ p, permisos, ordenesDelPedido, coberturaPorItem, onAbrir, onAccion }) {
-  const Ico = ICONO_ETAPA[p.estado] || ShoppingCart
   const est = estadoPedido(p)
   const its = p.pedido_items || []
   const que = its.length === 0 ? 'Pedido sin productos' : its.length === 1 ? its[0].descripcion : `${its[0].descripcion} y ${its.length - 1} más`
@@ -222,11 +217,7 @@ function TarjetaPedido({ p, permisos, ordenesDelPedido, coberturaPorItem, onAbri
   const principal = accionPrincipal(p, permisos)
   const falta = faltaComprar(p, ordenesDelPedido, coberturaPorItem)
   return (
-    <div className="bg-white rounded-xl border border-feisen-borde hover:border-gray-300 transition-colors grid grid-cols-[auto_1fr] sm:grid-cols-[auto_1fr_auto] gap-x-3 gap-y-2.5 items-center p-3 pl-3.5">
-      <button type="button" onClick={onAbrir} aria-label={`Ver ${p.numero}`}
-        className={`w-10 h-10 rounded-lg grid place-items-center ${est.tono === 'rojo' && p.estado !== 'pendiente' ? 'bg-feisen-rojo-suave text-feisen-rojo' : CAJA_ETAPA[p.estado]}`}>
-        <Ico size={19} />
-      </button>
+    <div className="bg-white rounded-xl border border-feisen-borde hover:border-gray-300 transition-colors grid grid-cols-1 sm:grid-cols-[1fr_auto] gap-x-3 gap-y-2.5 items-center p-3 pl-3.5">
       <button type="button" onClick={onAbrir} className="min-w-0 text-left">
         <span className="flex items-center gap-1.5 min-w-0">
           <span className="font-semibold text-[15px] text-feisen-texto truncate">{que}</span>
@@ -241,7 +232,7 @@ function TarjetaPedido({ p, permisos, ordenesDelPedido, coberturaPorItem, onAbri
           <span className="block text-xs font-medium text-amber-700">Falta comprar {falta.length} de {its.length} producto{its.length !== 1 ? 's' : ''}</span>
         )}
       </button>
-      <div className="col-span-2 sm:col-span-1 flex items-center justify-between sm:justify-end gap-3 border-t sm:border-0 border-feisen-borde-suave pt-2.5 sm:pt-0">
+      <div className="col-span-full sm:col-span-1 flex items-center justify-between sm:justify-end gap-3 border-t sm:border-0 border-feisen-borde-suave pt-2.5 sm:pt-0">
         <button type="button" onClick={onAbrir} className="text-left sm:text-right min-w-0">
           <span className={`block text-[13.5px] font-semibold whitespace-nowrap ${TONO_TEXTO[est.tono]}`}>{est.titulo}</span>
           <span className="block text-xs text-feisen-texto-2 truncate max-w-[14rem]">{est.detalle}</span>
@@ -262,6 +253,9 @@ function TarjetaPedido({ p, permisos, ordenesDelPedido, coberturaPorItem, onAbri
           <MenuAcciones opciones={opcionesMenu(p, permisos, falta)} onElegir={clave => clave === 'ver' ? onAbrir() : onAccion(clave, p)} etiqueta={`Más acciones de ${p.numero}`} />
         </span>
       </div>
+      <button type="button" onClick={onAbrir} aria-label={`Ver ${p.numero}`} className="col-span-full -mt-1 text-left">
+        <ViajePedido p={p} atrasado={diasDeAtraso(p) > 0} />
+      </button>
     </div>
   )
 }
@@ -1194,7 +1188,7 @@ export default function ListaPedidos() {
   const pedidosFiltrados = pedidos
     .filter(p => {
       const filtro = filtroActivo
-      if (filtro === 'curso') { if (p.estado === 'cerrado' || p.estado === 'recibido') return false }
+      if (filtro === 'curso') { if ((p.estado === 'cerrado' || p.estado === 'recibido') && !recienRecibido(p)) return false }
       else if (filtro === 'atrasados') { if (!diasDeAtraso(p)) return false }
       else if (filtro === 'cerrado') { if (!(p.estado === 'cerrado' || p.estado === 'recibido')) return false }
       else if (filtro !== 'todos') { if (p.estado !== filtro) return false }

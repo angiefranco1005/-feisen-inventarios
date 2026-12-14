@@ -3441,3 +3441,22 @@ Pedido de Angie: lo que sale de la fundición de aluminio (poleas de la coquilla
 ## 2026-12-14 — Inicio › Inventarios: valor por categoría
 - Dentro de la tarjeta "Valor del inventario" hay un bloque "Valor por categoría" (top 8 + "Ver todas"): valor, productos con existencia y % del total. Sale de las mismas filas de stock que ya carga cargarFoto (`valorPorCategoria` en datosInicio.js), así que suma igual al valor del inventario. Comparte el filtro de bodega con Rotación (cambiar uno cambia el otro). Al nombre se le quita el " - BODEGA" cuando coincide con la bodega.
 - El enlace a Corte de inventario no preselecciona la categoría (esa pantalla no la lee de la URL).
+
+## 2026-12-14 — Pedidos: línea de etapas animada (carrito → OC → camión → chulito)
+- Angie escogió la opción A de dos bosquejos. Cada tarjeta de Pedidos lleva abajo una línea de 4 paradas (Pedido · OC · En camino · Recibido) con un dibujo encima. Reemplaza el ícono cuadrado de la izquierda. Componente `pedidos/ViajePedido.jsx` + `viajePedido.css`.
+- Dibujos por estado:
+  - pendiente → carrito al inicio;
+  - en_transito → camión a mitad;
+  - parcialmente_recibido → camión casi al final;
+  - recibido → chulito verde;
+  - cerrado → gris (carrito si no llegó nada, camión si llegó algo).
+- Atrasado: el tramo que falta va en rojo, quieto.
+- Solo se anima cuando el pedido cambia de etapa mientras se está viendo:
+  - generar OC → hojas con sello y arranca el camión;
+  - recibir parte → el camión avanza;
+  - recibir todo → llega y se vuelve chulito.
+- Gotcha 1: la lista se desmonta en cada `cargar()` (Spinner), así que la última etapa vista se guarda en un Map a nivel de módulo (`vistas`), no en estado.
+- Gotcha 2: en desarrollo StrictMode corre el efecto dos veces; por eso se guarda el cambio pendiente en `cambio` y no se recalcula desde `vistas`.
+- El filtro "En curso" deja visible un pedido recién recibido hasta recargar la página (`recienRecibido`), para que alcance a verse el chulito.
+- Con "reducir movimiento" del sistema no hay animación.
+- No cambió nada de datos ni de reglas.

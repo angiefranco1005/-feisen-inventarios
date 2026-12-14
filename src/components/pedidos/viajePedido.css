@@ -1,0 +1,27 @@
+/* Animación de la línea de etapas de un pedido (ViajePedido.jsx). Solo transform/opacity. */
+.vj-via { transition-property: left; transition-timing-function: cubic-bezier(.45, 0, .2, 1); }
+.vj-fill { transition-property: width; transition-timing-function: cubic-bezier(.45, 0, .2, 1); }
+.vj-w { transform-box: fill-box; transform-origin: center; }
+.vj-mueve .vj-w { animation: vj-gira .45s linear infinite; }
+.vj-mueve .vj-cuerpo { animation: vj-salta .25s ease-in-out infinite; }
+.vj-anim .vj-entra { animation: vj-entra .6s cubic-bezier(.2, .8, .2, 1); }
+.vj-anim .vj-cae { animation: vj-cae .45s cubic-bezier(.3, 1.5, .5, 1) both; }
+.vj-anim .vj-hoja { animation: vj-hoja .45s ease-out both; }
+.vj-anim .vj-sello { transform-box: fill-box; transform-origin: center; animation: vj-sello .35s cubic-bezier(.3, 1.5, .5, 1) .55s both; }
+.vj-anim .vj-pop { transform-box: fill-box; transform-origin: center; animation: vj-pop .45s cubic-bezier(.3, 1.6, .5, 1) both; }
+.vj-anim .vj-trazo { stroke-dasharray: 30; stroke-dashoffset: 30; animation: vj-traza .35s ease-out .25s forwards; }
+
+@keyframes vj-gira { to { transform: rotate(360deg); } }
+@keyframes vj-salta { 50% { transform: translateY(-1.5px); } }
+@keyframes vj-entra { from { transform: translateX(-14px); opacity: 0; } }
+@keyframes vj-cae { from { transform: translateY(-18px); opacity: 0; } }
+@keyframes vj-hoja { from { transform: translate(8px, -8px) rotate(8deg); opacity: 0; } }
+@keyframes vj-sello { from { transform: scale(2.4) rotate(-14deg); opacity: 0; } to { transform: rotate(-14deg); opacity: 1; } }
+@keyframes vj-pop { from { transform: scale(.2); } 70% { transform: scale(1.15); } }
+@keyframes vj-traza { to { stroke-dashoffset: 0; } }
+
+@media (prefers-reduced-motion: reduce) {
+  .vj-via, .vj-fill { transition: none !important; }
+  .vj-mueve .vj-w, .vj-mueve .vj-cuerpo, .vj-anim * { animation: none !important; }
+  .vj-anim .vj-trazo { stroke-dashoffset: 0; }
+}
