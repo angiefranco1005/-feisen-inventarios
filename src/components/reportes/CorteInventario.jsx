@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useMemo } from 'react'
 import { supabase } from '../../lib/supabase'
 import Alerta from '../shared/Alerta'
 import { CalendarDays, RefreshCw, ChevronRight, Download, Search } from '../shared/iconos'
@@ -20,12 +20,26 @@ export default function CorteInventario() {
   const [bodegaId,       setBodegaId]       = useState('')   // '' = TODO (todas las bodegas)
   const [bodegasDisp,    setBodegasDisp]    = useState([])
   const [busqueda,       setBusqueda]       = useState('')
+  const [categoriaId,    setCategoriaId]    = useState('')   // '' = todas las categorías
+  const [categoriasDisp, setCategoriasDisp] = useState([])
 
   // Cargar bodegas activas una sola vez, para el selector
   useEffect(() => {
     supabase.from('bodegas').select('id, nombre').eq('activo', true).order('nombre')
       .then(({ data }) => setBodegasDisp(data || []))
+    supabase.from('categorias').select('id, nombre, bodega_id').order('nombre')
+      .then(({ data }) => setCategoriasDisp(data || []))
   }, [])
+
+  // Categorías de la bodega elegida (o todas). Si al cambiar de bodega la categoría ya no
+  // aplica, se vuelve a "Todas".
+  const categoriasBodega = useMemo(
+    () => categoriasDisp.filter(c => !bodegaId || c.bodega_id === bodegaId),
+    [categoriasDisp, bodegaId])
+  useEffect(() => {
+    if (categoriaId && !categoriasBodega.some(c => c.id === categoriaId)) setCategoriaId('')
+  }, [categoriasBodega, categoriaId])
+  const categoriaNombre = categoriasDisp.find(c => c.id === categoriaId)?.nombre || null
 
   async function calcular() {
     setCargando(true)
@@ -46,7 +60,7 @@ export default function CorteInventario() {
       const [rItems, rMovs, rStock, rBod] = await Promise.all([
         fetchAllPages((d, h) =>
           supabase.from('items')
-            .select('id, nombre, unidad_medida, precio_costo, activo, categorias(nombre)')
+            .select('id, nombre, unidad_medida, precio_costo, activo, categoria_id, categorias(nombre)')
             .order('nombre').order('id').range(d, h)
         ),
         // Solo movimientos POSTERIORES al corte (los que hay que deshacer).
@@ -128,6 +142,7 @@ export default function CorteInventario() {
           precio:        item.precio_costo || 0,
           bodega_nombre: bod.nombre,
           categoria:     item.categorias?.nombre || 'Sin categoría',
+          categoria_id:  item.categoria_id || null,
           stock_actual:  stockActual,
           stock_en_fecha: stockEnFecha,
           valor:         stockEnFecha * (item.precio_costo || 0),
@@ -175,9 +190,35 @@ export default function CorteInventario() {
   const fechaLabel = resultado
     ? new Date(`${resultado.fecha}T12:00:00`).toLocaleDateString('es-CO', { day: 'numeric', month: 'long', year: 'numeric' })
     : ''
+  // La categoría y la búsqueda filtran después de calcular (no hace falta volver a pedir
+  // los datos) y los totales se recalculan con lo que queda a la vista.
   const filtrar = items => items.filter(i =>
+    (!categoriaId || i.categoria_id === categoriaId) &&
     (!soloConStock || i.stock_en_fecha > 0) &&
     (!busqueda.trim() || coincideBusqueda(`${i.nombre} ${i.categoria}`, busqueda)))
+  const hayFiltro = !!categoriaId || !!busqueda.trim()
+  const visible = useMemo(() => {
+    if (!resultado) return null
+    const bodegas = resultado.bodegas.map(b => {
+      const items = filtrar(b.items)
+      const mapa = {}
+      for (const it of items) {
+        const c = mapa[it.categoria] || (mapa[it.categoria] = { nombre: it.categoria, items: [], total_valor: 0 })
+        c.items.push(it)
+        c.total_valor += it.valor
+      }
+      const categorias = Object.values(mapa).sort((a, c) => a.nombre.localeCompare(c.nombre))
+      return { ...b, items, categorias, total_valor: items.reduce((s, i) => s + i.valor, 0) }
+    }).filter(b => !hayFiltro || b.items.length > 0)
+    return {
+      ...resultado,
+      bodegas,
+      total_general:   bodegas.reduce((s, b) => s + b.total_valor, 0),
+      total_productos: bodegas.reduce((s, b) => s + b.items.length, 0),
+    }
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [resultado, categoriaId, soloConStock, busqueda])
+  const etiquetaFiltro = [resultado?.bodegaNombre || 'Todas las bodegas', categoriaNombre].filter(Boolean).join(' · ')
   const esHoy = resultado?.fecha === HOY
 
   return (
@@ -185,7 +226,7 @@ export default function CorteInventario() {
       <EncabezadoPagina modulo="Inventarios" titulo="Inventario a una fecha"
         subtitulo="El stock y su valor tal como estaban un día puntual, para cierres y auditorías.">
         {resultado && (
-          <button onClick={() => exportarCorteInventario(resultado, resultado.bodegaNombre)}
+          <button onClick={() => exportarCorteInventario(visible, [resultado.bodegaNombre, categoriaNombre && `Categoría: ${categoriaNombre}`].filter(Boolean).join(' · ') || null)}
             className="inline-flex items-center gap-1.5 border border-feisen-borde bg-white rounded-lg px-3 py-2.5 text-sm font-semibold text-feisen-texto hover:bg-feisen-fondo">
             <Download size={16} /> Excel
           </button>
@@ -194,7 +235,7 @@ export default function CorteInventario() {
 
       {/* ── Selector ── */}
       <div className="bg-white border border-feisen-borde rounded-xl p-4">
-        <div className="grid grid-cols-2 sm:grid-cols-[1fr_1.4fr_auto] gap-3 items-end">
+        <div className="grid grid-cols-2 sm:grid-cols-[1fr_1.2fr_1.4fr_auto] gap-3 items-end">
           <label className="block space-y-1.5 min-w-0">
             <span className="block text-xs font-medium text-feisen-texto-2">Fecha de corte</span>
             <input type="date" value={fecha} onChange={e => setFecha(e.target.value)} max={HOY} className={claseInput} />
@@ -204,6 +245,13 @@ export default function CorteInventario() {
             <select value={bodegaId} onChange={e => setBodegaId(e.target.value)} className={claseInput}>
               <option value="">Todas las bodegas</option>
               {bodegasDisp.map(b => <option key={b.id} value={b.id}>{b.nombre}</option>)}
+            </select>
+          </label>
+          <label className="block space-y-1.5 min-w-0 col-span-2 sm:col-span-1">
+            <span className="block text-xs font-medium text-feisen-texto-2">Categoría</span>
+            <select value={categoriaId} onChange={e => setCategoriaId(e.target.value)} className={claseInput}>
+              <option value="">Todas las categorías</option>
+              {categoriasBodega.map(c => <option key={c.id} value={c.id}>{c.nombre}</option>)}
             </select>
           </label>
           <button onClick={calcular} disabled={cargando || !fecha}
@@ -231,12 +279,13 @@ export default function CorteInventario() {
           <div className="bg-white border border-feisen-borde rounded-xl px-5 py-4 flex flex-wrap items-end justify-between gap-x-6 gap-y-2">
             <div>
               <p className="text-[11px] font-semibold uppercase tracking-wide text-gray-400">
-                Valor al {fechaLabel} · {resultado.bodegaNombre || 'Todas las bodegas'}
+                Valor al {fechaLabel} · {etiquetaFiltro}{busqueda.trim() && ` · “${busqueda.trim()}”`}
               </p>
-              <p className="text-3xl font-semibold text-feisen-texto tabular-nums mt-0.5">{cop(resultado.total_general)}</p>
+              <p className="text-3xl font-semibold text-feisen-texto tabular-nums mt-0.5">{cop(visible.total_general)}</p>
+              {hayFiltro && <p className="text-xs text-feisen-texto-2 tabular-nums mt-0.5">de {cop(resultado.total_general)} en total</p>}
             </div>
             <p className="text-sm text-feisen-texto-2 tabular-nums">
-              {resultado.total_productos.toLocaleString('es-CO')} productos · {resultado.bodegas.length} {resultado.bodegas.length === 1 ? 'bodega' : 'bodegas'}
+              {visible.total_productos.toLocaleString('es-CO')} productos · {visible.bodegas.length} {visible.bodegas.length === 1 ? 'bodega' : 'bodegas'}
               {!esHoy && ` · ${resultado.movsDeshechos.toLocaleString('es-CO')} movimientos posteriores deshechos`}
             </p>
           </div>
@@ -265,10 +314,14 @@ export default function CorteInventario() {
           </div>
 
           {/* Por bodega */}
-          {resultado.bodegas.map(bodega => {
-            const filas = filtrar(bodega.items)
+          {hayFiltro && visible.bodegas.length === 0 && (
+            <p className="bg-white border border-feisen-borde rounded-xl text-sm text-feisen-texto-2 text-center py-8">
+              No hay productos {categoriaNombre ? `de ${categoriaNombre} ` : ''}que coincidan en esa fecha.
+            </p>
+          )}
+          {visible.bodegas.map(bodega => {
+            const filas = bodega.items
             const abierta = bodegasAbiertas[bodega.nombre]
-            if (busqueda.trim() && filas.length === 0) return null
             return (
               <section key={bodega.nombre} className="bg-white border border-feisen-borde rounded-xl overflow-hidden">
                 <button type="button" onClick={() => toggleBodega(bodega.nombre)} aria-expanded={!!abierta}
@@ -292,12 +345,19 @@ export default function CorteInventario() {
                         <div className="hidden sm:grid grid-cols-[1fr_7rem_7rem_8rem] gap-3 px-4 py-2 text-[11px] font-semibold uppercase tracking-wide text-gray-400 text-right border-b border-feisen-borde-suave">
                           <span className="text-left">Producto</span><span>Stock</span><span>Costo</span><span>Valor</span>
                         </div>
-                        <ul className="divide-y divide-feisen-borde-suave">
-                          {filas.map(item => (
+                        {bodega.categorias.map(cat => (
+                        <div key={cat.nombre}>
+                        <div className="flex items-center justify-between gap-3 px-4 py-2 bg-feisen-fondo border-b border-feisen-borde-suave">
+                          <span className="text-xs font-semibold uppercase tracking-wide text-feisen-texto-2 min-w-0 break-words">
+                            {cat.nombre} <span className="font-normal normal-case text-gray-400">· {cat.items.length} producto{cat.items.length !== 1 ? 's' : ''}</span>
+                          </span>
+                          <span className="text-sm font-semibold text-feisen-texto tabular-nums shrink-0">{cop(cat.total_valor)}</span>
+                        </div>
+                        <ul className="divide-y divide-feisen-borde-suave border-b border-feisen-borde-suave">
+                          {cat.items.map(item => (
                             <li key={item.id} className="grid grid-cols-[1fr_auto] sm:grid-cols-[1fr_7rem_7rem_8rem] gap-x-3 gap-y-0.5 px-4 py-2.5 items-center">
                               <div className="min-w-0">
                                 <p className="text-sm font-medium text-feisen-texto break-words">{item.nombre}</p>
-                                <p className="text-xs text-gray-400">{item.categoria}</p>
                               </div>
                               <p className="text-sm tabular-nums sm:text-right text-feisen-texto-2 col-start-1 sm:col-start-auto">
                                 <b className={`font-semibold ${item.stock_en_fecha === 0 ? 'text-feisen-rojo' : 'text-feisen-texto'}`}>{cant(item.stock_en_fecha)}</b> {item.unidad}
@@ -310,6 +370,8 @@ export default function CorteInventario() {
                             </li>
                           ))}
                         </ul>
+                        </div>
+                        ))}
                       </>
                     )}
                   </div>
@@ -319,8 +381,8 @@ export default function CorteInventario() {
           })}
 
           <div className="flex items-center justify-between gap-3 px-1 text-sm">
-            <span className="text-feisen-texto-2">Total al {fechaLabel}</span>
-            <span className="text-lg font-semibold text-feisen-texto tabular-nums">{cop(resultado.total_general)}</span>
+            <span className="text-feisen-texto-2">Total al {fechaLabel}{hayFiltro && ` · ${etiquetaFiltro}`}</span>
+            <span className="text-lg font-semibold text-feisen-texto tabular-nums">{cop(visible.total_general)}</span>
           </div>
         </>
       )}
