@@ -51,7 +51,7 @@ export default function Cotizaciones() {
         {registra && <Link to="/ventas/cotizaciones/nueva" className={botonPrincipal}><Plus size={16} /> Nueva cotización</Link>}
       </EncabezadoPagina>
       <Aviso mensaje={error} />
-      <Buscador refInput={buscarRef} valor={busqueda} onCambiar={setBusqueda} placeholder="Buscar por número, cliente o vendedor  ( / )" />
+      <Buscador refInput={buscarRef} valor={busqueda} onCambiar={setBusqueda} placeholder="Buscar por número, cliente o asesor  ( / )" />
       <div className="flex flex-wrap gap-2">
         <Chip activo={!filtro} onClick={() => setFiltro(null)}>Todas · {filas.length}</Chip>
         {FILTROS.map(([k, n]) => <Chip key={k} activo={filtro === k} onClick={() => setFiltro(filtro === k ? null : k)}>{n} · {filas.filter(c => c.etapa === k).length}</Chip>)}

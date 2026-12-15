@@ -3548,6 +3548,11 @@ Pedido de Angie: lo que sale de la fundición de aluminio (poleas de la coquilla
 - **Pendiente de Angie:** crear los bancos de FC en Plan de cuentas (auxiliares de 111001); hasta entonces solo se paga en efectivo. Cuentas por pagar no trae lo que se debe en Odoo: eso es la fase 4.
 - Estos formularios no tienen borrador automático (`useBorrador`).
 
+## 2026-12-15 — Cotización: número probable y asesor a la vista
+- Pedido de Angie. La cotización nueva muestra el número que le tocaría (última + 1, se actualiza al volver a la pantalla) y el asesor. No se reserva: el definitivo lo pone la base **al guardar** y ya no cambia al aprobar. Al guardar se avisa con cuál quedó, también si no fue el probable.
+- El asesor es el usuario que la crea (`creado_por`, lo pone la base y no deja cambiarlo). Sale en la pantalla, en la lista (se puede buscar) y en el PDF.
+- La numeración empieza en CT-0001.
+
 ## 2026-12-15 — Cotización y recibos: buscan en los clientes que ya tenía el ERP
 - Pedido de Angie. La cotización solo miraba `conta_terceros` (vacía). Ahora suma los clientes de Órdenes de fabricación (`of_clientes`, 344, solo nombre) con `src/components/ventas/clientes.js`. Lo mismo en Recibos de caja.
 - El cliente de esa lista se vuelve tercero contable al guardar (o al tocar "Completar datos"), ligado por `of_cliente_id`; no se duplica al reintentar. Nombres iguales salvo tildes, puntos o espacios salen una sola vez.

@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import { Link, useNavigate, useParams } from 'react-router-dom'
+import { Link, useLocation, useNavigate, useParams } from 'react-router-dom'
 import { supabase } from '../../lib/supabase'
+import { useAuth } from '../../contexts/AuthContext'
 import Modal from '../shared/Modal'
 import { useBorradorForm, useBorrador } from '../../hooks/useBorrador'
 import AvisoBorrador from '../shared/AvisoBorrador'
@@ -23,6 +24,13 @@ import { useClientes } from './clientes'
 // Una máquina se cotiza como producto + motor: el precio es estructura + motor, igual que en la OF.
 const lineaVacia = () => ({ clave: crypto.randomUUID(), of_producto_id: null, motor_id: null, conMotor: false, cantidad: '1', precio_lista: null, precio: '', descuento: '', no_operacional: false })
 
+// Número que le tocaría a la próxima cotización. Es probable, no reservado: el definitivo lo pone la base al guardar
+// (si dos asesores cotizan a la vez, el primero que guarda se lo lleva).
+async function proximoNumero() {
+  const { data, error } = await supabase.from('ventas_cotizaciones').select('numero').order('numero', { ascending: false }).limit(1)
+  return error ? null : (data[0]?.numero || 0) + 1
+}
+
 export default function Cotizacion() {
   const { id } = useParams()
   // `key`: al pasar de "nueva" a la guardada (o a otra) la pantalla arranca limpia
@@ -32,6 +40,8 @@ export default function Cotizacion() {
 function EditorCotizacion({ id }) {
   const nueva = id === 'nueva'
   const navigate = useNavigate()
+  const location = useLocation()
+  const { perfil } = useAuth()
   const [aviso, avisar] = useAviso()
   const { registra } = usePermisoVentas()
   const { terceros, cargando: cargandoTerceros, recargar: recargarTerceros } = useTerceros()
@@ -45,6 +55,7 @@ function EditorCotizacion({ id }) {
   const [trabajando, setTrabajando] = useState(false)
   const [error, setError] = useState('')
   const [creandoCliente, setCreandoCliente] = useState(false)
+  const [probable, setProbable] = useState(null)
   const [completando, setCompletando] = useState(null) // cliente al que se le completan los datos
   const [remisionando, setRemisionando] = useState(false)
 
@@ -63,6 +74,20 @@ function EditorCotizacion({ id }) {
     setCambiada(false); setCargando(false)
   }, [id, nueva])
   useEffect(() => { cargar() }, [cargar])
+  useEffect(() => {
+    if (!nueva) return
+    const ver = () => { if (document.visibilityState === 'visible') proximoNumero().then(n => n && setProbable(n)) }
+    ver()
+    document.addEventListener('visibilitychange', ver) // al volver a la pantalla puede haber otras guardadas
+    return () => document.removeEventListener('visibilitychange', ver)
+  }, [nueva])
+  // Recién guardada: se dice con qué número quedó
+  const recien = location.state?.recien
+  useEffect(() => {
+    if (!recien || !cot) return
+    avisar(recien.probable && recien.probable !== cot.numero ? `Guardada como ${numeroCT(cot.numero)}: el ${numeroCT(recien.probable)} ya estaba usado` : `Guardada como ${numeroCT(cot.numero)}`)
+    navigate('.', { replace: true, state: null })
+  }, [recien, cot]) // eslint-disable-line react-hooks/exhaustive-deps
 
   const editable = registra && (nueva || cot?.estado === 'abierta')
   const nivel = Number(cab.nivel_precio) || null
@@ -162,7 +187,7 @@ function EditorCotizacion({ id }) {
     borrador.idParaGuardar() // si la app se cierra mientras guarda, al volver se avisa que revise la lista
     const nuevoId = await guardar()
     borrador.borrar()
-    if (nueva) navigate(`/ventas/cotizaciones/${nuevoId}`, { replace: true })
+    if (nueva) navigate(`/ventas/cotizaciones/${nuevoId}`, { replace: true, state: { recien: { probable } } })
     else { await cargar(); avisar('Cotización guardada') }
   })
   const cambiarEstado = (estado, texto) => accion(async () => {
@@ -189,8 +214,9 @@ function EditorCotizacion({ id }) {
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
           <Link to="/ventas/cotizaciones" className="text-xs text-gray-400 inline-flex items-center gap-1 hover:text-feisen-texto"><ArrowLeft size={12} /> Cotizaciones</Link>
-          <h1 className="text-xl font-semibold text-feisen-texto flex items-center gap-2">{nueva ? 'Nueva cotización' : numeroCT(cot.numero)} {cot && <EstadoCotizacion estado={aprobada ? (porDespachar ? 'despachar' : 'despachada') : cot.estado} />}</h1>
-          {cot && <p className="text-sm text-feisen-texto-2 mt-0.5">Hecha por {cot.creador?.nombre || '—'}{cot.aprobada_at && ` · aprobada por ${cot.aprobador?.nombre || '—'} el ${fechaCorta(cot.aprobada_at)}`}</p>}
+          <h1 className="text-xl font-semibold text-feisen-texto flex items-center gap-2">{nueva ? `Nueva cotización${probable ? ` · ${numeroCT(probable)}` : ''}` : numeroCT(cot.numero)} {cot && <EstadoCotizacion estado={aprobada ? (porDespachar ? 'despachar' : 'despachada') : cot.estado} />}</h1>
+          {nueva && <p className="text-sm text-feisen-texto-2 mt-0.5">Asesor: {perfil?.nombre || '—'}{probable && ' · número probable, queda fijo al guardar'}</p>}
+          {cot && <p className="text-sm text-feisen-texto-2 mt-0.5">Asesor: {cot.creador?.nombre || '—'} · creada el {fechaCorta(new Date(cot.created_at).toLocaleDateString('en-CA', { timeZone: 'America/Bogota' }))}{cot.aprobada_at && ` · aprobada por ${cot.aprobador?.nombre || '—'} el ${fechaCorta(cot.aprobada_at)}`}</p>}
         </div>
         {cot && (
           <div className="flex flex-wrap gap-2">
