@@ -3548,6 +3548,11 @@ Pedido de Angie: lo que sale de la fundición de aluminio (poleas de la coquilla
 - **Pendiente de Angie:** crear los bancos de FC en Plan de cuentas (auxiliares de 111001); hasta entonces solo se paga en efectivo. Cuentas por pagar no trae lo que se debe en Odoo: eso es la fase 4.
 - Estos formularios no tienen borrador automático (`useBorrador`).
 
+## 2026-12-15 — Cotización rediseñada e historial por documento
+- Angie escogió entre 3 modelos: el tablero con resumen (franja con etapas Cotizada → Aprobada → Remisionada → Pagada, total y acciones a la derecha) con la tira azul y roja del membrete.
+- Historial (`contabilidad/Historial.jsx`) en cotización, remisión, recibo, compra, pago a proveedor y comprobante: quién, cuándo, qué cambió y notas a mano. Lo anota la base comparando una «foto» del documento al final de cada guardado.
+- **PENDIENTE:** `supabase/migraciones/2026-12-15_historial_documentos.sql` está ensayada pero NO se ha corrido en la base real (espera el OK de Angie). Mientras tanto el panel no aparece.
+
 ## 2026-12-15 — Cotización: número probable y asesor a la vista
 - Pedido de Angie. La cotización nueva muestra el número que le tocaría (última + 1, se actualiza al volver a la pantalla) y el asesor. No se reserva: el definitivo lo pone la base **al guardar** y ya no cambia al aprobar. Al guardar se avisa con cuál quedó, también si no fue el probable.
 - El asesor es el usuario que la crea (`creado_por`, lo pone la base y no deja cambiarlo). Sale en la pantalla, en la lista (se puede buscar) y en el PDF.

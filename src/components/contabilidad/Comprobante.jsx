@@ -10,6 +10,7 @@ import {
   Cargando, Error, EstadoComprobante, Selector, botonPrincipal, botonSecundario, campo, etiqueta, fechaCorta, hoy,
   formatoEntrada, leerPesos, mensajeError, numeroComprobante, pesos, textoCuenta, textoTercero, useCuentas, usePermisoConta, useTerceros,
 } from './comun'
+import Historial from './Historial'
 import { FormTercero } from './Terceros'
 import { DetalleRemision } from '../ventas/Remisiones'
 
@@ -292,6 +293,8 @@ export default function Comprobante() {
           <button type="button" className={botonPrincipal} disabled={trabajando || problemas.length > 0} onClick={contabilizar}>{trabajando ? 'Un momento…' : 'Contabilizar'}</button>
         </div>
       )}
+
+      {comp && <Historial documento="comprobante" id={comp.id} version={comp} puedeNota={registra} className="bg-white border border-feisen-borde rounded-xl p-4" />}
 
       {anulando && <ModalAnular comprobante={comp} onCerrar={() => setAnulando(false)} onAnulado={async () => { setAnulando(false); await cargar(); avisar('Comprobante anulado') }} />}
 

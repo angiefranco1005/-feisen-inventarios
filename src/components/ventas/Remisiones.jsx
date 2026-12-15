@@ -8,6 +8,7 @@ import { EncabezadoPagina, PanelLateral, useAtajoBuscar, useAviso } from '../sha
 import { ChevronRight, FileDown } from '../shared/iconos'
 import { Buscador, Cargando, Chip, Error as Aviso, botonPrincipal, botonSecundario, etiqueta, fechaCorta, hoy, mensajeError, pesos } from '../contabilidad/comun'
 import { Etiqueta, numeroCT, numeroRC, numeroRM, textoCantidad, usePermisoVentas } from './comun'
+import Historial from '../contabilidad/Historial'
 import ModalMotivo from './ModalMotivo'
 import { descargarRemision } from './descargarPDF'
 
@@ -88,7 +89,7 @@ export default function Remisiones() {
 
 // Panel de una remisión. Lo usan Ventas › Remisiones, Contabilidad › Cartera y el comprobante RM.
 export function DetalleRemision({ id, onCerrar, onAnulada }) {
-  const { anulaRemision } = usePermisoVentas()
+  const { anulaRemision, registra } = usePermisoVentas()
   const { puedeRuta } = useAuth()
   const [r, setR] = useState(null)
   const [error, setError] = useState('')
@@ -135,6 +136,7 @@ export function DetalleRemision({ id, onCerrar, onAnulada }) {
           {anulaRemision && onAnulada && r.estado === 'contabilizada' && <button type="button" className={`${botonSecundario} text-feisen-rojo`} onClick={() => setAnulando(true)}>Anular</button>}
           <button type="button" className={botonPrincipal} onClick={() => descargarRemision(r).catch(e => setError(mensajeError(e)))}><FileDown size={16} /> Descargar PDF</button>
         </div>
+        <Historial documento="remision" id={r.id} version={r} puedeNota={registra} />
       </>}
       {anulando && <ModalMotivo titulo={`Anular ${numeroRM(r.numero)}`} boton="Anular remisión" explicacion="También se anula su asiento, y lo despachado vuelve a quedar pendiente en la cotización."
         onAnular={motivo => supabase.rpc('ventas_anular_remision', { p_remision: r.id, p_motivo: motivo })} onCerrar={() => setAnulando(false)} onListo={onAnulada} />}

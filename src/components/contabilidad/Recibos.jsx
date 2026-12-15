@@ -6,6 +6,7 @@ import { fetchAllPages } from '../../utils/fetchAllPages'
 import { EncabezadoPagina, PanelLateral, useAtajoBuscar, useAviso } from '../shared/ui'
 import { ChevronRight, Plus } from '../shared/iconos'
 import { Buscador, Cargando, Chip, Error as Aviso, botonPrincipal, botonSecundario, etiqueta, fechaCorta, mensajeError, pesos, textoCuenta, usePermisoConta, useTerceros } from './comun'
+import Historial from './Historial'
 import { Etiqueta, numeroRC, numeroRM } from '../ventas/comun'
 import ModalMotivo from '../ventas/ModalMotivo'
 import FormRecibo from './FormRecibo'
@@ -93,6 +94,7 @@ export default function Recibos() {
               <button type="button" className={`${botonSecundario} text-feisen-rojo`} onClick={() => setAnulando(r)}>Anular</button>
               {r.disponible > 0 && <button type="button" className={botonPrincipal} onClick={() => setAplicando(r)}>Aplicar saldo</button>}</div>}
           </div>
+          <Historial documento="recibo" id={r.id} version={r} puedeNota={registra} />
         </PanelLateral>
       )}
       {(nuevo || aplicando) && <FormRecibo terceros={terceros} favor={aplicando} onCerrar={() => { setNuevo(false); setAplicando(null) }} onListo={async t => { await Promise.all([cargar(), recargar()]); setNuevo(false); setAplicando(null); avisar(t) }} />}

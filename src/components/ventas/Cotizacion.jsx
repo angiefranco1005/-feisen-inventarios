@@ -6,10 +6,10 @@ import Modal from '../shared/Modal'
 import { useBorradorForm, useBorrador } from '../../hooks/useBorrador'
 import AvisoBorrador from '../shared/AvisoBorrador'
 import { useAviso } from '../shared/ui'
-import { ArrowLeft, FileDown, Plus, Trash2, UserPlus, X } from '../shared/iconos'
+import { ArrowLeft, Check, FileDown, Mail, MapPin, Package, Phone, Plus, Trash2, Truck, User, UserPlus, X } from '../shared/iconos'
 import {
   Cargando, Error as Aviso, Selector, botonPrincipal, botonSecundario, campo, etiqueta, fechaCorta, formatoEntrada, hoy, leerPesos, mensajeError,
-  pesos, textoTercero, useTerceros,
+  pesos, useTerceros,
 } from '../contabilidad/comun'
 import { FormTercero } from '../contabilidad/Terceros'
 import {
@@ -19,6 +19,7 @@ import {
 import { EstadoCotizacion } from './Cotizaciones'
 import { descargarCotizacion } from './descargarPDF'
 import { useClientes } from './clientes'
+import Historial, { iniciales } from '../contabilidad/Historial'
 
 // Una cotización. Abierta se edita; aprobada queda congelada y se despacha con una o varias remisiones.
 // Una máquina se cotiza como producto + motor: el precio es estructura + motor, igual que en la OF.
@@ -36,6 +37,20 @@ export default function Cotizacion() {
   // `key`: al pasar de "nueva" a la guardada (o a otra) la pantalla arranca limpia
   return <EditorCotizacion key={id} id={id} />
 }
+
+// En qué va la venta: cotizada → aprobada → remisionada → pagada
+function Etapas({ etapas }) {
+  return (
+    <ol className="grid grid-cols-4 gap-1.5 mt-4">
+      {etapas.map(([nombre, detalle, hecha]) => (
+        <li key={nombre} className={`border-t-[3px] pt-1.5 text-[11px] sm:text-xs leading-tight ${hecha ? 'border-white text-white' : 'border-white/30 text-white/75'}`}>
+          <span className="font-medium flex items-center gap-1">{hecha && <Check size={12} className="shrink-0 hidden sm:block" />}{nombre}</span><span>{detalle}</span>
+        </li>))}
+    </ol>
+  )
+}
+const diaDe = iso => fechaCorta(new Date(iso).toLocaleDateString('en-CA', { timeZone: 'America/Bogota' }))
+const tarjeta = 'bg-white border border-feisen-borde rounded-xl'
 
 function EditorCotizacion({ id }) {
   const nueva = id === 'nueva'
@@ -62,7 +77,7 @@ function EditorCotizacion({ id }) {
   const cargar = useCallback(async () => {
     if (nueva) return
     const { data, error } = await supabase.from('ventas_cotizaciones')
-      .select('*, creador:profiles!ventas_cotizaciones_creado_por_fkey(nombre), aprobador:profiles!ventas_cotizaciones_aprobada_por_fkey(nombre), ventas_cotizacion_lineas(*), ventas_remisiones(id, numero, fecha, total, estado, ventas_remision_lineas(cotizacion_linea_id, cantidad))')
+      .select('*, creador:profiles!ventas_cotizaciones_creado_por_fkey(nombre), aprobador:profiles!ventas_cotizaciones_aprobada_por_fkey(nombre), ventas_cotizacion_lineas(*), ventas_remisiones(id, numero, fecha, total, estado, ventas_remision_lineas(cotizacion_linea_id, cantidad), ventas_recibo_aplicaciones(valor, recibo:ventas_recibos(estado)))')
       .eq('id', id).maybeSingle()
     if (error || !data) { setError(error ? mensajeError(error) : 'Esta cotización no existe o no la puedes ver.'); setCargando(false); return }
     setCot(data)
@@ -208,124 +223,162 @@ function EditorCotizacion({ id }) {
   const porDespachar = aprobada && lineas.some(l => falta(l) > 0)
   const conRemision = remisiones.some(r => r.estado === 'contabilizada')
   const cliente = terceros.find(t => t.id === cab.tercero_id)
+  const nombreCliente = cliente?.nombre || opcionesCliente.find(o => o.id === cab.tercero_id)?.texto
+  const vivas = remisiones.filter(r => r.estado === 'contabilizada')
+  const facturado = vivas.reduce((s, r) => s + Number(r.total), 0)
+  const pagado = vivas.reduce((s, r) => s + (r.ventas_recibo_aplicaciones || []).filter(a => a.recibo?.estado === 'contabilizado').reduce((t, a) => t + Number(a.valor), 0), 0)
+  const despachada = conRemision && !porDespachar
+  const pagada = despachada && pagado >= facturado - 0.5
+  const etapas = [
+    ['Cotizada', nueva ? 'Al guardar' : diaDe(cot.created_at), !nueva],
+    ['Aprobada', aprobada ? diaDe(cot.aprobada_at) : 'Pendiente', aprobada],
+    ['Remisionada', despachada ? fechaCorta(vivas[vivas.length - 1].fecha) : conRemision ? 'En parte' : 'Pendiente', despachada],
+    ['Pagada', pagada ? 'Completa' : pagado > 0 ? 'En parte' : 'Pendiente', pagada],
+  ]
+  const ancho = `w-full justify-center min-h-[44px]`
+  const dato = (titulo, valor) => <div className="flex justify-between gap-3 py-1.5"><dt className="text-feisen-texto-2 shrink-0">{titulo}</dt><dd className="text-feisen-texto text-right">{valor}</dd></div>
 
   return (
     <div className="space-y-4 pb-4">
-      <div className="flex flex-wrap items-end justify-between gap-3">
-        <div>
-          <Link to="/ventas/cotizaciones" className="text-xs text-gray-400 inline-flex items-center gap-1 hover:text-feisen-texto"><ArrowLeft size={12} /> Cotizaciones</Link>
-          <h1 className="text-xl font-semibold text-feisen-texto flex items-center gap-2">{nueva ? `Nueva cotización${probable ? ` · ${numeroCT(probable)}` : ''}` : numeroCT(cot.numero)} {cot && <EstadoCotizacion estado={aprobada ? (porDespachar ? 'despachar' : 'despachada') : cot.estado} />}</h1>
-          {nueva && <p className="text-sm text-feisen-texto-2 mt-0.5">Asesor: {perfil?.nombre || '—'}{probable && ' · número probable, queda fijo al guardar'}</p>}
-          {cot && <p className="text-sm text-feisen-texto-2 mt-0.5">Asesor: {cot.creador?.nombre || '—'} · creada el {fechaCorta(new Date(cot.created_at).toLocaleDateString('en-CA', { timeZone: 'America/Bogota' }))}{cot.aprobada_at && ` · aprobada por ${cot.aprobador?.nombre || '—'} el ${fechaCorta(cot.aprobada_at)}`}</p>}
-        </div>
-        {cot && (
-          <div className="flex flex-wrap gap-2">
-            {!cambiada && <button type="button" className={botonSecundario} disabled={!cliente} onClick={() => accion(() => descargarCotizacion(cot, cliente))}><FileDown size={16} /> Descargar PDF</button>}
-            {registra && cot.estado === 'abierta' && !cambiada && <button type="button" className={botonSecundario} disabled={trabajando} onClick={() => cambiarEstado('perdida', 'Marcada como perdida')}>Se perdió</button>}
-            {registra && ((aprobada && !conRemision) || cot.estado === 'perdida') && <button type="button" className={botonSecundario} disabled={trabajando} onClick={() => cambiarEstado('abierta', 'Cotización abierta de nuevo')}>Volver a abrir</button>}
-            {registra && porDespachar && <button type="button" className={botonPrincipal} onClick={() => setRemisionando(true)}>Hacer remisión</button>}
+      <Link to="/ventas/cotizaciones" className="text-xs text-gray-400 inline-flex items-center gap-1 hover:text-feisen-texto"><ArrowLeft size={12} /> Cotizaciones</Link>
+
+      {/* Tira azul y roja del membrete de FC + franja con el número, el cliente y en qué va */}
+      <header className="rounded-xl overflow-hidden bg-white border border-feisen-borde">
+        <div aria-hidden="true" className="flex h-1.5 mb-1"><span className="flex-[3] bg-feisen-azul" /><span className="flex-1 bg-feisen-rojo" /></div>
+        <div className="bg-feisen-azul text-white px-4 sm:px-5 py-4">
+          <div className="flex items-center justify-between gap-3">
+            <p className="text-xs text-white/75">{nueva ? (probable ? 'Cotización nueva · número probable, queda fijo al guardar' : 'Cotización nueva') : 'Cotización'}</p>
+            {cot && <EstadoCotizacion estado={aprobada ? (porDespachar ? 'despachar' : 'despachada') : cot.estado} />}
           </div>
-        )}
-      </div>
+          <h1 className="text-xl sm:text-2xl font-semibold mt-0.5 break-words">{nueva ? (probable ? numeroCT(probable) : 'Nueva cotización') : numeroCT(cot.numero)}{nombreCliente && <span className="font-medium"> · {nombreCliente}</span>}</h1>
+          {cot?.estado !== 'perdida' && <Etapas etapas={etapas} />}
+        </div>
+      </header>
 
       <AvisoBorrador borrador={borrador} />
-
-      <div className="bg-white border border-feisen-borde rounded-xl p-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-[minmax(0,1fr)_180px_160px_160px]">
-        <div className="sm:col-span-2 lg:col-span-1">
-          <span className={etiqueta}>Cliente</span>
-          {editable ? (
-            <div className="flex gap-2">
-              <Selector opciones={opcionesCliente} valor={cab.tercero_id} onCambiar={v => editar(() => setCab(c => ({ ...c, tercero_id: v })))} placeholder="Buscar cliente…" vacio={cargandoClientes || cargandoTerceros ? 'Cargando clientes…' : 'No existe: créalo con el botón de al lado'} />
-              <button type="button" title="Crear cliente" aria-label="Crear cliente" className={botonSecundario} onClick={() => setCreandoCliente(true)}><UserPlus size={16} /></button>
-            </div>
-          ) : <p className="text-sm text-feisen-texto py-2">{textoTercero(cliente) || '—'}</p>}
-          {registra && cab.tercero_id && !cargandoTerceros && !cliente?.numero_documento && (
-            <p className="text-xs text-amber-700">No tiene NIT ni cédula. <button type="button" className="py-2 font-medium text-feisen-azul" disabled={trabajando} onClick={() => accion(async () => setCompletando(await fijarCliente()))}>Completar datos</button></p>)}
-        </div>
-        <label className="block"><span className={etiqueta}>Nivel de precio</span>
-          {editable
-            ? <select className={campo} value={cab.nivel_precio} onChange={e => cambiarNivel(e.target.value)}><option value="" disabled>Escoger…</option>{NIVELES.map(({ n }) => <option key={n} value={n}>{nombreNivel(n)}</option>)}</select>
-            : <p className="text-sm text-feisen-texto py-2">{nombreNivel(cab.nivel_precio)}</p>}</label>
-        <label className="block"><span className={etiqueta}>Fecha</span>
-          <input type="date" className={campo} value={cab.fecha} disabled={!editable} onChange={e => editar(() => setCab(c => ({ ...c, fecha: e.target.value })))} /></label>
-        <label className="block"><span className={etiqueta}>Válida hasta</span>
-          <input type="date" className={campo} value={cab.valida_hasta} disabled={!editable} onChange={e => editar(() => setCab(c => ({ ...c, valida_hasta: e.target.value })))} /></label>
-      </div>
       <Aviso mensaje={errorPrecios || errorClientes} />
 
-      <div className="bg-white border border-feisen-borde rounded-xl">
-        <div className="hidden lg:grid grid-cols-[minmax(0,1fr)_90px_140px_80px_140px_36px] gap-2 px-4 py-2 text-xs font-medium uppercase tracking-wide text-feisen-texto-2 border-b border-feisen-borde-suave">
-          <span>Producto</span><span className="text-right">Cantidad</span><span className="text-right">Precio</span><span className="text-right">Dto. %</span><span className="text-right">Subtotal</span><span />
-        </div>
-        <ul className="divide-y divide-feisen-borde-suave">
-          {lineas.map((l, i) => {
-            const minimo = enLista(l, 1)
-            const neto = leerPesos(l.precio) * (1 - leerCantidad(l.descuento) / 100)
-            return (
-              <li key={l.clave} className="px-4 py-3 grid gap-2 lg:grid-cols-[minmax(0,1fr)_90px_140px_80px_140px_36px] lg:items-start">
-                {editable ? <>
-                  <div className="space-y-2 min-w-0">
-                    <Selector opciones={opcionesProducto} valor={l.of_producto_id} onCambiar={v => cambiarProducto(l, { of_producto_id: v })} placeholder="Buscar producto…" vacio="No existe en el ERP" />
-                    {l.conMotor ? (
-                      <div className="flex items-center gap-1 pl-4">
-                        <Selector opciones={opcionesMotor} valor={l.motor_id} onCambiar={v => cambiarProducto(l, { motor_id: v })} placeholder="Escoger motor…" vacio="No está en la lista de precios" invalido={!l.motor_id} />
-                        <button type="button" aria-label="Quitar motor" className="p-2 text-gray-400 hover:text-feisen-rojo" onClick={() => cambiarProducto(l, { conMotor: false, motor_id: null })}><X size={16} /></button>
+      <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_280px] lg:items-start">
+        <div className="space-y-4 min-w-0">
+          <section className={`${tarjeta} p-4`}>
+            <div className="flex gap-3">
+              <span aria-hidden="true" className="w-11 h-11 shrink-0 rounded-full bg-feisen-azul-suave text-feisen-azul font-semibold text-sm hidden sm:grid place-items-center">{nombreCliente ? iniciales(nombreCliente) : <User size={20} />}</span>
+              <div className="flex-1 min-w-0">
+                <span className={etiqueta}>Cliente</span>
+                {editable ? (
+                  <div className="flex gap-2">
+                    <Selector opciones={opcionesCliente} valor={cab.tercero_id} onCambiar={v => editar(() => setCab(c => ({ ...c, tercero_id: v })))} placeholder="Buscar cliente…" vacio={cargandoClientes || cargandoTerceros ? 'Cargando clientes…' : 'No existe: créalo con el botón de al lado'} />
+                    <button type="button" title="Crear cliente" aria-label="Crear cliente" className={botonSecundario} onClick={() => setCreandoCliente(true)}><UserPlus size={16} /></button>
+                  </div>
+                ) : <p className="font-semibold text-feisen-texto">{nombreCliente || '—'}</p>}
+                {cliente && <p className="flex flex-wrap gap-x-4 gap-y-1 mt-2 text-xs text-feisen-texto-2">
+                  {cliente.numero_documento && <span>{cliente.tipo_documento || 'NIT'} {cliente.numero_documento}{cliente.dv ? `-${cliente.dv}` : ''}</span>}
+                  {(cliente.ciudad || cliente.direccion) && <span className="inline-flex items-center gap-1 min-w-0"><MapPin size={13} className="shrink-0" />{[cliente.direccion, cliente.ciudad].filter(Boolean).join(', ')}</span>}
+                  {cliente.telefono && <span className="inline-flex items-center gap-1"><Phone size={13} className="shrink-0" />{cliente.telefono}</span>}
+                  {cliente.email && <span className="inline-flex items-center gap-1 min-w-0 break-all"><Mail size={13} className="shrink-0" />{cliente.email}</span>}
+                </p>}
+                {registra && cab.tercero_id && !cargandoTerceros && !cliente?.numero_documento && (
+                  <p className="text-xs text-amber-700">No tiene NIT ni cédula. <button type="button" className="py-2 font-medium text-feisen-azul" disabled={trabajando} onClick={() => accion(async () => setCompletando(await fijarCliente()))}>Completar datos</button></p>)}
+              </div>
+            </div>
+            {editable && (
+              <div className="grid gap-3 sm:grid-cols-3 mt-4 pt-4 border-t border-feisen-borde-suave">
+                <label className="block"><span className={etiqueta}>Nivel de precio</span>
+                  <select className={campo} value={cab.nivel_precio} onChange={e => cambiarNivel(e.target.value)}><option value="" disabled>Escoger…</option>{NIVELES.map(({ n }) => <option key={n} value={n}>{nombreNivel(n)}</option>)}</select></label>
+                <label className="block"><span className={etiqueta}>Fecha</span>
+                  <input type="date" className={campo} value={cab.fecha} onChange={e => editar(() => setCab(c => ({ ...c, fecha: e.target.value })))} /></label>
+                <label className="block"><span className={etiqueta}>Válida hasta</span>
+                  <input type="date" className={campo} value={cab.valida_hasta} onChange={e => editar(() => setCab(c => ({ ...c, valida_hasta: e.target.value })))} /></label>
+              </div>)}
+          </section>
+
+          <section className={tarjeta}>
+            <h2 className="px-4 py-3 text-sm font-semibold text-feisen-texto border-b border-feisen-borde-suave">Productos{usadas.length > 0 && <span className="font-normal text-feisen-texto-2"> · {usadas.length}</span>}</h2>
+            <ul className="divide-y divide-feisen-borde-suave">
+              {lineas.map((l, i) => {
+                const minimo = enLista(l, 1)
+                const neto = leerPesos(l.precio) * (1 - leerCantidad(l.descuento) / 100)
+                return (
+                  <li key={l.clave} className="px-4 py-4 flex gap-3">
+                    <span aria-hidden="true" className="w-10 h-10 shrink-0 rounded-lg bg-feisen-azul-suave text-feisen-azul hidden sm:grid place-items-center"><Package size={20} /></span>
+                    {editable ? (
+                      <div className="flex-1 min-w-0 space-y-2">
+                        <Selector opciones={opcionesProducto} valor={l.of_producto_id} onCambiar={v => cambiarProducto(l, { of_producto_id: v })} placeholder="Buscar producto…" vacio="No existe en el ERP" />
+                        {l.conMotor ? (
+                          <div className="flex items-center gap-1 pl-4">
+                            <Selector opciones={opcionesMotor} valor={l.motor_id} onCambiar={v => cambiarProducto(l, { motor_id: v })} placeholder="Escoger motor…" vacio="No está en la lista de precios" invalido={!l.motor_id} />
+                            <button type="button" aria-label="Quitar motor" className="p-2 text-gray-400 hover:text-feisen-rojo" onClick={() => cambiarProducto(l, { conMotor: false, motor_id: null })}><X size={16} /></button>
+                          </div>
+                        ) : l.of_producto_id && <button type="button" className="text-sm font-medium text-feisen-azul inline-flex items-center gap-1 py-1" onClick={() => cambiarProducto(l, { conMotor: true })}><Plus size={14} /> Con motor</button>}
+                        {l.of_producto_id && nivel && !(l.conMotor && !l.motor_id) && (
+                          l.precio_lista == null ? <p className="text-xs text-amber-700">No tiene precio en el nivel {nombreNivel(nivel)}: escríbelo.</p>
+                            : minimo && neto > 0 && neto < minimo - 0.5 ? <p className="text-xs text-amber-700">Queda por debajo del precio mínimo ({pesos(minimo)}).</p>
+                              : leerPesos(l.precio) !== l.precio_lista && <p className="text-xs text-feisen-texto-2">En la lista: {pesos(l.precio_lista)}</p>)}
+                        <div className="grid grid-cols-[72px_minmax(0,1fr)_64px] sm:grid-cols-[80px_minmax(0,150px)_80px_minmax(0,1fr)_32px] gap-2 items-end">
+                          <label><span className={etiqueta}>Cant.</span><input aria-label="Cantidad" className={`${campo} text-right tabular-nums`} inputMode="decimal" value={l.cantidad} onFocus={e => e.target.select()} onChange={e => cambiarLinea(l.clave, { cantidad: e.target.value })} /></label>
+                          <label><span className={etiqueta}>Precio</span><input aria-label="Precio" className={`${campo} text-right tabular-nums`} inputMode="decimal" value={l.precio} onChange={e => cambiarLinea(l.clave, { precio: e.target.value })}
+                            onBlur={e => e.target.value && cambiarLinea(l.clave, { precio: formatoEntrada(leerPesos(e.target.value)) })} /></label>
+                          <label><span className={etiqueta}>Dto. %</span><input aria-label="Descuento en porcentaje" className={`${campo} text-right tabular-nums`} inputMode="decimal" placeholder="0" value={l.descuento} onChange={e => cambiarLinea(l.clave, { descuento: e.target.value })} /></label>
+                          <div className="col-span-3 flex items-center justify-between sm:contents">
+                            <span className="text-base sm:text-right tabular-nums font-semibold text-feisen-texto sm:py-2">{pesos(subtotal(l))}</span>
+                            <button type="button" aria-label={`Quitar producto ${i + 1}`} className="p-3 sm:px-2 -mr-3 sm:mr-0 text-gray-400 hover:text-feisen-rojo" onClick={() => editar(() => setLineas(ls => ls.length > 1 ? ls.filter(x => x.clave !== l.clave) : [lineaVacia()]))}><Trash2 size={16} /></button>
+                          </div>
+                        </div>
                       </div>
-                    ) : l.of_producto_id && <button type="button" className="text-sm font-medium text-feisen-azul inline-flex items-center gap-1 py-1" onClick={() => cambiarProducto(l, { conMotor: true })}><Plus size={14} /> Con motor</button>}
-                    {l.of_producto_id && nivel && !(l.conMotor && !l.motor_id) && (
-                      l.precio_lista == null ? <p className="text-xs text-amber-700">No tiene precio en el nivel {nombreNivel(nivel)}: escríbelo.</p>
-                        : minimo && neto > 0 && neto < minimo - 0.5 ? <p className="text-xs text-amber-700">Queda por debajo del precio mínimo ({pesos(minimo)}).</p>
-                          : leerPesos(l.precio) !== l.precio_lista && <p className="text-xs text-feisen-texto-2">En la lista: {pesos(l.precio_lista)}</p>)}
-                  </div>
-                  <div className="grid grid-cols-[80px_minmax(0,1fr)_72px] gap-2 lg:contents">
-                    <label><span className={`${etiqueta} lg:hidden`}>Cant.</span><input aria-label="Cantidad" className={`${campo} py-2 text-right tabular-nums`} inputMode="decimal" value={l.cantidad} onFocus={e => e.target.select()} onChange={e => cambiarLinea(l.clave, { cantidad: e.target.value })} /></label>
-                    <label><span className={`${etiqueta} lg:hidden`}>Precio</span><input aria-label="Precio" className={`${campo} py-2 text-right tabular-nums`} inputMode="decimal" value={l.precio} onChange={e => cambiarLinea(l.clave, { precio: e.target.value })}
-                      onBlur={e => e.target.value && cambiarLinea(l.clave, { precio: formatoEntrada(leerPesos(e.target.value)) })} /></label>
-                    <label><span className={`${etiqueta} lg:hidden`}>Dto. %</span><input aria-label="Descuento en porcentaje" className={`${campo} py-2 text-right tabular-nums`} inputMode="decimal" placeholder="0" value={l.descuento} onChange={e => cambiarLinea(l.clave, { descuento: e.target.value })} /></label>
-                  </div>
-                  <div className="flex items-center justify-between lg:contents">
-                    <span className="text-sm text-right tabular-nums font-medium text-feisen-texto lg:py-2">{pesos(subtotal(l))}</span>
-                    <button type="button" aria-label={`Quitar producto ${i + 1}`} className="p-2 text-gray-400 hover:text-feisen-rojo" onClick={() => editar(() => setLineas(ls => ls.length > 1 ? ls.filter(x => x.clave !== l.clave) : [lineaVacia()]))}><Trash2 size={16} /></button>
-                  </div>
-                </> : <>
-                  <div className="min-w-0"><p className="text-sm text-feisen-texto">{l.descripcion}</p>
-                    {aprobada && <p className={`text-xs ${falta(l) > 0 ? 'text-amber-700' : 'text-feisen-texto-2'}`}>{falta(l) > 0 ? `Faltan por despachar ${textoCantidad(falta(l))} de ${l.cantidad}` : 'Despachado completo'}</p>}</div>
-                  <div className="flex justify-between gap-3 text-sm tabular-nums text-feisen-texto lg:contents">
-                    <span className="lg:text-right">{l.cantidad}<span className="lg:hidden"> ×</span></span><span className="lg:text-right">{pesos(leerPesos(l.precio))}</span>
-                    <span className="lg:text-right text-feisen-texto-2">{l.descuento ? `${l.descuento} %` : ''}</span><span className="text-right font-medium">{pesos(subtotal(l))}</span>
-                  </div></>}
-              </li>
-            )
-          })}
-        </ul>
-        {editable && <div className="px-4 py-2 border-t border-feisen-borde-suave"><button type="button" className="text-sm font-medium text-feisen-azul inline-flex items-center gap-1 py-1" onClick={() => editar(() => setLineas(ls => [...ls, lineaVacia()]))}><Plus size={14} /> Agregar producto</button></div>}
-        <div className="flex justify-between items-baseline px-4 py-3 bg-feisen-fondo border-t border-feisen-borde-suave rounded-b-xl">
-          <span className="text-sm text-feisen-texto-2">Total</span><span className="text-xl font-semibold tabular-nums text-feisen-texto">{pesos(total)}</span>
+                    ) : (
+                      <div className="flex-1 min-w-0 flex flex-wrap sm:flex-nowrap justify-between gap-x-4 gap-y-1">
+                        <div className="min-w-0"><p className="text-sm font-medium text-feisen-texto">{l.descripcion}</p>
+                          <p className="text-xs text-feisen-texto-2 tabular-nums">{l.cantidad} × {pesos(leerPesos(l.precio))}{l.descuento ? ` − ${l.descuento} %` : ''}</p>
+                          {aprobada && <p className={`text-xs ${falta(l) > 0 ? 'text-amber-700' : 'text-feisen-texto-2'}`}>{falta(l) > 0 ? `Faltan por despachar ${textoCantidad(falta(l))} de ${l.cantidad}` : 'Despachado completo'}</p>}</div>
+                        <span className="ml-auto shrink-0 whitespace-nowrap text-sm font-semibold tabular-nums text-feisen-texto">{pesos(subtotal(l))}</span>
+                      </div>)}
+                  </li>
+                )
+              })}
+            </ul>
+            {editable && <div className="px-4 py-2 border-t border-feisen-borde-suave"><button type="button" className="text-sm font-medium text-feisen-azul inline-flex items-center gap-1 py-2" onClick={() => editar(() => setLineas(ls => [...ls, lineaVacia()]))}><Plus size={14} /> Agregar producto</button></div>}
+          </section>
+
+          {(editable || cab.notas) && <label className={`block ${tarjeta} p-4`}><span className={etiqueta}>Notas</span>
+            {editable ? <textarea className={campo} rows={2} value={cab.notas} placeholder="Tiempo de entrega, forma de pago… (salen en el PDF)" onChange={e => editar(() => setCab(c => ({ ...c, notas: e.target.value })))} /> : <p className="text-sm text-feisen-texto whitespace-pre-wrap">{cab.notas}</p>}</label>}
+
+          {remisiones.length > 0 && (
+            <section className={tarjeta}>
+              <h2 className="px-4 py-3 text-sm font-semibold text-feisen-texto border-b border-feisen-borde-suave">Remisiones</h2>
+              <ul className="divide-y divide-feisen-borde-suave">{remisiones.map(r => (
+                <li key={r.id}><Link to={`/ventas/remisiones?ver=${r.id}`} className="flex items-center justify-between gap-3 px-4 py-3 text-sm hover:bg-feisen-fondo">
+                  <span className="text-feisen-texto inline-flex items-center gap-2"><Truck size={18} className="text-feisen-azul" />{numeroRM(r.numero)} <span className="text-feisen-texto-2">· {fechaCorta(r.fecha)}</span></span>
+                  <span className="flex items-center gap-3">{r.estado === 'anulada' && <Etiqueta tono="rojo">Anulada</Etiqueta>}<span className="tabular-nums font-medium">{pesos(r.total)}</span></span></Link></li>))}</ul>
+            </section>
+          )}
         </div>
+
+        <aside className="space-y-4 min-w-0">
+          <section className={`${tarjeta} p-4`}>
+            <p className={etiqueta}>Total</p>
+            <p className="text-[28px] leading-tight font-semibold tabular-nums text-feisen-azul break-words">{pesos(total)}</p>
+            <div className="space-y-2 mt-4">
+              <Aviso mensaje={error} />
+              {editable && cambiada && problemas.length > 0 && usadas.length > 0 && <p className="text-xs text-amber-700">{problemas[0]}{problemas.length > 1 ? ` (y ${problemas.length - 1} más)` : ''}</p>}
+              {editable && (cambiada
+                ? <button type="button" className={`${botonPrincipal} ${ancho}`} disabled={trabajando || problemas.length > 0} onClick={alGuardar}>{trabajando ? 'Guardando…' : 'Guardar cotización'}</button>
+                : <button type="button" className={`${botonPrincipal} ${ancho}`} disabled={trabajando} onClick={() => cambiarEstado('aprobada', 'Cotización aprobada: ya se puede remisionar')}>{trabajando ? 'Un momento…' : 'Aprobar'}</button>)}
+              {registra && porDespachar && <button type="button" className={`${botonPrincipal} ${ancho}`} onClick={() => setRemisionando(true)}><Truck size={16} /> Hacer remisión</button>}
+              {cot && !cambiada && <button type="button" className={`${botonSecundario} ${ancho}`} disabled={!cliente} onClick={() => accion(() => descargarCotizacion(cot, cliente))}><FileDown size={16} /> Descargar PDF</button>}
+              {registra && cot?.estado === 'abierta' && !cambiada && <button type="button" className={`${botonSecundario} ${ancho}`} disabled={trabajando} onClick={() => cambiarEstado('perdida', 'Marcada como perdida')}>Se perdió</button>}
+              {registra && cot && ((aprobada && !conRemision) || cot.estado === 'perdida') && <button type="button" className={`${botonSecundario} ${ancho}`} disabled={trabajando} onClick={() => cambiarEstado('abierta', 'Cotización abierta de nuevo')}>Volver a abrir</button>}
+            </div>
+            <dl className="mt-4 pt-3 border-t border-feisen-borde-suave text-sm">
+              {dato('Asesor', (nueva ? perfil?.nombre : cot.creador?.nombre) || '—')}
+              {!editable && <>{dato('Nivel', nombreNivel(cab.nivel_precio))}{dato('Fecha', fechaCorta(cab.fecha))}</>}
+              {!editable && cab.valida_hasta && dato('Válida hasta', fechaCorta(cab.valida_hasta))}
+              {cot?.aprobada_at && dato('Aprobó', cot.aprobador?.nombre || '—')}
+              {conRemision && !pagada && dato('Por cobrar', pesos(facturado - pagado))}
+            </dl>
+          </section>
+          {cot && <Historial documento="cotizacion" id={cot.id} version={cot} puedeNota={registra} className={`${tarjeta} p-4`} />}
+        </aside>
       </div>
-
-      {(editable || cab.notas) && <label className="block bg-white border border-feisen-borde rounded-xl p-4"><span className={etiqueta}>Notas</span>
-        {editable ? <textarea className={campo} rows={2} value={cab.notas} placeholder="Tiempo de entrega, forma de pago… (salen en el PDF)" onChange={e => editar(() => setCab(c => ({ ...c, notas: e.target.value })))} /> : <p className="text-sm text-feisen-texto whitespace-pre-wrap">{cab.notas}</p>}</label>}
-
-      {remisiones.length > 0 && (
-        <section className="bg-white border border-feisen-borde rounded-xl">
-          <h2 className="px-4 py-3 text-sm font-semibold text-feisen-texto border-b border-feisen-borde-suave">Remisiones</h2>
-          <ul className="divide-y divide-feisen-borde-suave">{remisiones.map(r => (
-            <li key={r.id}><Link to={`/ventas/remisiones?ver=${r.id}`} className="flex items-center justify-between gap-3 px-4 py-3 text-sm hover:bg-feisen-fondo">
-              <span className="text-feisen-texto">{numeroRM(r.numero)} <span className="text-feisen-texto-2">· {fechaCorta(r.fecha)}</span></span>
-              <span className="flex items-center gap-3">{r.estado === 'anulada' && <Etiqueta tono="rojo">Anulada</Etiqueta>}<span className="tabular-nums font-medium">{pesos(r.total)}</span></span></Link></li>))}</ul>
-        </section>
-      )}
-
-      <Aviso mensaje={error} />
-      {editable && (
-        <div className="flex flex-wrap items-center justify-end gap-2">
-          {cambiada && problemas.length > 0 && usadas.length > 0 && <p className="mr-auto text-xs text-amber-700">{problemas[0]}{problemas.length > 1 ? ` (y ${problemas.length - 1} más)` : ''}</p>}
-          {cambiada
-            ? <button type="button" className={botonPrincipal} disabled={trabajando || problemas.length > 0} onClick={alGuardar}>{trabajando ? 'Guardando…' : 'Guardar cotización'}</button>
-            : <button type="button" className={botonPrincipal} disabled={trabajando} onClick={() => cambiarEstado('aprobada', 'Cotización aprobada: ya se puede remisionar')}>{trabajando ? 'Un momento…' : 'Aprobar'}</button>}
-        </div>
-      )}
 
       {creandoCliente && <Modal titulo="Nuevo cliente" onCerrar={() => setCreandoCliente(false)}>
         <FormTercero inicial={{ es_cliente: true }} onGuardado={async t => { await recargarTerceros(); editar(() => setCab(c => ({ ...c, tercero_id: t.id }))); setCreandoCliente(false); avisar(`Cliente ${t.nombre} creado`) }} /></Modal>}

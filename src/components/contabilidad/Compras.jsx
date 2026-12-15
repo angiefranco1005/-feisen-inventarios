@@ -6,6 +6,7 @@ import { fetchAllPages } from '../../utils/fetchAllPages'
 import { EncabezadoPagina, PanelLateral, useAtajoBuscar, useAviso } from '../shared/ui'
 import { ChevronRight, Paperclip, Plus } from '../shared/iconos'
 import { Buscador, Cargando, Chip, Error as Aviso, botonPrincipal, botonSecundario, etiqueta, fechaCorta, hoy, mensajeError, pesos, textoCuenta, usePermisoConta } from './comun'
+import Historial from './Historial'
 import { TIPOS_SOPORTE, enlaceSoporte, numeroCE, numeroCP, redondear, subirSoporte } from './comunCompras'
 import { Etiqueta } from '../ventas/comun'
 import ModalMotivo from '../ventas/ModalMotivo'
@@ -155,6 +156,7 @@ export function DetalleCompra({ id, onCerrar, onCambio }) {
             {registra && c.estado === 'contabilizada' && <button type="button" className={`${botonSecundario} text-feisen-rojo`} onClick={() => setAnulando(true)}>Anular</button>}
             {registra && c.saldo > 0 && <button type="button" className={botonPrincipal} onClick={() => setPagando(true)}>Pagar</button>}
           </div>
+          <Historial documento="compra" id={c.id} version={c} puedeNota={registra} />
         </>}
       </PanelLateral>
       {anulando && <ModalMotivo titulo={`Anular ${numeroCP(c.numero)}`} boton="Anular compra"

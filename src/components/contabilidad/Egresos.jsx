@@ -6,6 +6,7 @@ import { fetchAllPages } from '../../utils/fetchAllPages'
 import { EncabezadoPagina, PanelLateral, useAtajoBuscar, useAviso } from '../shared/ui'
 import { ChevronRight, Plus } from '../shared/iconos'
 import { Buscador, Cargando, Chip, Error as Aviso, botonPrincipal, botonSecundario, etiqueta, fechaCorta, mensajeError, pesos, textoCuenta, usePermisoConta } from './comun'
+import Historial from './Historial'
 import { numeroCE, numeroCP, redondear } from './comunCompras'
 import { Etiqueta } from '../ventas/comun'
 import ModalMotivo from '../ventas/ModalMotivo'
@@ -93,6 +94,7 @@ export default function Egresos() {
               <button type="button" className={`${botonSecundario} text-feisen-rojo`} onClick={() => setAnulando(e)}>Anular</button>
               {e.disponible > 0 && <button type="button" className={botonPrincipal} onClick={() => setAplicando(e)}>Aplicar anticipo</button>}</div>}
           </div>
+          <Historial documento="egreso" id={e.id} version={e} puedeNota={registra} />
         </PanelLateral>
       )}
       {(nuevo || aplicando) && <FormEgreso anticipo={aplicando} onCerrar={() => { setNuevo(false); setAplicando(null) }} onListo={async t => { await cargar(); setNuevo(false); setAplicando(null); avisar(t) }} />}
