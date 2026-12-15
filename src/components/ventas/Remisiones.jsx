@@ -8,12 +8,13 @@ import { FileDown } from '../shared/iconos'
 import { Cargando, Error as Aviso, fechaCorta, hoy, mensajeError, pesos, useCentros } from '../contabilidad/comun'
 import { sumar, numeroCT, numeroRC, numeroRM, textoCantidad, usePermisoVentas } from './comun'
 import ListaFina from '../contabilidad/ListaFina'
+import { BotonRegistro, useAlVolver } from '../contabilidad/VentanaRegistro'
 import { Acciones, CabezaFina, Datos, NotaAnulado, Renglon, SeccionFina, accionFina, accionPrincipal, accionRoja, enlaceFino } from '../contabilidad/DetalleFino'
 import Historial from '../contabilidad/Historial'
 import ModalMotivo from './ModalMotivo'
 import { descargarRemision } from './descargarPDF'
 
-// ¿Qué se ha despachado y qué falta por pagar? Las remisiones se hacen desde la cotización aprobada.
+// ¿Qué se ha despachado y qué falta por pagar? Las remisiones salen de una cotización aprobada (NuevaRemision.jsx, en otra ventana).
 const FILTROS = [
   ['pendientes', 'Por cobrar', r => r.estado === 'contabilizada' && r.saldo > 0],
   ['vencidas', 'Vencidas', r => r.estado === 'contabilizada' && r.saldo > 0 && r.vence < hoy()],
@@ -25,6 +26,7 @@ const FILTROS = [
 const enQueVa = ({ estado, vence }, saldo) => estado === 'anulada' ? ['Anulada', 'rojo'] : saldo <= 0 ? ['Pagada'] : vence < hoy() ? ['Vencida', 'rojo'] : ['Por cobrar']
 
 export default function Remisiones() {
+  const { registra } = usePermisoVentas()
   const [params, setParams] = useSearchParams()
   const [aviso, avisar] = useAviso()
   const [filas, setFilas] = useState([])
@@ -42,12 +44,14 @@ export default function Remisiones() {
     setCargando(false)
   }, [])
   useEffect(() => { cargar() }, [cargar])
+  useAlVolver(cargar)
 
   const abrir = id => setParams(id ? { ver: id } : {}, { replace: true })
 
   return (
     <div className="space-y-4">
       <ListaFina modulo="Contabilidad › Clientes" titulo="Remisiones" filas={filas} cargando={cargando} error={error} filtros={FILTROS} placeholder="Número o cliente"
+        accion={registra && <BotonRegistro a="/contabilidad/remisiones/nueva">Nueva remisión</BotonRegistro>}
         buscarEn={r => `${numeroRM(r.numero)} RM-${r.fecha.slice(0, 4)}-${String(r.numero).padStart(5, '0')} ${r.cliente?.nombre || ''} ${numeroCT(r.cotizacion?.numero)}`}
         columnas={{ persona: 'Cliente', ultima: 'Por cobrar' }} abrir={r => abrir(r.id)}
         resumen={l => { const vivas = l.filter(r => r.estado === 'contabilizada'); return [pesos(sumar(vivas, 'total')), `por cobrar ${pesos(sumar(vivas, 'saldo'))}`] }}
@@ -57,12 +61,15 @@ export default function Remisiones() {
             ultima: anulada ? { texto: 'Anulada' } : r.saldo > 0 ? { texto: pesos(r.saldo), movil: vencida ? 'Vencida' : 'Debe', tono: vencida && 'rojo' } : { texto: 'Pagada', tono: 'gris' } }
         }}
         sinCoincidencias="Ninguna remisión coincide con lo que filtraste."
-        vacio={<>Todavía no hay remisiones. Abre una <Link className="text-feisen-azul" to="/ventas/cotizaciones">cotización</Link> aprobada y usa «Hacer remisión».</>} />
+        vacio="Todavía no hay remisiones. Hazlas con «Nueva remisión», desde una cotización aprobada." />
       {params.get('ver') && <DetalleRemision key={params.get('ver')} id={params.get('ver')} onCerrar={() => abrir(null)} onAnulada={async () => { await cargar(); abrir(null); avisar('Remisión anulada') }} />}
       {aviso}
     </div>
   )
 }
+
+// Todo lo de una remisión, para el panel y el PDF
+export const CAMPOS_REMISION = '*, cliente:conta_terceros(nombre, numero_documento, dv, direccion, ciudad), cotizacion:ventas_cotizaciones(id, numero), creador:profiles!ventas_remisiones_creado_por_fkey(nombre), anulador:profiles!ventas_remisiones_anulada_por_fkey(nombre), ventas_remision_lineas(*), ventas_recibo_aplicaciones(id, valor, recibo:ventas_recibos(numero, fecha, estado))'
 
 // Panel de una remisión. Lo usan Contabilidad › Clientes (Remisiones y Cartera) y el comprobante RM.
 export function DetalleRemision({ id, onCerrar, onAnulada }) {
@@ -75,7 +82,7 @@ export function DetalleRemision({ id, onCerrar, onAnulada }) {
   useEffect(() => {
     let vivo = true
     supabase.from('ventas_remisiones')
-      .select('*, cliente:conta_terceros(nombre, numero_documento, dv, direccion, ciudad), cotizacion:ventas_cotizaciones(id, numero), creador:profiles!ventas_remisiones_creado_por_fkey(nombre), anulador:profiles!ventas_remisiones_anulada_por_fkey(nombre), ventas_remision_lineas(*), ventas_recibo_aplicaciones(id, valor, recibo:ventas_recibos(numero, fecha, estado))')
+      .select(CAMPOS_REMISION)
       .eq('id', id).maybeSingle().then(({ data, error }) => { if (vivo) { setR(data); setError(error ? mensajeError(error) : data ? '' : 'Esta remisión no existe o no la puedes ver.') } })
     return () => { vivo = false }
   }, [id])

@@ -3548,6 +3548,14 @@ Pedido de Angie: lo que sale de la fundición de aluminio (poleas de la coquilla
 - **Pendiente de Angie:** crear los bancos de FC en Plan de cuentas (auxiliares de 111001); hasta entonces solo se paga en efectivo. Cuentas por pagar no trae lo que se debe en Odoo: eso es la fase 4.
 - Estos formularios no tienen borrador automático (`useBorrador`).
 
+## Remisiones y compras se registran en otra ventana (15/12/2026)
+
+- Angie pidió que crear un documento no abra una tarjeta al lado: ahora es una página completa en otra pestaña del navegador. La base común es `contabilidad/VentanaRegistro.jsx` (`BotonRegistro`, `Campo`, `Registrado`, `useAlVolver`).
+- `/contabilidad/remisiones/nueva` (`ventas/NuevaRemision.jsx`): se escoge la cotización aprobada con algo por despachar. «Hacer remisión» de la cotización abre la misma página con `?cotizacion=id`; la tarjeta que tenía la cotización ya no existe. La remisión sigue saliendo siempre de una cotización aprobada (regla de la base).
+- `/contabilidad/compras/nueva` (`contabilidad/NuevaCompra.jsx`, antes `FormCompra.jsx`). Los borradores automáticos conservan su clave.
+- Las dos rutas piden nivel «registra». Al volver a la pestaña de la lista o de la cotización, se recarga sola (`useAlVolver`).
+- Recibos de caja y pagos a proveedores siguen con el panel lateral. No hubo cambios en la base.
+
 ## Cartera y Cuentas por pagar como Odoo, y estado de cuenta (15/12/2026)
 
 - Angie escogió la opción A: tabla por edades (En fecha, 1-30, 31-60, 61-90, 91-120, Antiguos), una flechita por tercero que abre sus documentos. La pieza es `contabilidad/ListaEdades.jsx`; Cartera y PorPagar solo cargan los datos.

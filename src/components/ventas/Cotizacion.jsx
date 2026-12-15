@@ -3,7 +3,7 @@ import { Link, useLocation, useNavigate, useParams } from 'react-router-dom'
 import { supabase } from '../../lib/supabase'
 import { useAuth } from '../../contexts/AuthContext'
 import Modal from '../shared/Modal'
-import { useBorradorForm, useBorrador } from '../../hooks/useBorrador'
+import { useBorrador } from '../../hooks/useBorrador'
 import AvisoBorrador from '../shared/AvisoBorrador'
 import { useAviso } from '../shared/ui'
 import { ArrowLeft, Check, FileDown, Mail, MapPin, Package, Phone, Plus, Trash2, Truck, User, UserPlus, X } from '../shared/iconos'
@@ -20,8 +20,9 @@ import { EstadoCotizacion } from './Cotizaciones'
 import { descargarCotizacion } from './descargarPDF'
 import { useClientes } from './clientes'
 import Historial, { iniciales } from '../contabilidad/Historial'
-import AprobarConOF, { diferenciasConOF, entregasSinCuadrar, esFlete, listoPorLinea } from './AprobarConOF'
+import AprobarConOF, { diferenciasConOF, entregasSinCuadrar, esFlete } from './AprobarConOF'
 import ModalMotivo from './ModalMotivo'
+import { useAlVolver } from '../contabilidad/VentanaRegistro'
 import { estadoOF, formatoOF } from '../of/shared/formatters'
 
 // Una cotización. Abierta se edita; aprobada queda congelada y se despacha con una o varias remisiones.
@@ -79,7 +80,6 @@ function EditorCotizacion({ id }) {
   const [creandoCliente, setCreandoCliente] = useState(false)
   const [probable, setProbable] = useState(null)
   const [completando, setCompletando] = useState(null) // cliente al que se le completan los datos
-  const [remisionando, setRemisionando] = useState(false)
   const [orden, setOrden] = useState(null) // OF viva que salió de esta cotización
   const [aprobando, setAprobando] = useState(false)
   const [cerrando, setCerrando] = useState(false)
@@ -102,6 +102,7 @@ function EditorCotizacion({ id }) {
     setCambiada(false); setCargando(false)
   }, [id, nueva])
   useEffect(() => { cargar() }, [cargar])
+  useAlVolver(() => { if (cot?.estado === 'aprobada') cargar() }) // la remisión se hace en otra ventana
   useEffect(() => {
     if (!nueva) return
     const ver = () => { if (document.visibilityState === 'visible') proximoNumero().then(n => n && setProbable(n)) }
@@ -423,7 +424,7 @@ function EditorCotizacion({ id }) {
               {editable && (cambiada
                 ? <button type="button" className={`${botonPrincipal} ${ancho}`} disabled={trabajando || problemas.length > 0} onClick={alGuardar}>{trabajando ? 'Guardando…' : 'Guardar cotización'}</button>
                 : <button type="button" className={`${botonPrincipal} ${ancho}`} disabled={trabajando} onClick={alAprobar}>{trabajando ? 'Un momento…' : 'Aprobar'}</button>)}
-              {registra && porDespachar && <button type="button" className={`${botonPrincipal} ${ancho}`} onClick={() => setRemisionando(true)}><Truck size={16} /> Hacer remisión</button>}
+              {registra && porDespachar && <Link to={`/contabilidad/remisiones/nueva?cotizacion=${cot.id}`} target="_blank" className={`${botonPrincipal} ${ancho}`}><Truck size={16} /> Hacer remisión</Link>}
               {registra && porDespachar && conRemision && <button type="button" className={`${botonSecundario} ${ancho}`} disabled={trabajando} onClick={() => setCerrando(true)}>Cerrar lo pendiente</button>}
               {cerrada && <p className="text-sm text-feisen-texto-2">Lo que faltaba se cerró: {cot.motivo_cierre}</p>}
               {registra && cerrada && incompleta && <button type="button" className={`${botonSecundario} ${ancho}`} disabled={trabajando} onClick={() => accion(async () => {
@@ -453,76 +454,10 @@ function EditorCotizacion({ id }) {
         <FormTercero tercero={completando} onGuardado={async t => { await recargarTerceros(); setCompletando(null); avisar(`Datos de ${t.nombre} guardados`) }} /></Modal>}
       {aprobando && <AprobarConOF cotizacion={cot} cliente={cliente} lineas={lineasOF} orden={orden} onCerrar={() => setAprobando(false)}
         onListo={async r => { setAprobando(false); await cargar(); avisar(`Aprobada: ${formatoOF(r.numero)} ${{ creada: 'creada', actualizada: 'actualizada' }[r.accion] || 'queda como estaba'}`) }} />}
-      {remisionando && <ModalRemision cotizacion={cot} lineas={lineasRemision.filter(l => l.falta > 0)} listo={listoPorLinea(lineasRemision, orden)} orden={orden} onCerrar={() => setRemisionando(false)}
-        onListo={async () => { setRemisionando(false); await cargar(); avisar('Remisión hecha y contabilizada') }} />}
       {cerrando && <ModalMotivo titulo={`Cerrar lo pendiente de ${numeroCT(cot.numero)}`} boton="Cerrar lo pendiente" onCerrar={() => setCerrando(false)} onAnular={cambiarCierre}
         explicacion={`No se va a despachar: ${lineasRemision.filter(l => l.falta > 0).map(l => `${textoCantidad(l.falta)} × ${l.descripcion}`).join(', ')}. Lo que ya salió sigue igual.`}
         onListo={async () => { setCerrando(false); await cargar(); avisar('Lo pendiente quedó cerrado') }} />}
       {aviso}
     </div>
-  )
-}
-
-// listo: { linea.id: unidades hechas en la OF que no han salido }, o null si no hay OF
-function ModalRemision({ cotizacion, lineas, listo, orden, onCerrar, onListo }) {
-  const [fecha, setFecha] = useState(hoy())
-  const [plazo, setPlazo] = useState('0')
-  const [notas, setNotas] = useState('')
-  const [cant, setCant] = useState(() => Object.fromEntries(lineas.map(l => [l.id, listo?.[l.id] ? textoCantidad(listo[l.id]) : ''])))
-  const [error, setError] = useState('')
-  const [trabajando, setTrabajando] = useState(false)
-  const borrador = useBorradorForm({
-    clave: `remision:${cotizacion.id}`, form: { fecha, plazo, notas, cant }, base: JSON.stringify(lineas.map(l => [l.id, l.falta, listo?.[l.id]])),
-    setForm: d => { setFecha(d.fecha); setPlazo(d.plazo); setNotas(d.notas); setCant(c => Object.fromEntries(Object.keys(c).map(k => [k, d.cant[k] ?? c[k]]))) },
-  })
-  const total = lineas.reduce((s, l) => s + subtotalLinea(leerCantidad(cant[l.id]), leerPesos(l.precio), leerCantidad(l.descuento)), 0)
-  const pasada = lineas.find(l => leerCantidad(cant[l.id]) > l.falta)
-  // Más de lo que la planta tiene hecho: se avisa, no se bloquea (pudo faltar registrar la fabricación)
-  const sinHacer = l => !!listo && !esFlete(l.producto) && leerCantidad(cant[l.id]) > listo[l.id] && leerCantidad(cant[l.id]) <= l.falta
-  const quedan = lineas.filter(l => l.falta > leerCantidad(cant[l.id]))
-  const dias = Math.max(0, parseInt(plazo, 10) || 0)
-  const vence = fecha ? sumarDias(fecha, dias) : ''
-
-  const hacer = async () => {
-    setTrabajando(true); setError('')
-    borrador.idParaGuardar() // si se cierra la app aquí, al volver se pide revisar que no haya quedado
-    const { error } = await supabase.rpc('ventas_remisionar', {
-      p_cotizacion: cotizacion.id, p_fecha: fecha, p_vence: vence, p_notas: notas,
-      p_lineas: lineas.map(l => ({ linea_id: l.id, cantidad: leerCantidad(cant[l.id]) })).filter(l => l.cantidad > 0),
-    })
-    setTrabajando(false)
-    if (error) { setError(mensajeError(error)); return }
-    borrador.borrar()
-    onListo()
-  }
-  return (
-    <Modal titulo={`Remisión de ${numeroCT(cotizacion.numero)}`} onCerrar={onCerrar}>
-      <div className="space-y-4">
-        <AvisoBorrador borrador={borrador} />
-        <p className="text-sm text-feisen-texto-2">Queda contabilizada de una vez: le suma la deuda al cliente y registra la venta. Para corregirla después hay que anularla.</p>
-        <div className="flex items-center justify-between gap-3 -mb-2"><span className={etiqueta}>¿Cuánto sale hoy?</span>
-          <button type="button" className="text-sm font-medium text-feisen-azul min-h-[44px] shrink-0" onClick={() => setCant(Object.fromEntries(lineas.map(l => [l.id, textoCantidad(l.falta)])))}>Sale todo</button></div>
-        <ul className="divide-y divide-feisen-borde-suave border-y border-feisen-borde-suave">
-          {lineas.map(l => (
-            <li key={l.id} className="py-2 flex items-center gap-3">
-              <div className="flex-1 min-w-0"><p className="text-sm text-feisen-texto">{l.descripcion}</p><p className={`text-xs ${leerCantidad(cant[l.id]) > l.falta ? 'text-feisen-rojo' : 'text-feisen-texto-2'}`}>Faltan {textoCantidad(l.falta)}{listo && !esFlete(l.producto) ? ` · ya hechas sin salir: ${textoCantidad(listo[l.id])}` : ''}</p>
-                {sinHacer(l) && <p className="text-xs text-amber-700">La {formatoOF(orden.numero)} no tiene tantas hechas. Revisa antes de cobrarlas.</p>}</div>
-              <input aria-label={`Cantidad que se despacha de ${l.descripcion}`} className={`${campo} !w-20 text-right tabular-nums`} inputMode="decimal" placeholder="0" value={cant[l.id]} onFocus={e => e.target.select()} onChange={e => setCant(c => ({ ...c, [l.id]: e.target.value }))} />
-            </li>))}
-        </ul>
-        <div className="grid grid-cols-2 gap-3">
-          <label className="block"><span className={etiqueta}>Fecha</span><input type="date" className={campo} value={fecha} onChange={e => setFecha(e.target.value)} /></label>
-          <label className="block"><span className={etiqueta}>Plazo (días)</span><input className={campo} inputMode="numeric" value={plazo} onFocus={e => e.target.select()} onChange={e => setPlazo(e.target.value.replace(/\D/g, '').slice(0, 3))} />
-            <span className="text-xs text-feisen-texto-2">{dias ? `Vence el ${fechaCorta(vence)}` : 'De contado'}</span></label>
-        </div>
-        <label className="block"><span className={etiqueta}>Notas</span><textarea rows={2} className={campo} value={notas} placeholder="Referencias, color, orden de compra… (salen en el PDF)" onChange={e => setNotas(e.target.value)} /></label>
-        <Aviso mensaje={error} />
-        {total > 0 && !pasada && <p className="text-sm text-feisen-texto-2">{quedan.length ? `Entrega parcial. Queda pendiente: ${quedan.map(l => `${textoCantidad(l.falta - leerCantidad(cant[l.id]))} × ${l.producto || l.descripcion}`).join(', ')}.` : 'Con esta remisión el pedido queda completo.'}</p>}
-        <div className="flex items-center justify-between gap-2">
-          <span className="text-lg font-semibold tabular-nums text-feisen-texto">{pesos(total)}</span>
-          <button type="button" className={botonPrincipal} disabled={trabajando || total <= 0 || !!pasada || !fecha} onClick={hacer}>{trabajando ? 'Contabilizando…' : 'Hacer remisión'}</button>
-        </div>
-      </div>
-    </Modal>
   )
 }

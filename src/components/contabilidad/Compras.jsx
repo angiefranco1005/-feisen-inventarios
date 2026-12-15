@@ -3,15 +3,15 @@ import { Link, useSearchParams } from 'react-router-dom'
 import { supabase } from '../../lib/supabase'
 import { fetchAllPages } from '../../utils/fetchAllPages'
 import { PanelLateral, useAviso } from '../shared/ui'
-import { Paperclip, Plus } from '../shared/iconos'
+import { Paperclip } from '../shared/iconos'
 import { Cargando, Error as Aviso, fechaCorta, hoy, mensajeError, pesos, textoCuenta, usePermisoConta } from './comun'
-import ListaFina, { botonFino } from './ListaFina'
+import ListaFina from './ListaFina'
 import { Acciones, CabezaFina, Datos, NotaAnulado, Renglon, SeccionFina, accionFina, accionPrincipal, accionRoja, enlaceFino } from './DetalleFino'
 import Historial from './Historial'
 import { TIPOS_SOPORTE, enlaceSoporte, numeroCE, numeroCP, redondear, subirSoporte } from './comunCompras'
 import { sumar } from '../ventas/comun'
 import ModalMotivo from '../ventas/ModalMotivo'
-import FormCompra from './FormCompra'
+import { BotonRegistro, useAlVolver } from './VentanaRegistro'
 import FormEgreso from './FormEgreso'
 
 // ¿Qué ha comprado FC, qué falta por pagar y qué compras están sin soporte?
@@ -36,7 +36,6 @@ export default function Compras() {
   const [filas, setFilas] = useState([])
   const [cargando, setCargando] = useState(true)
   const [error, setError] = useState('')
-  const [nueva, setNueva] = useState(false)
 
   const cargar = useCallback(async () => {
     const { data, error } = await fetchAllPages((d, h) => supabase.from('conta_compras').select(CAMPOS).order('numero', { ascending: false }).range(d, h))
@@ -44,13 +43,14 @@ export default function Compras() {
     setFilas((data || []).map(conSaldo)); setCargando(false)
   }, [])
   useEffect(() => { cargar() }, [cargar])
+  useAlVolver(cargar)
 
   const abrir = id => setParams(id ? { ver: id } : {}, { replace: true })
 
   return (
     <div className="space-y-4">
       <ListaFina modulo="Contabilidad › Proveedores" titulo="Compras" filas={filas} cargando={cargando} error={error} filtros={FILTROS} placeholder="Proveedor, producto o factura"
-        accion={registra && <button type="button" className={botonFino} disabled={cargando} onClick={() => setNueva(true)}><Plus size={16} /> Registrar compra</button>}
+        accion={registra && <BotonRegistro a="/contabilidad/compras/nueva">Registrar compra</BotonRegistro>}
         buscarEn={c => `${numeroCP(c.numero)} ${c.proveedor?.nombre || ''} ${c.factura || ''} ${c.notas || ''} ${c.conta_compra_lineas.map(l => `${l.descripcion} ${l.cuenta?.nombre}`).join(' ')}`}
         columnas={{ persona: 'Proveedor', detalle: 'Qué se compró', ultima: 'Por pagar' }} abrir={c => abrir(c.id)}
         resumen={l => { const vivas = l.filter(c => c.estado === 'contabilizada'); return [pesos(sumar(vivas, 'total')), `por pagar ${pesos(sumar(vivas, 'saldo'))}`] }}
@@ -59,7 +59,6 @@ export default function Compras() {
           ultima: c.estado === 'anulada' ? { texto: 'Anulada' } : c.saldo > 0 ? { texto: pesos(c.saldo), movil: vencida(c) ? 'Vencida' : 'Se debe', tono: vencida(c) && 'rojo' } : { texto: 'Pagada', tono: 'gris' } })}
         sinCoincidencias="Ninguna compra coincide con lo que filtraste."
         vacio="Todavía no hay compras. Regístralas con «Registrar compra»: proveedor, cuenta, valor y cómo se pagó." />
-      {nueva && <FormCompra compras={filas} onCerrar={() => setNueva(false)} onListo={async (t, otra) => { if (!otra) setNueva(false); avisar(t); await cargar() }} />}
       {params.get('ver') && <DetalleCompra key={params.get('ver')} id={params.get('ver')} onCerrar={() => abrir(null)} onCambio={async t => { avisar(t); await cargar() }} />}
       {aviso}
     </div>
