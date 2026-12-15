@@ -545,6 +545,7 @@ export default function ListaPedidos() {
   // Entradas a mano de los mismos productos, hechas después de pedir y sin pedido asociado:
   // casi siempre son esta misma compra registrada por Movimientos › Entrada (ver iniciarRecibido)
   const [entradasPrevias, setEntradasPrevias] = useState([])
+  const [previasCubrenTodo, setPreviasCubrenTodo] = useState(false) // lo entrado a mano cubre todo lo pendiente
   const [confirmElim,   setConfirmElim]   = useState(null)
   const [confirmCerrar, setConfirmCerrar] = useState(null) // pedido a cerrar
   const [motivoCierre,  setMotivoCierre]  = useState('')
@@ -747,7 +748,7 @@ export default function ListaPedidos() {
     setCantRec(inicial)
     setFechaRecepcion(hoyCol())
     setSerialesRec({}); setMotoresRec(new Set()); setErrorRec('')
-    setEntradasPrevias([])
+    setEntradasPrevias([]); setPreviasCubrenTodo(false)
     setModalRecibido({ pedido, conEntrada })
     const ids = (pedido.pedido_items || []).map(it => it.item_id).filter(Boolean)
     if (ids.length) {
@@ -756,7 +757,9 @@ export default function ListaPedidos() {
       // ¿Ya se registró esta compra a mano? (14/12/2026: en noviembre la lámina de Corte y Doblez
       // entró dos veces: a mano al llegar y otra vez al recibir el pedido con la casilla marcada.)
       // Se buscan entradas de compra (sin bodega de origen, sin pedido) de estos productos desde que
-      // se hizo el pedido. Si hay, la casilla de crear entrada arranca desmarcada.
+      // se hizo el pedido. Si hay, se avisa; la casilla solo arranca desmarcada cuando lo entrado a
+      // mano cubre TODO lo pendiente. (15/12/2026: en el PED-0388, 6 pasadores entrados a mano
+      // desmarcaron la casilla de las 22 referencias y el pedido quedó sin entrada.)
       if (conEntrada) {
         supabase.from('movimientos')
           .select('id, numero, cantidad, fecha_movimiento, created_at, proveedor, item_id, items(nombre)')
@@ -766,8 +769,17 @@ export default function ListaPedidos() {
           .order('created_at')
           .then(({ data }) => {
             if (!data?.length) return
+            const sumar = (filas, cant) => filas.reduce((acc, f) => {
+              acc[f.item_id] = (acc[f.item_id] || 0) + cant(f)
+              return acc
+            }, {})
+            const entrado = sumar(data, e => Number(e.cantidad) || 0)
+            const pendiente = sumar((pedido.pedido_items || []).filter(it => it.item_id),
+              it => Math.max(0, it.cantidad - (it.cantidad_recibida || 0)))
+            const cubreTodo = Object.entries(pendiente).every(([id, cant]) => (entrado[id] || 0) >= cant)
             setEntradasPrevias(data)
-            setModalRecibido(m => (m && m.pedido.id === pedido.id ? { ...m, conEntrada: false } : m))
+            setPreviasCubrenTodo(cubreTodo)
+            if (cubreTodo) setModalRecibido(m => (m && m.pedido.id === pedido.id ? { ...m, conEntrada: false } : m))
           })
       }
     }
@@ -1369,7 +1381,7 @@ export default function ListaPedidos() {
             <p className="text-sm text-gray-500">Ingresa la cantidad que llegó realmente de cada ítem.</p>
             {entradasPrevias.length > 0 && (
               <div className="bg-amber-50 border border-amber-200 rounded-xl px-3 py-2.5 text-sm text-amber-800 space-y-1.5">
-                <p className="font-semibold">Ojo: esto ya parece registrado a mano</p>
+                <p className="font-semibold">{previasCubrenTodo ? 'Ojo: esto ya parece registrado a mano' : 'Ojo: una parte ya parece registrada a mano'}</p>
                 <ul className="text-xs space-y-0.5">
                   {entradasPrevias.map(e => (
                     <li key={e.id}>
@@ -1377,7 +1389,9 @@ export default function ListaPedidos() {
                     </li>
                   ))}
                 </ul>
-                <p className="text-xs">Por eso la casilla de crear entrada quedó desmarcada. Márcala solo si es otra compra distinta; si no, se sumaría dos veces.</p>
+                <p className="text-xs">{previasCubrenTodo
+                  ? 'Por eso la casilla de crear entrada quedó desmarcada. Márcala solo si es otra compra distinta; si no, se sumaría dos veces.'
+                  : 'La casilla de crear entrada sigue marcada para que entre el resto del pedido. Si lo de la lista es de esta misma compra, revierte esa entrada a mano para que no se sume dos veces.'}</p>
               </div>
             )}
             <label className="flex items-start gap-3 bg-feisen-fondo rounded-xl px-3 py-3 cursor-pointer">

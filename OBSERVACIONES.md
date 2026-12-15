@@ -3542,3 +3542,7 @@ Pedido de Angie: lo que sale de la fundición de aluminio (poleas de la coquilla
 - **Decisiones de Angie:** renglones por producto (cantidad y precio) **o** "Genérico" por ahora ("eso más adelante cambiará"); separadas de las órdenes de compra; soporte opcional con aviso.
 - **Diseño:** `supabase/migraciones/2026-12-15_contabilidad_compras.sql`. Compra CP: débito costo/gasto, crédito 220500. Pago CE: débito 220500, crédito efectivo o banco. Se puede pagar al registrar. Lo pagado sin compra queda como anticipo. El proveedor del ERP se vuelve tercero contable la primera vez que se le compra. No mueve inventario.
 - La misma factura del mismo proveedor no entra dos veces. Anular una compra puede anular también los pagos que eran solo de ella.
+
+## 2026-12-15 — PED-0388 recibido sin entrada y aviso de compras dobles
+- PED-0388 (Mecanizados, 22 referencias, 439 und, ~$8,6 M) se recibió "sin entrada". Con OK de Angie se creó la entrada MOV-WA-0041 (`supabase/migraciones/2026-12-15_entrada_pedido_0388.sql`) y se corrigió el historial.
+- Causa muy probable: el aviso del 14/12 desmarcaba "Crear entrada" para TODO el pedido con una sola coincidencia (REC-WA-0196, 6 pasadores de 18). Ahora solo la desmarca si lo entrado a mano cubre todo lo pendiente; si cubre una parte, avisa y la deja marcada.
