@@ -85,11 +85,12 @@ export default function EstadoCuenta() {
   const detalle = l => NOMBRE[l.comp.origen] ? `${NOMBRE[l.comp.origen]}${l.doc?.factura ? ` · factura ${l.doc.factura}` : ''}` : l.detalle || l.comp.concepto
   const ruta = l => !apuntes && RUTA[l.comp.origen] ? `/contabilidad/${RUTA[l.comp.origen]}?ver=${l.comp.origen_id}` : `/contabilidad/comprobantes/${l.comp.id}`
   const vencida = l => l.doc && Number(l.doc.saldo) > 0 && l.doc.vence < hoy()
-  const pdf = async () => {
+  const descargar = async tipo => { // 'pdf' o 'excel': llevan lo mismo que se ve
     setBajando(true); setError('')
     try {
-      const { pdfEstadoCuenta } = await import('../../utils/estadoCuentaPDF')
-      pdfEstadoCuenta({ tercero: datos.tercero, anio, anterior, final, filas: filas.map(l => ({ fecha: l.comp.fecha, documento: numero(l), detalle: detalle(l), vence: l.doc?.vence, vencida: vencida(l), valor: l.valor, saldo: l.saldo })) })
+      const d = { tercero: datos.tercero, anio, anterior, final, filas: filas.map(l => ({ fecha: l.comp.fecha, documento: numero(l), detalle: detalle(l), vence: l.doc?.vence, vencida: vencida(l), valor: l.valor, saldo: l.saldo })) }
+      if (tipo === 'excel') (await import('../../utils/estadoCuentaExcel')).excelEstadoCuenta(d)
+      else (await import('../../utils/estadoCuentaPDF')).pdfEstadoCuenta(d)
     } catch (e) { setError(mensajeError(e)) }
     setBajando(false)
   }
@@ -110,7 +111,7 @@ export default function EstadoCuenta() {
           <div className="flex items-center gap-5">
             <select aria-label="Año" value={anio} onChange={e => fijar('anio', e.target.value)} className="min-h-[44px] sm:min-h-0 sm:py-1.5 sm:!text-[13px] bg-transparent border-0 text-feisen-texto-2 cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-feisen-azul-suave rounded">
               {anios.map(a => <option key={a} value={a}>{a}</option>)}<option value="todo">Todos los años</option></select>
-            {!apuntes && <button type="button" disabled={bajando || !lineas.length} onClick={pdf} className={`${accionFina} !text-feisen-azul`}><FileDown size={15} /> Descargar PDF</button>}
+            {!apuntes && [['pdf', 'PDF'], ['excel', 'Excel']].map(([k, t]) => <button key={k} type="button" aria-label={`Descargar ${t}`} disabled={bajando || !lineas.length} onClick={() => descargar(k)} className={`${accionFina} !text-feisen-azul`}><FileDown size={15} /> {t}</button>)}
           </div>
         </div>
         <div role="group" aria-label="Vista" className="px-4 sm:px-6 pt-2 sm:pt-4 flex gap-6 border-b border-feisen-borde-suave">{pestana(!apuntes, '', 'Estado de cuenta')}{pestana(apuntes, 'apuntes', 'Apuntes contables')}</div>

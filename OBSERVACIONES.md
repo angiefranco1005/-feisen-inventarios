@@ -3659,3 +3659,6 @@ Pedido de Angie: lo que sale de la fundición de aluminio (poleas de la coquilla
 - **Sin IA dentro del ERP:** «Copiar para Claude» arma el pedido con el formato y «Pegar acta redactada» lo lee (`FORMATO_ACTA` y `leerActa` en `comun.js`: si cambia uno, cambia el otro). Si un nombre sirve para dos personas («William»), queda por confirmar.
 - **Pendiente:** redactar con IA desde el ERP, subir el audio y transcribirlo, recordatorios por correo, acceso de los jefes.
 - **Probado** con la migración en una base local desechable: candados, 48 h, versiones, y que un jefe u otro ADMIN no ven nada.
+
+## 2026-12-15 — Estado de cuenta en Excel
+- En `contabilidad/EstadoCuenta.jsx` hay dos descargas: PDF y Excel. Llevan los mismos datos (año escogido, saldo anterior, documentos y saldo). El Excel está en `utils/estadoCuentaExcel.js`, con fechas y valores como fecha y número de verdad. «Apuntes contables» sigue sin descarga: es interno.
