@@ -11,6 +11,14 @@ Datos leídos el 15/12/2026 con la función `contabilidad-plan`, que solo lee de
 - **Odoo Feisen usa 213 cuentas en 2026.** Sirven de referencia para lo que FC va a necesitar cuando lleve una contabilidad completa en el ERP: varios bancos, nómina con provisiones, retenciones, activos fijos, patrimonio, etc.
 - Por eso en cada grupo se muestran **las cuentas que FC usa hoy** y, cuando sirve, **las que usa Feisen y FC podría necesitar**.
 
+## Pantallas pedidas para Contabilidad
+
+- **Pestaña "Plan de cuentas"** (pedido de Angie, 15/12/2026): *"dejar una pestaña como en Odoo FC de plan de cuentas para modificar si es necesario"*. Como en Odoo:
+  - lista con buscador, que muestra código, nombre, tipo, cuenta padre y si pide tercero;
+  - crear una cuenta o subcuenta nueva (por ejemplo cada banco bajo 111001);
+  - cambiar el nombre y los datos de una cuenta;
+  - archivar una cuenta. Una cuenta con movimientos no se borra ni cambia de código, solo se archiva, para no romper la historia.
+
 Decisiones posibles por cuenta: **Pasa** · **Pasa con cambio** (nombre o código) · **No pasa**.
 
 ---
