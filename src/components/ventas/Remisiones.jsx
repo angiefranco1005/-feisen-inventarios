@@ -5,10 +5,11 @@ import { useAuth } from '../../contexts/AuthContext'
 import { coincideBusqueda } from '../../utils/busqueda'
 import { fetchAllPages } from '../../utils/fetchAllPages'
 import { EncabezadoPagina, PanelLateral, useAtajoBuscar, useAviso } from '../shared/ui'
-import { ChevronRight } from '../shared/iconos'
-import { Buscador, Cargando, Chip, Error as Aviso, botonSecundario, etiqueta, fechaCorta, hoy, mensajeError, pesos } from '../contabilidad/comun'
+import { ChevronRight, FileDown } from '../shared/iconos'
+import { Buscador, Cargando, Chip, Error as Aviso, botonPrincipal, botonSecundario, etiqueta, fechaCorta, hoy, mensajeError, pesos } from '../contabilidad/comun'
 import { Etiqueta, numeroCT, numeroRC, numeroRM, textoCantidad, usePermisoVentas } from './comun'
 import ModalMotivo from './ModalMotivo'
+import { descargarRemision } from './descargarPDF'
 
 // ¿Qué se ha despachado y qué falta por pagar? Las remisiones se hacen desde la cotización aprobada.
 const PASO = 100
@@ -52,7 +53,7 @@ export default function Remisiones() {
 
   const lista = useMemo(() => {
     const cumple = FILTROS.find(f => f[0] === filtro)?.[2] || (() => true)
-    return filas.filter(r => cumple(r) && coincideBusqueda(`${numeroRM(r.numero)} ${r.numero} ${r.cliente?.nombre || ''} ${numeroCT(r.cotizacion?.numero)}`, busqueda))
+    return filas.filter(r => cumple(r) && coincideBusqueda(`${numeroRM(r.numero)} RM-${r.fecha.slice(0, 4)}-${String(r.numero).padStart(5, '0')} ${r.cliente?.nombre || ''} ${numeroCT(r.cotizacion?.numero)}`, busqueda))
   }, [filas, filtro, busqueda])
   const abrir = id => setParams(id ? { ver: id } : {}, { replace: true })
 
@@ -95,7 +96,7 @@ export function DetalleRemision({ id, onCerrar, onAnulada }) {
   useEffect(() => {
     let vivo = true
     supabase.from('ventas_remisiones')
-      .select('*, cliente:conta_terceros(nombre, numero_documento), cotizacion:ventas_cotizaciones(id, numero), creador:profiles!ventas_remisiones_creado_por_fkey(nombre), anulador:profiles!ventas_remisiones_anulada_por_fkey(nombre), ventas_remision_lineas(*), ventas_recibo_aplicaciones(id, valor, recibo:ventas_recibos(numero, fecha, estado))')
+      .select('*, cliente:conta_terceros(nombre, numero_documento, dv, direccion, ciudad), cotizacion:ventas_cotizaciones(id, numero), creador:profiles!ventas_remisiones_creado_por_fkey(nombre), anulador:profiles!ventas_remisiones_anulada_por_fkey(nombre), ventas_remision_lineas(*), ventas_recibo_aplicaciones(id, valor, recibo:ventas_recibos(numero, fecha, estado))')
       .eq('id', id).maybeSingle().then(({ data, error }) => { if (vivo) { setR(data); setError(error ? mensajeError(error) : data ? '' : 'Esta remisión no existe o no la puedes ver.') } })
     return () => { vivo = false }
   }, [id])
@@ -129,9 +130,10 @@ export function DetalleRemision({ id, onCerrar, onAnulada }) {
           {pagos.map(a => <div key={a.id} className="flex justify-between py-1 text-sm text-feisen-texto-2 tabular-nums"><span>{numeroRC(a.recibo.numero)} · {fechaCorta(a.recibo.fecha)}</span><span>− {pesos(a.valor)}</span></div>)}
           {r.estado === 'contabilizada' && <div className="flex justify-between py-2 text-sm font-semibold tabular-nums border-t border-feisen-borde-suave"><span>Falta por pagar</span><span>{pesos(saldo)}</span></div>}
         </section>
-        <div className="flex flex-wrap justify-between gap-2">
-          {puedeRuta('/contabilidad/comprobantes') ? <Link className={botonSecundario} to={`/contabilidad/comprobantes/${r.comprobante_id}`}>Ver asiento</Link> : <span />}
+        <div className="flex flex-wrap justify-end gap-2">
+          {puedeRuta('/contabilidad/comprobantes') && <Link className={botonSecundario} to={`/contabilidad/comprobantes/${r.comprobante_id}`}>Ver asiento</Link>}
           {anulaRemision && onAnulada && r.estado === 'contabilizada' && <button type="button" className={`${botonSecundario} text-feisen-rojo`} onClick={() => setAnulando(true)}>Anular</button>}
+          <button type="button" className={botonPrincipal} onClick={() => descargarRemision(r).catch(e => setError(mensajeError(e)))}><FileDown size={16} /> Descargar PDF</button>
         </div>
       </>}
       {anulando && <ModalMotivo titulo={`Anular ${numeroRM(r.numero)}`} boton="Anular remisión" explicacion="También se anula su asiento, y lo despachado vuelve a quedar pendiente en la cotización."

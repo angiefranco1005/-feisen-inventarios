@@ -3,7 +3,7 @@ import { Link, useNavigate, useParams } from 'react-router-dom'
 import { supabase } from '../../lib/supabase'
 import Modal from '../shared/Modal'
 import { useAviso } from '../shared/ui'
-import { ArrowLeft, Plus, Trash2, UserPlus, X } from '../shared/iconos'
+import { ArrowLeft, FileDown, Plus, Trash2, UserPlus, X } from '../shared/iconos'
 import {
   Cargando, Error as Aviso, Selector, botonPrincipal, botonSecundario, campo, etiqueta, fechaCorta, formatoEntrada, hoy, leerPesos, mensajeError,
   pesos, textoTercero, useTerceros,
@@ -14,6 +14,7 @@ import {
   usePermisoVentas, usePrecios, useProductosErp,
 } from './comun'
 import { EstadoCotizacion } from './Cotizaciones'
+import { descargarCotizacion } from './descargarPDF'
 
 // Una cotización. Abierta se edita; aprobada queda congelada y se despacha con una o varias remisiones.
 // Una máquina se cotiza como producto + motor: el precio es estructura + motor, igual que en la OF.
@@ -161,11 +162,12 @@ function EditorCotizacion({ id }) {
           <h1 className="text-xl font-semibold text-feisen-texto flex items-center gap-2">{nueva ? 'Nueva cotización' : numeroCT(cot.numero)} {cot && <EstadoCotizacion estado={aprobada ? (porDespachar ? 'despachar' : 'despachada') : cot.estado} />}</h1>
           {cot && <p className="text-sm text-feisen-texto-2 mt-0.5">Hecha por {cot.creador?.nombre || '—'}{cot.aprobada_at && ` · aprobada por ${cot.aprobador?.nombre || '—'} el ${fechaCorta(cot.aprobada_at)}`}</p>}
         </div>
-        {registra && (
+        {cot && (
           <div className="flex flex-wrap gap-2">
-            {cot?.estado === 'abierta' && !cambiada && <button type="button" className={botonSecundario} disabled={trabajando} onClick={() => cambiarEstado('perdida', 'Marcada como perdida')}>Se perdió</button>}
-            {((aprobada && !conRemision) || cot?.estado === 'perdida') && <button type="button" className={botonSecundario} disabled={trabajando} onClick={() => cambiarEstado('abierta', 'Cotización abierta de nuevo')}>Volver a abrir</button>}
-            {porDespachar && <button type="button" className={botonPrincipal} onClick={() => setRemisionando(true)}>Hacer remisión</button>}
+            {!cambiada && <button type="button" className={botonSecundario} disabled={!cliente} onClick={() => accion(() => descargarCotizacion(cot, cliente))}><FileDown size={16} /> Descargar PDF</button>}
+            {registra && cot.estado === 'abierta' && !cambiada && <button type="button" className={botonSecundario} disabled={trabajando} onClick={() => cambiarEstado('perdida', 'Marcada como perdida')}>Se perdió</button>}
+            {registra && ((aprobada && !conRemision) || cot.estado === 'perdida') && <button type="button" className={botonSecundario} disabled={trabajando} onClick={() => cambiarEstado('abierta', 'Cotización abierta de nuevo')}>Volver a abrir</button>}
+            {registra && porDespachar && <button type="button" className={botonPrincipal} onClick={() => setRemisionando(true)}>Hacer remisión</button>}
           </div>
         )}
       </div>
@@ -243,7 +245,7 @@ function EditorCotizacion({ id }) {
       </div>
 
       {(editable || cab.notas) && <label className="block bg-white border border-feisen-borde rounded-xl p-4"><span className={etiqueta}>Notas</span>
-        {editable ? <textarea className={campo} rows={2} value={cab.notas} placeholder="Tiempo de entrega, forma de pago…" onChange={e => editar(() => setCab(c => ({ ...c, notas: e.target.value })))} /> : <p className="text-sm text-feisen-texto whitespace-pre-wrap">{cab.notas}</p>}</label>}
+        {editable ? <textarea className={campo} rows={2} value={cab.notas} placeholder="Tiempo de entrega, forma de pago… (salen en el PDF)" onChange={e => editar(() => setCab(c => ({ ...c, notas: e.target.value })))} /> : <p className="text-sm text-feisen-texto whitespace-pre-wrap">{cab.notas}</p>}</label>}
 
       {remisiones.length > 0 && (
         <section className="bg-white border border-feisen-borde rounded-xl">
@@ -312,7 +314,7 @@ function ModalRemision({ cotizacion, lineas, onCerrar, onListo }) {
           <label className="block"><span className={etiqueta}>Plazo (días)</span><input className={campo} inputMode="numeric" value={plazo} onFocus={e => e.target.select()} onChange={e => setPlazo(e.target.value.replace(/\D/g, '').slice(0, 3))} />
             <span className="text-xs text-feisen-texto-2">{dias ? `Vence el ${fechaCorta(vence)}` : 'De contado'}</span></label>
         </div>
-        <label className="block"><span className={etiqueta}>Notas</span><input className={campo} value={notas} placeholder="Transportador, orden de compra…" onChange={e => setNotas(e.target.value)} /></label>
+        <label className="block"><span className={etiqueta}>Notas</span><textarea rows={2} className={campo} value={notas} placeholder="Referencias, color, orden de compra… (salen en el PDF)" onChange={e => setNotas(e.target.value)} /></label>
         <Aviso mensaje={error} />
         <div className="flex items-center justify-between gap-2">
           <span className="text-lg font-semibold tabular-nums text-feisen-texto">{pesos(total)}</span>
