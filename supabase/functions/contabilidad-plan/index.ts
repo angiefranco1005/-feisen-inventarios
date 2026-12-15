@@ -7,6 +7,9 @@
 //
 // Los totales salen de `formatted_read_group` (agrega en el servidor, sin tope de apuntes).
 // Se le pasa { empresa: 'fc' | 'feisen' }. **No escribe nada en Odoo.**
+//
+// Acción 'muestra_ventas' (15/12/2026, fase 2): las últimas cotizaciones y remisiones con sus líneas y
+// conteos, para diseñar la cotización → remisión del ERP igual a como se trabaja hoy en Odoo FC.
 import { serve } from 'https://deno.land/std@0.168.0/http/server.ts'
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2'
 
@@ -77,6 +80,47 @@ async function plan(quien: string) {
   }).sort((a: any, b: any) => a.codigo.localeCompare(b.codigo))
 }
 
+const recortar = (o: any, campos: string[]) => Object.fromEntries(campos.filter(k => k in o).map(k => [k, o[k]]))
+
+async function muestraVentas(quien: string, n: number) {
+  const cfg = ODOO[quien]
+  const clave = Deno.env.get(cfg.secreto)
+  if (!clave) throw new Error(`Falta la clave API de Odoo de ${quien}.`)
+  const q = (modelo: string, metodo: string, cuerpo: unknown) => odoo(cfg, clave, modelo, metodo, cuerpo)
+  const contar = (modelo: string, domain: unknown[]) => q(modelo, 'search_count', { domain }).catch((e: Error) => `error: ${e.message}`)
+
+  const [cotizaciones, facturas, conteos] = await Promise.all([
+    q('sale.order', 'search_read', { domain: [], order: 'id desc', limit: n }),
+    q('account.move', 'search_read', { domain: [['move_type', 'in', ['out_invoice', 'out_refund']]], order: 'id desc', limit: n }),
+    Promise.all([
+      contar('sale.order', []), contar('sale.order', [['state', '=', 'sale']]), contar('sale.order', [['state', 'in', ['draft', 'sent']]]),
+      contar('account.move', [['move_type', '=', 'out_invoice'], ['state', '=', 'posted']]),
+      contar('account.move', [['move_type', '=', 'out_refund'], ['state', '=', 'posted']]),
+      contar('stock.picking', []), contar('product.product', []), contar('account.payment', []),
+      contar('account.move', [['move_type', '=', 'out_invoice'], ['state', '=', 'posted'], ['invoice_date', '>=', '2026-01-01']]),
+    ]),
+  ])
+  const idsLineasSO = cotizaciones.flatMap((c: any) => c.order_line || [])
+  const idsLineasF = facturas.flatMap((f: any) => f.invoice_line_ids || [])
+  const [lineasSO, lineasF] = await Promise.all([
+    idsLineasSO.length ? q('sale.order.line', 'read', { ids: idsLineasSO }) : [],
+    idsLineasF.length ? q('account.move.line', 'read', { ids: idsLineasF }) : [],
+  ])
+  const camposSO = ['id', 'name', 'state', 'date_order', 'validity_date', 'commitment_date', 'partner_id', 'user_id', 'team_id', 'amount_untaxed', 'amount_tax', 'amount_total', 'invoice_status', 'invoice_ids', 'picking_ids', 'payment_term_id', 'pricelist_id', 'client_order_ref', 'note', 'origin', 'analytic_account_id', 'tag_ids', 'delivery_status']
+  const camposLSO = ['order_id', 'product_id', 'name', 'product_uom_qty', 'qty_delivered', 'qty_invoiced', 'product_uom', 'price_unit', 'discount', 'tax_id', 'tax_ids', 'price_subtotal', 'price_total', 'analytic_distribution', 'display_type']
+  const camposF = ['id', 'name', 'state', 'move_type', 'invoice_date', 'invoice_date_due', 'date', 'partner_id', 'journal_id', 'invoice_origin', 'ref', 'amount_untaxed', 'amount_tax', 'amount_total', 'amount_residual', 'payment_state', 'invoice_payment_term_id', 'invoice_user_id', 'narration', 'l10n_co_edi_type', 'reversed_entry_id']
+  const camposLF = ['move_id', 'product_id', 'name', 'quantity', 'price_unit', 'discount', 'account_id', 'tax_ids', 'price_subtotal', 'price_total', 'analytic_distribution', 'display_type', 'sale_line_ids']
+  return {
+    conteos: {
+      cotizaciones: conteos[0], confirmadas: conteos[1], borrador_o_enviadas: conteos[2], remisiones_publicadas: conteos[3],
+      notas_credito: conteos[4], movimientos_inventario: conteos[5], productos: conteos[6], pagos: conteos[7], remisiones_2026: conteos[8],
+    },
+    camposCotizacion: cotizaciones[0] ? Object.keys(cotizaciones[0]).length : 0,
+    cotizaciones: cotizaciones.map((c: any) => ({ ...recortar(c, camposSO), lineas: lineasSO.filter((l: any) => l.order_id?.[0] === c.id).map((l: any) => recortar(l, camposLSO)) })),
+    remisiones: facturas.map((f: any) => ({ ...recortar(f, camposF), lineas: lineasF.filter((l: any) => l.move_id?.[0] === f.id).map((l: any) => recortar(l, camposLF)) })),
+  }
+}
+
 serve(async (req) => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: cors })
   try {
@@ -86,8 +130,9 @@ serve(async (req) => {
     const { data: puede } = await userClient.rpc('ventas_puede_ver')
     if (puede !== true) return responder({ error: 'No tienes permiso para ver Finanzas.' }, 403)
 
-    const { empresa } = await req.json()
+    const { empresa, accion, n } = await req.json()
     if (!ODOO[empresa]) return responder({ error: 'Empresa inválida.' }, 400)
+    if (accion === 'muestra_ventas') return responder(await muestraVentas(empresa, Math.min(Number(n) || 8, 30)))
     return responder({ empresa, cuentas: await plan(empresa) })
   } catch (e) {
     return responder({ error: (e as Error).message || 'No se pudo consultar Odoo.' }, 502)
