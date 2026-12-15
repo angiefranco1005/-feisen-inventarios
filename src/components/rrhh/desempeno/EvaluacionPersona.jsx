@@ -94,6 +94,13 @@ export default function EvaluacionPersona() {
   const esJefes = ciclo.tipo === 'jefes'
   const objetivos = ev.items.map((it, i) => ({ ...it, i })).filter(it => it.tipo === 'objetivo')
   const competencias = ev.items.map((it, i) => ({ ...it, i })).filter(it => it.tipo === 'competencia')
+  // Formato del cargo: los KPI's de un mismo criterio van juntos debajo del criterio
+  const gruposObjetivos = objetivos.reduce((gs, it) => {
+    const ult = gs[gs.length - 1]
+    if (it.grupo && ult?.grupo === it.grupo) ult.items.push(it)
+    else gs.push({ grupo: it.grupo || null, peso: it.peso_grupo, items: [it] })
+    return gs
+  }, [])
   const calibrado = ev.resultado_calibrado === '' || ev.resultado_calibrado === null ? null : Number(ev.resultado_calibrado)
   const final = calibrado ?? resultado.resultado
   const nivel = nivelDesempeno(final, escala)
@@ -198,7 +205,12 @@ export default function EvaluacionPersona() {
       <div className="flex flex-col sm:flex-row sm:items-center gap-2 sm:gap-4">
         <div className="flex-1 min-w-0">
           <p className="text-sm text-feisen-texto">{it.nombre}</p>
-          {it.tipo === 'objetivo' && <p className="text-[11px] text-feisen-gris-medio">Peso {it.peso || 0}%</p>}
+          {it.tipo === 'objetivo' && (
+            <p className="text-[11px] text-feisen-gris-medio">
+              {it.grupo ? `${it.peso_en_grupo}% del criterio · ${String(it.peso).replace('.', ',')}% del total` : `Peso ${it.peso || 0}%`}
+              {it.meta && <span className="text-feisen-texto-2"> · Meta: {it.meta}</span>}
+            </p>
+          )}
         </div>
         <div className="flex flex-wrap items-center gap-3">
           {ciclo.incluye_autoevaluacion && (
@@ -251,14 +263,23 @@ export default function EvaluacionPersona() {
             </div>
           </Tarjeta>
 
-          <Tarjeta titulo={esJefes ? `KPIs del área (${ciclo.peso_objetivos}%)` : `Objetivos del cargo (${ciclo.peso_objetivos}%)`} icon={Target}>
+          <Tarjeta titulo={esJefes ? `KPIs del área (${ciclo.peso_objetivos}%)` : `Formato del cargo (${ciclo.peso_objetivos}%)`} icon={Target}>
             {esJefes && objetivos.length > 0 && <p className="text-[11px] text-feisen-gris-medio mb-3">Guía de nota: debajo del mínimo 1 o 2 · entre mínimo y meta 3 · en la meta 4 · por encima de la meta 5.</p>}
             {objetivos.length === 0
-              ? esJefes ? <p className="text-sm text-feisen-gris-medio">El área no tenía KPIs en el plan cuando se creó el ciclo.</p> : <p className="text-sm text-feisen-gris-medio">El cargo no tiene criterios de evaluación. Se definen en Organigrama → cargo → Evaluación de desempeño; mientras tanto, el resultado sale solo de las competencias.</p>
-              : <div className="divide-y divide-feisen-borde-suave">{objetivos.map(fila)}</div>}
+              ? esJefes ? <p className="text-sm text-feisen-gris-medio">El área no tenía KPIs en el plan cuando se creó el ciclo.</p> : <p className="text-sm text-feisen-gris-medio">El cargo no tenía formato de evaluación cuando se creó el ciclo. Se define en Organigrama → cargo → Evaluación de desempeño (criterios y KPI's que suman 100 %).</p>
+              : esJefes ? <div className="divide-y divide-feisen-borde-suave">{objetivos.map(fila)}</div>
+              : <div className="divide-y divide-feisen-borde-suave">{gruposObjetivos.map(g => g.grupo ? (
+                  <div key={`g-${g.grupo}`} className="py-3 first:pt-0 last:pb-0">
+                    <div className="flex items-baseline justify-between gap-3 mb-1">
+                      <p className="text-sm font-medium text-feisen-texto">{g.grupo}</p>
+                      <span className="text-[11px] text-feisen-gris-medio whitespace-nowrap">Peso {g.peso}% · {g.items.length} KPI's</span>
+                    </div>
+                    <div className="ml-2 pl-3 border-l-2 border-feisen-borde-suave divide-y divide-feisen-borde-suave">{g.items.map(fila)}</div>
+                  </div>
+                ) : fila(g.items[0]))}</div>}
           </Tarjeta>
 
-          <Tarjeta titulo={esJefes ? `Competencias comunes (${ciclo.peso_competencias}%)` : `Competencias (${ciclo.peso_competencias}%)`} icon={Sparkles}>
+          {(competencias.length > 0 || esJefes || Number(ciclo.peso_competencias) > 0) && <Tarjeta titulo={esJefes ? `Competencias comunes (${ciclo.peso_competencias}%)` : `Competencias (${ciclo.peso_competencias}%)`} icon={Sparkles}>
             {esJefes && <p className="text-[11px] text-feisen-gris-medio mb-3">Anota el % que salió de la encuesta, la visita o la calificación (promedio ÷ 5 × 100). {ciclo.con_encuesta ? 'Trimestre con encuesta.' : 'Trimestre sin encuesta: liderazgo y trabajo en equipo no cuentan.'}</p>}
             {esJefes && (
               <label className={`flex items-start gap-2.5 text-sm cursor-pointer mb-3 rounded-lg border px-3 py-2 ${ev.falta_grave ? 'border-red-200 bg-red-50 text-red-800' : 'border-feisen-borde-suave text-feisen-texto'}`}>
@@ -269,7 +290,7 @@ export default function EvaluacionPersona() {
             {competencias.length === 0
               ? <p className="text-sm text-feisen-gris-medio">Sin competencias para evaluar.</p>
               : <div className="divide-y divide-feisen-borde-suave">{competencias.map(fila)}</div>}
-          </Tarjeta>
+          </Tarjeta>}
 
           <Tarjeta titulo="Calibración y potencial" icon={Scale}>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -341,8 +362,10 @@ export default function EvaluacionPersona() {
         <div className="w-full lg:w-72 flex-shrink-0 space-y-4 lg:sticky lg:top-6">
           <div className={E.tarjeta}>
             <div className="px-5 py-4 space-y-2 text-sm">
-              <div className="flex justify-between text-feisen-texto-2"><span>{esJefes ? 'KPIs' : 'Objetivos'}</span><span>{fmt(resultado.resultado_objetivos)}</span></div>
-              <div className="flex justify-between text-feisen-texto-2"><span>Competencias{ev.falta_grave ? ' (falta grave)' : ''}</span><span>{fmt(resultado.resultado_competencias)}</span></div>
+              {(esJefes || competencias.length > 0) && <>
+                <div className="flex justify-between text-feisen-texto-2"><span>{esJefes ? 'KPIs' : 'Formato del cargo'}</span><span>{fmt(resultado.resultado_objetivos)}</span></div>
+                <div className="flex justify-between text-feisen-texto-2"><span>Competencias{ev.falta_grave ? ' (falta grave)' : ''}</span><span>{fmt(resultado.resultado_competencias)}</span></div>
+              </>}
               <div className="flex justify-between text-feisen-texto"><span>Resultado</span><span>{fmt(resultado.resultado)}</span></div>
               {calibrado !== null && <div className="flex justify-between text-feisen-texto"><span>Calibrado</span><span>{fmt(calibrado)}</span></div>}
               <div className="border-t border-feisen-borde-suave pt-2">

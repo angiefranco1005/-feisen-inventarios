@@ -3,6 +3,8 @@
 //
 // Un bloque es { id, titulo, icon, campos, derivar?, alGuardar? } y cada campo
 // { k, label, tipo?, req?, full?, opciones?, grupos?, visible?, extra?, nota?, mostrar?, columnas? }.
+// tipo 'custom': el campo trae su propio { Editor, Vista, inicial(v), limpiar(v) } (p. ej. el
+// formato de evaluación del cargo, con criterios y KPI's anidados).
 // `ctx` lleva datos que algunos campos necesitan (listas para selects, jefe…);
 // `opciones` puede ser una función de ctx para selects dinámicos.
 import { Pencil, Plus, X } from '../shared/iconos'
@@ -27,7 +29,8 @@ export function valoresIniciales(bloque, registro) {
   const f = {}
   for (const c of bloque.campos) {
     const v = registro[c.k]
-    if (c.tipo === 'lista') f[c.k] = Array.isArray(v) && v.length ? v.map(x => (c.columnas ? { ...x } : x)) : [listaVacia(c)]
+    if (c.tipo === 'custom') f[c.k] = c.inicial ? c.inicial(v) : v
+    else if (c.tipo === 'lista') f[c.k] = Array.isArray(v) && v.length ? v.map(x => (c.columnas ? { ...x } : x)) : [listaVacia(c)]
     else if (c.tipo === 'bool') f[c.k] = !!v
     else f[c.k] = v === null || v === undefined ? '' : (c.tipo === 'select' || c.tipo === 'number' ? String(v) : v)
   }
@@ -39,7 +42,9 @@ export function valoresParaGuardar(bloque, form, ctx) {
   const cambios = {}
   for (const c of bloque.campos) {
     let v = form[c.k]
-    if (c.tipo === 'lista') {
+    if (c.tipo === 'custom') {
+      v = c.limpiar ? c.limpiar(v) : v
+    } else if (c.tipo === 'lista') {
       v = (v || []).filter(f => !filaVacia(c, f)).map(f => c.columnas
         ? Object.fromEntries(c.columnas.map(col => {
             const x = typeof f[col.k] === 'string' ? f[col.k].trim() : f[col.k]
@@ -53,7 +58,7 @@ export function valoresParaGuardar(bloque, form, ctx) {
       if (c.tipo === 'number' && v !== null) v = Number(v)
       if (c.numerico && v !== null) v = Number(v)
     }
-    if (c.visible && !c.visible(form)) v = c.tipo === 'lista' ? [] : null
+    if (c.visible && !c.visible(form)) v = c.tipo === 'lista' || c.tipo === 'custom' ? [] : null
     cambios[c.k] = v
   }
   return bloque.alGuardar ? bloque.alGuardar(cambios, ctx) : cambios
@@ -154,6 +159,11 @@ export function CampoEditable({ campo: c, valor, onChange, form, ctx }) {
     </div>
   )
 
+  if (c.tipo === 'custom') return (
+    <div className="col-span-full">
+      {c.Editor && <c.Editor valor={valor} onChange={onChange} />}
+    </div>
+  )
   if (c.tipo === 'lista') return wrap(<ListaEditable c={c} valor={valor} onChange={onChange} />)
   if (c.tipo === 'bool') return (
     <label className="flex items-center gap-2.5 border border-feisen-borde rounded-lg px-3 py-2 self-end cursor-pointer">
@@ -247,6 +257,9 @@ export function Bloque({ bloque, registro, ctx, editando, bloqueado, form, setFo
           <dl className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-x-6 gap-y-3.5">
             {bloque.campos.map(c => {
               if (c.visible && !c.visible(registro)) return null
+              if (c.tipo === 'custom') return (
+                <div key={c.k} className="col-span-full">{c.Vista && <c.Vista valor={registro[c.k]} />}</div>
+              )
               if (c.tipo === 'lista') return (
                 <div key={c.k} className="col-span-full">
                   {bloque.campos.length > 1 && <dt className={`${E.etiqueta} mb-1.5`}>{c.label}</dt>}

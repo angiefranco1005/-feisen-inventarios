@@ -23,12 +23,51 @@ export const POTENCIALES = [
   { value: 'alto',  label: 'Alto' },
 ]
 
-// "Foto" de lo que se evalúa a una persona: criterios de su cargo (objetivos,
-// con peso) + competencias transversales del ciclo + competencias del cargo.
+// ── Formato de evaluación del cargo (cargos.evaluacion_criterios) ──
+// [{ criterio, peso, kpis: [{ nombre, peso, meta }] }]
+// Los criterios suman 100 %. Un criterio se puede subdividir en KPI's: sus pesos suman
+// 100 % del criterio (KPI's 50 % → Piezas 60 % y No conformes 40 % = 30 % y 20 % del total).
+const num = (v) => Number(v) || 0
+const conNombre = (x, k) => String(x?.[k] ?? '').trim() !== ''
+export const kpisDe = (c) => (c?.kpis || []).filter(k => conNombre(k, 'nombre'))
+export const sumaPesos = (filas) => Math.round((filas || []).reduce((t, f) => t + num(f?.peso), 0) * 100) / 100
+// Peso de un KPI sobre el total de la evaluación
+export const pesoEnTotal = (c, k) => Math.round(num(c.peso) * num(k.peso)) / 100
+
+// Formato limpio (sin filas vacías, números como números) para guardar
+export function limpiarFormato(criterios) {
+  return (criterios || []).filter(c => conNombre(c, 'criterio')).map(c => {
+    const kpis = kpisDe(c).map(k => ({ nombre: k.nombre.trim(), peso: num(k.peso), meta: String(k.meta ?? '').trim() }))
+    return { criterio: c.criterio.trim(), peso: num(c.peso), ...(kpis.length ? { kpis } : {}) }
+  })
+}
+
+// Errores del formato (vacío si está bien). Un formato vacío también es válido (el cargo aún no lo tiene).
+export function erroresFormato(criterios) {
+  const lista = limpiarFormato(criterios)
+  const errores = []
+  if (!lista.length) return errores
+  const total = sumaPesos(lista)
+  if (total !== 100) errores.push(`Los criterios suman ${total} %; deben sumar 100 %.`)
+  if (lista.some(c => c.peso <= 0)) errores.push('Cada criterio debe tener un peso mayor que 0 %.')
+  for (const c of lista) {
+    if (!c.kpis) continue
+    const t = sumaPesos(c.kpis)
+    if (t !== 100) errores.push(`Los KPI's de «${c.criterio}» suman ${t} %; deben sumar 100 % del criterio.`)
+    if (c.kpis.some(k => k.peso <= 0)) errores.push(`Cada KPI de «${c.criterio}» debe tener un peso mayor que 0 %.`)
+  }
+  return errores
+}
+
+// "Foto" de lo que se evalúa a una persona: el formato de su cargo (criterios, y los KPI's
+// de cada criterio como ítems propios con su peso sobre el total) + competencias, solo si
+// el ciclo les da peso (por defecto el formato del cargo vale el 100 %).
 export function itemsParaEmpleado(cargo, ciclo) {
-  const objetivos = (cargo?.evaluacion_criterios || [])
-    .filter(c => (c?.criterio || '').trim())
-    .map(c => ({ tipo: 'objetivo', nombre: c.criterio.trim(), peso: Number(c.peso) || 0, nota: null, nota_auto: null, comentario: '' }))
+  const base = { tipo: 'objetivo', nota: null, nota_auto: null, comentario: '' }
+  const objetivos = limpiarFormato(cargo?.evaluacion_criterios).flatMap(c => c.kpis
+    ? c.kpis.map(k => ({ ...base, nombre: k.nombre, peso: pesoEnTotal(c, k), grupo: c.criterio, peso_grupo: c.peso, peso_en_grupo: k.peso, meta: k.meta || '' }))
+    : [{ ...base, nombre: c.criterio, peso: c.peso }])
+  if (Number(ciclo?.peso_competencias) === 0) return objetivos
   const vistas = new Set()
   const competencias = [...(ciclo.competencias_transversales || []), ...(cargo?.competencias || [])]
     .map(c => String(c || '').trim()).filter(Boolean)

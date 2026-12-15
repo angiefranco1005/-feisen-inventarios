@@ -10,12 +10,12 @@ import {
 import * as E from './estilos'
 import { Bloque, valoresIniciales, valoresParaGuardar } from './FichaComun'
 import ContratosCargo from './contratos/ContratosCargo'
+import { EditorFormato, VistaFormato, inicialFormato, limpiarFormato, erroresFormato } from './desempeno/FormatoEvaluacion'
 import {
   BUCKET_RRHH, AREAS, NIVELES_EDUCATIVOS, PERIODICIDADES, TIPOS_VINCULACION,
   nombreCompleto, iniciales, formatoPesos, urlsFirmadas, descendientes, abrirArchivoRRHH,
 } from './catalogosRRHH'
 
-const sumaPesos = (filas) => (filas || []).reduce((t, f) => t + (Number(f?.peso) || 0), 0)
 
 // Secciones de la ficha del cargo. Igual que la ficha del colaborador: cada
 // sección tiene tarjetas que se editan por separado.
@@ -75,27 +75,12 @@ const SECCIONES = [
     id: 'evaluacion', label: 'Evaluación de desempeño', icon: ClipboardCheck,
     bloques: [
       { id: 'evaluacion', titulo: 'Evaluación de desempeño', icon: ClipboardCheck,
-        ayuda: 'Criterios con los que se evalúa a quien ocupa el cargo. Los pesos deben sumar 100%.',
+        ayuda: 'Formato con el que se evalúa a quien ocupa el cargo: criterios con su peso (suman 100 %). Un criterio se puede subdividir en KPI\'s, que suman 100 % del criterio.',
+        validar: (f) => erroresFormato(f.evaluacion_criterios)[0] || null,
         campos: [
           { k: 'evaluacion_periodicidad', label: 'Periodicidad', tipo: 'select', opciones: PERIODICIDADES },
-          { k: 'evaluacion_criterios', label: 'Criterios', tipo: 'lista', agregar: 'Agregar criterio',
-            columnas: [
-              { k: 'criterio', label: 'Criterio', placeholder: 'Ej: Cumplimiento de metas de producción' },
-              { k: 'peso', label: 'Peso %', tipo: 'number', ancho: 'sm:w-28', sufijo: '%' },
-            ],
-            nota: (f) => {
-              const t = sumaPesos(f?.evaluacion_criterios)
-              return t ? `Suma de pesos: ${t}%${t !== 100 ? ' (debería ser 100%)' : ''}` : null
-            },
-            pie: (filas) => {
-              const t = sumaPesos(filas)
-              return (
-                <tr className="border-t border-feisen-borde-suave">
-                  <td className="px-3 py-2 text-xs text-feisen-gris-medio text-right">Total</td>
-                  <td className={`px-3 py-2 text-sm font-medium ${t === 100 ? 'text-green-600' : 'text-amber-600'}`}>{t}%</td>
-                </tr>
-              )
-            } },
+          { k: 'evaluacion_criterios', label: 'Formato de evaluación', tipo: 'custom',
+            Editor: EditorFormato, Vista: VistaFormato, inicial: inicialFormato, limpiar: limpiarFormato },
         ] },
     ],
   },
@@ -195,7 +180,10 @@ export default function FichaCargo() {
   }
 
   async function guardar(e, bloque) {
-    e.preventDefault(); setMsg(null); setGuardando(true)
+    e.preventDefault(); setMsg(null)
+    const errorValidar = bloque.validar?.(form)
+    if (errorValidar) { setMsg({ bloque: bloque.id, tipo: 'error', texto: errorValidar }); return }
+    setGuardando(true)
     const cambios = valoresParaGuardar(bloque, form, ctx)
     const { data, error } = await supabase.from('cargos').update(cambios).eq('id', id).select('*').single()
     setGuardando(false)

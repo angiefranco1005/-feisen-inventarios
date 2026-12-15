@@ -3478,3 +3478,11 @@ Pedido de Angie: lo que sale de la fundición de aluminio (poleas de la coquilla
 - No se pierde nada: el detalle de cada cliente o proveedor sigue en el panel lateral de la pantalla nueva, y el filtro "Nos deben / Debemos" hace lo que antes hacía entrar a una u otra pantalla.
 - Gotcha: si alguien tenía guardado un enlace directo a /finanzas/cartera o /finanzas/por-pagar, ya no existe; el menú lo lleva a Cartera y pagos.
 - El detalle del módulo Finanzas en modulos.js quedó como "EEFF, cartera y pagos, flujo de caja e impuestos (Odoo)".
+
+## 2026-12-15 · Desempeño: formato de evaluación por cargo (criterios + KPI's)
+- Pedido de Angie: cada cargo tiene su formato. Criterios con peso (p. ej. Cumplimiento de KPI's 50 %, Documentación 30 %, Puntualidad 20 %) que **deben** sumar 100 %; no deja guardar si no. Se edita en Organigrama → cargo → Evaluación de desempeño (`desempeno/FormatoEvaluacion.jsx`).
+- Un criterio se puede subdividir en KPI's (nombre, meta opcional, peso). Los KPI's suman 100 % **del criterio** (decisión por defecto, no la eligió Angie explícitamente): KPI's 50 % → Piezas 60 % y No conformes 40 % = 30 % y 20 % del total. La pantalla muestra el "% del total" de cada KPI.
+- Se guarda en `cargos.evaluacion_criterios` (JSONB, sin migración): `[{criterio, peso, kpis?: [{nombre, peso, meta}]}]`. Al 15/12/2026 ningún cargo tenía criterios ni había ciclos creados, así que no hubo datos que convertir.
+- Al crear un ciclo de colaboradores, cada KPI queda como un ítem propio con su peso sobre el total y `grupo` = criterio (`itemsParaEmpleado`). La evaluación los muestra agrupados debajo del criterio. La calificación sigue siendo la escala de 1 a 5 (sin cambio).
+- Ciclos de colaboradores: el formato del cargo vale el 100 % (`peso_objetivos` 100, `peso_competencias` 0) y ya no se agregan competencias aparte; si se quieren evaluar, se ponen como criterio en el formato. Los ciclos de jefes no cambian (60/40 con el plan de KPIs).
+- `FichaComun` acepta ahora campos `tipo: 'custom'` ({ Editor, Vista, inicial, limpiar }) y bloques con `validar(form)`.

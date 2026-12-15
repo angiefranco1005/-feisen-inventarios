@@ -6,10 +6,10 @@ import { fetchAllPages } from '../../../utils/fetchAllPages'
 import Spinner from '../../shared/Spinner'
 import Modal from '../../shared/Modal'
 import Alerta from '../../shared/Alerta'
-import { Plus, ChevronRight, Target, Lock, X, Briefcase } from '../../shared/iconos'
+import { Plus, ChevronRight, Target, Lock, Briefcase } from '../../shared/iconos'
 import * as E from '../estilos'
 import { AREAS, formatoFecha, nombreCompleto } from '../catalogosRRHH'
-import { ESCALA_DEFECTO, COMPETENCIAS_DEFECTO, itemsParaEmpleado, TRIMESTRES } from './desempenoCalculo'
+import { ESCALA_DEFECTO, itemsParaEmpleado, TRIMESTRES } from './desempenoCalculo'
 import { aniosPlan, cargarPlan, itemsJefeEnPlan } from './datosPlanJefes'
 
 const hoy = new Date()
@@ -17,10 +17,10 @@ const FORM_VACIO = () => ({
   nombre: `Evaluación de desempeño ${hoy.getMonth() < 6 ? '1.er' : '2.º'} semestre ${hoy.getFullYear()}`,
   fecha_inicio: `${hoy.getFullYear()}-${hoy.getMonth() < 6 ? '01-01' : '07-01'}`,
   fecha_fin: `${hoy.getFullYear()}-${hoy.getMonth() < 6 ? '06-30' : '12-31'}`,
-  peso_objetivos: 60,
+  peso_objetivos: 100,   // colaboradores: el formato del cargo vale el 100 % (Angie, 2026-12-15)
   incluye_autoevaluacion: false,
   area: '',
-  competencias: [...COMPETENCIAS_DEFECTO],
+  competencias: [],
   escala: ESCALA_DEFECTO.map(e => ({ ...e })),
   tipo: 'general',
   plan_anio: null,
@@ -121,7 +121,7 @@ export default function Desempeno() {
       <div className="flex items-end justify-between gap-3 flex-wrap">
         <div>
           <h1 className={E.tituloPagina}>Desempeño</h1>
-          <p className={E.subtituloPagina}>Ciclos de evaluación por objetivos del cargo y competencias</p>
+          <p className={E.subtituloPagina}>Ciclos de evaluación con el formato de cada cargo</p>
         </div>
         <div className="flex gap-2">
           <button onClick={() => navigate('/rrhh/desempeno/plan-jefes')} className={E.btnSecundario}>
@@ -139,8 +139,8 @@ export default function Desempeno() {
         <div className={`${E.tarjeta} py-14 text-center`}>
           <Target size={28} strokeWidth={1.5} className="mx-auto text-feisen-gris-medio mb-2" />
           <p className="text-sm text-feisen-texto-2 max-w-md mx-auto">
-            Aún no hay ciclos. Cada evaluación toma los criterios de evaluación del cargo (Organigrama → cargo →
-            Evaluación de desempeño) y las competencias del cargo y de la empresa.
+            Aún no hay ciclos. Cada evaluación toma el formato del cargo (Organigrama → cargo →
+            Evaluación de desempeño): criterios y KPI's con su peso, que suman 100 %.
           </p>
         </div>
       ) : (
@@ -216,10 +216,13 @@ export default function Desempeno() {
               <div><label className={E.labelForm}>Periodo evaluado: desde *</label><input required type="date" value={form.fecha_inicio} onChange={e => set('fecha_inicio')(e.target.value)} className={E.input} /></div>
               <div><label className={E.labelForm}>Hasta *</label><input required type="date" min={form.fecha_inicio} value={form.fecha_fin} onChange={e => set('fecha_fin')(e.target.value)} className={E.input} /></div>
             </div>
-            <div>
+            {form.tipo === 'jefes' && <div>
               <label className={E.labelForm}>Peso: {form.tipo === 'jefes' ? 'KPIs' : 'objetivos del cargo'} {form.peso_objetivos}% · competencias {100 - form.peso_objetivos}%</label>
               <input type="range" min="0" max="100" step="5" value={form.peso_objetivos} onChange={e => set('peso_objetivos')(Number(e.target.value))} className="w-full accent-feisen-azul" />
-            </div>
+            </div>}
+            {form.tipo === 'general' && (
+              <p className="text-[11px] text-feisen-gris-medio -mt-1">A cada persona se le evalúa con el formato de su cargo (Organigrama → cargo → Evaluación de desempeño): criterios y KPI's que suman 100 % de la nota.</p>
+            )}
             {form.tipo === 'general' && <div className="grid grid-cols-2 gap-3">
               <div>
                 <label className={E.labelForm}>Participantes</label>
@@ -232,19 +235,6 @@ export default function Desempeno() {
                 <input type="checkbox" checked={form.incluye_autoevaluacion} onChange={e => set('incluye_autoevaluacion')(e.target.checked)} className="w-4 h-4 accent-feisen-azul" />
                 Incluir autoevaluación
               </label>
-            </div>}
-            {form.tipo === 'general' && <div>
-              <label className={E.labelForm}>Competencias de toda la empresa</label>
-              <div className="space-y-1.5">
-                {form.competencias.map((c, i) => (
-                  <div key={i} className="flex gap-2">
-                    <input value={c} onChange={e => set('competencias')(form.competencias.map((x, j) => (j === i ? e.target.value : x)))} className={`${E.input} flex-1`} />
-                    <button type="button" onClick={() => set('competencias')(form.competencias.filter((_, j) => j !== i))} className="p-2 text-feisen-gris-medio hover:text-feisen-rojo"><X size={15} strokeWidth={1.8} /></button>
-                  </div>
-                ))}
-                <button type="button" onClick={() => set('competencias')([...form.competencias, ''])} className={`${E.btnTextoAzul} -ml-2.5`}><Plus size={14} strokeWidth={1.8} /> Agregar competencia</button>
-              </div>
-              <p className="text-[11px] text-feisen-gris-medio mt-1">Se suman las competencias propias de cada cargo (Organigrama).</p>
             </div>}
             <div>
               <label className={E.labelForm}>Escala de calificación</label>
