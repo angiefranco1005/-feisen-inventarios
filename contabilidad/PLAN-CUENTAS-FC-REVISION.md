@@ -62,21 +62,28 @@ Las cuentas que usa Feisen y se ofrecieron para FC (anticipos a proveedores, ant
 
 ---
 
-## Clase 2 · Grupos 21 a 28 Pasivo (en revisión)
+## Clase 2 · Pasivo: DECIDIDO (15/12/2026)
 
-FC usa hoy:
+| Código | Queda como | Decisión |
+|---|---|---|
+| 220500 | Cuentas por pagar a Proveedores | Pasa. Siempre con el proveedor como tercero |
+| 233506 | n/a | No pasa (socios: igual que la 133003) |
+
+No se crean por ahora cuentas de obligaciones financieras, retenciones por pagar ni nómina (aportes y prestaciones). Se preguntó y Angie no las pidió. Si FC empieza a tener créditos, la idea es la misma de los bancos: 2105 como cuenta resumen con una subcuenta por crédito.
+
+---
+
+## Clase 4 · Ingresos (en revisión)
 
 | Código | Nombre en Odoo FC | Mov. total | Mov. 2026 | Último | Saldo | Propuesta |
 |---|---|---:|---:|---|---:|---|
-| 220500 | Cuentas por pagar a Proveedores | 11.970 | 3.626 | 14/12/2026 | −$146.290.300 | Pasa. Siempre con el proveedor como tercero |
-| 233506 | Cuentas por pagar a socios Angie | 3 | 0 | 13/05/2024 | −$25.000 | No pasa: es lo mismo que la 133003 (socios), que tampoco pasó |
+| 412000 | Ingresos operacionales | 6.595 | 2.011 | 14/12/2026 | −$7.730.191.886 | Pasa. La 4120 es la de industrias manufactureras en el PUC y es la que le corresponde a FC. Es la cuenta de las remisiones |
+| 425502 | Ingresos NO operacionales | 140 | 47 | 02/12/2026 | −$89.373.000 | Pasa con cambio. Ver abajo |
 
-FC no usa ninguna cuenta de obligaciones financieras (21), retenciones por pagar (2365), aportes de nómina (237x, 238x) ni obligaciones laborales (25). La nómina de FC se causa entera en 510500 Sueldos, sin provisiones.
-
-Preguntas para Angie:
-1. ¿FC tiene o va a tener créditos, tarjetas o leasing? Si sí, 2105 Obligaciones financieras como cuenta resumen, con una subcuenta por crédito (igual que los bancos).
-2. ¿FC practica retenciones al pagarles a sus proveedores?
-3. ¿La nómina de FC se va a llevar completa en el ERP (aportes, cesantías, prima, vacaciones) o sigue toda en Sueldos?
+**Qué tiene la 425502** (leído con `finanzas-cuenta`): casi todo es **venta de chatarra y viruta a ORLANDO HIERRO**, $71,9 M de los $89,4 M, en facturas con concepto "CHATARRA" o "VIRUTA". El resto son ventas sueltas (Agroequipos del Llano, Maquitierra, Julián Jiménez…) y un ajuste AC-0527 de $5,78 M sin tercero (9/3/2026).
+El código está mal ubicado: la 4255 es la de indemnizaciones en el PUC. Propuesta:
+- **429505 Venta de chatarra y viruta**, para lo de Orlando Hierro y similares
+- **429595 Otros ingresos no operacionales**, para lo demás
 
 ---
 
@@ -84,7 +91,6 @@ Preguntas para Angie:
 
 | Grupo | Cuentas de FC con movimiento |
 |---|---|
-| 41 / 42 Ingresos | 412000 Ingresos operacionales (6.595 mov.) · 425502 Ingresos NO operacionales (140) |
 | 51 Gastos de administración | 510500 Sueldos (444) · 510510 Dotación (1) · 513504 Transporte (2) · 513505 Servicios técnicos (4) · 519506 Otros gastos (1.033) |
 | 52 Gastos de ventas | 523500 Transportes (1.366) · 523501 Publicidad (23) · 525500 Gastos de viajes (12) · 529500 Comisiones (278) |
 | 53 No operacionales | 539500 Ajuste al peso (1) |
