@@ -3548,6 +3548,13 @@ Pedido de Angie: lo que sale de la fundición de aluminio (poleas de la coquilla
 - **Pendiente de Angie:** crear los bancos de FC en Plan de cuentas (auxiliares de 111001); hasta entonces solo se paga en efectivo. Cuentas por pagar no trae lo que se debe en Odoo: eso es la fase 4.
 - Estos formularios no tienen borrador automático (`useBorrador`).
 
+## 2026-12-15 — Remisiones parciales: cuatro ajustes
+- Pedido de Angie, después de simular un pedido que sale en varios viajes. Las cuentas ya funcionaban (cada remisión contabiliza solo lo que sale y no deja pasarse); el riesgo era registrar de más.
+- **Cantidades que llegan escritas:** lo hecho en la OF que no ha salido en otra remisión (`listoPorLinea`); sin OF llegan vacías. «Sale todo» pone lo pendiente. Más de lo hecho: avisa, no bloquea.
+- **PDF parcial:** por producto «Pedido 5 · entrega 2 · queda pendiente 3» y en Observaciones todo lo que falta del pedido. Cuenta las remisiones vivas hasta esa, para que una vieja salga igual al volver a descargarla.
+- **Cerrar lo pendiente:** con motivo, cuando el cliente no quiere el resto. Queda «Cerrada incompleta» (en la lista cuenta como despachada), no mueve contabilidad y se puede deshacer. `supabase/migraciones/2026-12-15_cotizacion_cerrar_pendiente.sql` (corrida el 15/12/2026 con el OK de Angie).
+- **OF y remisión siguen independientes:** la cotización solo avisa si falta registrar la entrega en la OF, si la OF entregó algo sin remisión (sin cobrar) o si la OF sigue por más de lo que se cerró.
+
 ## 2026-12-15 — Aprobar la cotización crea su OF
 - Pedido de Angie. «Aprobar» abre una ventana (`ventas/AprobarConOF.jsx`) con lo que la cotización no tiene: fecha de promesa, transporte, color, centro de costo (se propone el más usado en OF anteriores) y motor de bodega (`motorDeBodega.js` lo propone solo si hay uno que coincide sin duda).
 - **La OF se crea siempre**, también con lo que ya está hecho (decisión de Angie): se marca «Ya está hecho» y cuántas, y queda una fabricación registrada ese día con el motivo «Ya estaba hecho al aprobar CT-xxxx» → sale «Listo para despacho». Cuenta en los días de producción del Dashboard como cualquier fabricación.

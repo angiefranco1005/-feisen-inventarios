@@ -2,13 +2,13 @@ import { useState } from 'react'
 import Modal from '../shared/Modal'
 import { Error as Aviso, botonPrincipal, botonSecundario, campo, etiqueta, mensajeError } from '../contabilidad/comun'
 
-// Anular algo (remisión o recibo) pidiendo el porqué. `onAnular(motivo)` devuelve { error }.
+// Anular o cerrar algo (remisión, recibo, lo pendiente de una cotización) pidiendo el porqué. `onAnular(motivo)` devuelve { error }.
 export default function ModalMotivo({ titulo, explicacion, boton, onAnular, onCerrar, onListo }) {
   const [motivo, setMotivo] = useState('')
   const [error, setError] = useState('')
   const [trabajando, setTrabajando] = useState(false)
   const anular = async () => {
-    if (!motivo.trim()) { setError('Escribe por qué se anula.'); return }
+    if (!motivo.trim()) { setError('Escribe el motivo.'); return }
     setTrabajando(true); setError('')
     const { error } = await onAnular(motivo.trim())
     setTrabajando(false)
@@ -24,7 +24,7 @@ export default function ModalMotivo({ titulo, explicacion, boton, onAnular, onCe
         <Aviso mensaje={error} />
         <div className="flex justify-end gap-2">
           <button type="button" className={botonSecundario} onClick={onCerrar}>Cancelar</button>
-          <button type="button" className={`${botonPrincipal} !bg-feisen-rojo`} disabled={trabajando} onClick={anular}>{trabajando ? 'Anulando…' : boton}</button>
+          <button type="button" className={`${botonPrincipal} !bg-feisen-rojo`} disabled={trabajando} onClick={anular}>{trabajando ? 'Un momento…' : boton}</button>
         </div>
       </div>
     </Modal>

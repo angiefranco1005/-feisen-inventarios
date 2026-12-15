@@ -20,7 +20,8 @@ import { EstadoCotizacion } from './Cotizaciones'
 import { descargarCotizacion } from './descargarPDF'
 import { useClientes } from './clientes'
 import Historial, { iniciales } from '../contabilidad/Historial'
-import AprobarConOF, { diferenciasConOF, esFlete } from './AprobarConOF'
+import AprobarConOF, { diferenciasConOF, entregasSinCuadrar, esFlete, listoPorLinea } from './AprobarConOF'
+import ModalMotivo from './ModalMotivo'
 import { estadoOF, formatoOF } from '../of/shared/formatters'
 
 // Una cotización. Abierta se edita; aprobada queda congelada y se despacha con una o varias remisiones.
@@ -78,6 +79,7 @@ function EditorCotizacion({ id }) {
   const [remisionando, setRemisionando] = useState(false)
   const [orden, setOrden] = useState(null) // OF viva que salió de esta cotización
   const [aprobando, setAprobando] = useState(false)
+  const [cerrando, setCerrando] = useState(false)
 
   const cargar = useCallback(async () => {
     if (nueva) return
@@ -220,6 +222,11 @@ function EditorCotizacion({ id }) {
     await cargar(); avisar(texto)
   })
 
+  const cambiarCierre = async motivo_cierre => {
+    const { data, error } = await supabase.from('ventas_cotizaciones').update({ motivo_cierre }).eq('id', cot.id).select('id')
+    return { error: error || (data.length ? null : { message: 'No tienes permiso para cambiar esta cotización.' }) }
+  }
+
   // Lo que necesita la OF de cada línea guardada: el producto como se llama en el ERP y el motor cotizado
   const lineasOF = lineas.map(l => ({ ...l, producto: productoPorId[l.of_producto_id]?.nombre, motor: precioPorId[l.motor_id]?.descripcion }))
   const distintas = productos.length > 0 && !cambiada ? diferenciasConOF(lineasOF, orden) : []
@@ -245,7 +252,11 @@ function EditorCotizacion({ id }) {
   for (const r of remisiones) if (r.estado === 'contabilizada') for (const rl of r.ventas_remision_lineas) despachado[rl.cotizacion_linea_id] = (despachado[rl.cotizacion_linea_id] || 0) + Number(rl.cantidad)
   const aprobada = cot?.estado === 'aprobada'
   const falta = l => Math.round((leerCantidad(l.cantidad) - (despachado[l.id] || 0)) * 100) / 100
-  const porDespachar = aprobada && lineas.some(l => falta(l) > 0)
+  const cerrada = !!cot?.motivo_cierre // el cliente no quiere lo que faltaba
+  const incompleta = aprobada && lineas.some(l => falta(l) > 0)
+  const porDespachar = incompleta && !cerrada
+  const lineasRemision = lineasOF.map(l => ({ ...l, despachado: despachado[l.id] || 0, falta: falta(l) }))
+  const sinCuadrar = aprobada && productos.length > 0 ? entregasSinCuadrar(lineasRemision, orden, cerrada) : []
   const conRemision = remisiones.some(r => r.estado === 'contabilizada')
   const cliente = terceros.find(t => t.id === cab.tercero_id)
   const nombreCliente = cliente?.nombre || opcionesCliente.find(o => o.id === cab.tercero_id)?.texto
@@ -257,7 +268,7 @@ function EditorCotizacion({ id }) {
   const etapas = [
     ['Cotizada', nueva ? 'Al guardar' : diaDe(cot.created_at), !nueva],
     ['Aprobada', aprobada ? diaDe(cot.aprobada_at) : 'Pendiente', aprobada],
-    ['Remisionada', despachada ? fechaCorta(vivas[vivas.length - 1].fecha) : conRemision ? 'En parte' : 'Pendiente', despachada],
+    [cerrada ? 'Remisión parcial' : 'Remisionada', despachada ? fechaCorta(vivas[vivas.length - 1].fecha) : conRemision ? 'En parte' : 'Pendiente', despachada],
     ['Pagada', pagada ? 'Completa' : pagado > 0 ? 'En parte' : 'Pendiente', pagada],
   ]
   const ancho = `w-full justify-center min-h-[44px]`
@@ -273,7 +284,7 @@ function EditorCotizacion({ id }) {
         <div className="bg-feisen-azul text-white px-4 sm:px-5 py-4">
           <div className="flex items-center justify-between gap-3">
             <p className="text-xs text-white/75">{nueva ? (probable ? 'Cotización nueva · número probable, queda fijo al guardar' : 'Cotización nueva') : 'Cotización'}</p>
-            {cot && <EstadoCotizacion estado={aprobada ? (porDespachar ? 'despachar' : 'despachada') : cot.estado} />}
+            {cot && <EstadoCotizacion estado={aprobada ? (porDespachar ? 'despachar' : cerrada ? 'cerrada' : 'despachada') : cot.estado} />}
           </div>
           <h1 className="text-xl sm:text-2xl font-semibold mt-0.5 break-words">{nueva ? (probable ? numeroCT(probable) : 'Nueva cotización') : numeroCT(cot.numero)}{nombreCliente && <span className="font-medium"> · {nombreCliente}</span>}</h1>
           {cot?.estado !== 'perdida' && <Etapas etapas={etapas} />}
@@ -354,7 +365,7 @@ function EditorCotizacion({ id }) {
                       <div className="flex-1 min-w-0 flex flex-wrap sm:flex-nowrap justify-between gap-x-4 gap-y-1">
                         <div className="min-w-0"><p className="text-sm font-medium text-feisen-texto">{l.descripcion}</p>
                           <p className="text-xs text-feisen-texto-2 tabular-nums">{l.cantidad} × {pesos(leerPesos(l.precio))}{l.descuento ? ` − ${l.descuento} %` : ''}</p>
-                          {aprobada && <p className={`text-xs ${falta(l) > 0 ? 'text-amber-700' : 'text-feisen-texto-2'}`}>{falta(l) > 0 ? `Faltan por despachar ${textoCantidad(falta(l))} de ${l.cantidad}` : 'Despachado completo'}</p>}</div>
+                          {aprobada && <p className={`text-xs ${falta(l) > 0 && !cerrada ? 'text-amber-700' : 'text-feisen-texto-2'}`}>{falta(l) <= 0 ? 'Despachado completo' : cerrada ? `Salieron ${textoCantidad(despachado[l.id] || 0)} de ${l.cantidad}; lo demás se cerró` : `Faltan por despachar ${textoCantidad(falta(l))} de ${l.cantidad}`}</p>}</div>
                         <span className="ml-auto shrink-0 whitespace-nowrap text-sm font-semibold tabular-nums text-feisen-texto">{pesos(subtotal(l))}</span>
                       </div>)}
                   </li>
@@ -373,9 +384,10 @@ function EditorCotizacion({ id }) {
               <Link to={`/of/ordenes?of=${orden.numero}`} className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 px-4 py-3 text-sm hover:bg-feisen-fondo">
                 <span className="text-feisen-texto inline-flex items-center gap-2"><Package size={18} className="text-feisen-azul" />{formatoOF(orden.numero)} <span className="text-feisen-texto-2">· promesa {fechaCorta(orden.fecha_promesa)}</span></span>
                 <span className="font-medium text-feisen-texto">{ESTADO_OF[estadoOF(orden.items_of)]}</span></Link>
-              {(distintas.length > 0 || !aprobada) && <div className="px-4 pb-3 text-xs text-amber-700 space-y-0.5">
+              {(distintas.length > 0 || sinCuadrar.length > 0 || !aprobada) && <div className="px-4 pb-3 text-xs text-amber-700 space-y-0.5">
                 {!aprobada && <p>{cot.estado === 'perdida' ? 'La cotización se perdió y la OF sigue activa: cancélala en Órdenes si ya no va.' : 'La OF sigue activa en la planta mientras la cotización está abierta.'}</p>}
                 {aprobada && distintas.map(d => <p key={d}>{d}. Corrige la OF en Órdenes.</p>)}
+                {sinCuadrar.map(d => <p key={d}>{d}</p>)}
               </div>}
             </section>
           )}
@@ -402,6 +414,13 @@ function EditorCotizacion({ id }) {
                 ? <button type="button" className={`${botonPrincipal} ${ancho}`} disabled={trabajando || problemas.length > 0} onClick={alGuardar}>{trabajando ? 'Guardando…' : 'Guardar cotización'}</button>
                 : <button type="button" className={`${botonPrincipal} ${ancho}`} disabled={trabajando} onClick={alAprobar}>{trabajando ? 'Un momento…' : 'Aprobar'}</button>)}
               {registra && porDespachar && <button type="button" className={`${botonPrincipal} ${ancho}`} onClick={() => setRemisionando(true)}><Truck size={16} /> Hacer remisión</button>}
+              {registra && porDespachar && conRemision && <button type="button" className={`${botonSecundario} ${ancho}`} disabled={trabajando} onClick={() => setCerrando(true)}>Cerrar lo pendiente</button>}
+              {cerrada && <p className="text-sm text-feisen-texto-2">Lo que faltaba se cerró: {cot.motivo_cierre}</p>}
+              {registra && cerrada && incompleta && <button type="button" className={`${botonSecundario} ${ancho}`} disabled={trabajando} onClick={() => accion(async () => {
+                const { error } = await cambiarCierre(null)
+                if (error) throw error
+                await cargar(); avisar('Lo que faltaba volvió a quedar por despachar')
+              })}>Volver a dejarlo pendiente</button>}
               {cot && !cambiada && <button type="button" className={`${botonSecundario} ${ancho}`} disabled={!cliente} onClick={() => accion(() => descargarCotizacion(cot, cliente))}><FileDown size={16} /> Descargar PDF</button>}
               {registra && cot?.estado === 'abierta' && !cambiada && <button type="button" className={`${botonSecundario} ${ancho}`} disabled={trabajando} onClick={() => cambiarEstado('perdida', 'Marcada como perdida')}>Se perdió</button>}
               {registra && cot && ((aprobada && !conRemision) || cot.estado === 'perdida') && <button type="button" className={`${botonSecundario} ${ancho}`} disabled={trabajando} onClick={() => cambiarEstado('abierta', 'Cotización abierta de nuevo')}>Volver a abrir</button>}
@@ -424,26 +443,33 @@ function EditorCotizacion({ id }) {
         <FormTercero tercero={completando} onGuardado={async t => { await recargarTerceros(); setCompletando(null); avisar(`Datos de ${t.nombre} guardados`) }} /></Modal>}
       {aprobando && <AprobarConOF cotizacion={cot} cliente={cliente} lineas={lineasOF} orden={orden} onCerrar={() => setAprobando(false)}
         onListo={async r => { setAprobando(false); await cargar(); avisar(`Aprobada: ${formatoOF(r.numero)} ${{ creada: 'creada', actualizada: 'actualizada' }[r.accion] || 'queda como estaba'}`) }} />}
-      {remisionando && <ModalRemision cotizacion={cot} lineas={lineas.map(l => ({ ...l, falta: falta(l) })).filter(l => l.falta > 0)} onCerrar={() => setRemisionando(false)}
+      {remisionando && <ModalRemision cotizacion={cot} lineas={lineasRemision.filter(l => l.falta > 0)} listo={listoPorLinea(lineasRemision, orden)} orden={orden} onCerrar={() => setRemisionando(false)}
         onListo={async () => { setRemisionando(false); await cargar(); avisar('Remisión hecha y contabilizada') }} />}
+      {cerrando && <ModalMotivo titulo={`Cerrar lo pendiente de ${numeroCT(cot.numero)}`} boton="Cerrar lo pendiente" onCerrar={() => setCerrando(false)} onAnular={cambiarCierre}
+        explicacion={`No se va a despachar: ${lineasRemision.filter(l => l.falta > 0).map(l => `${textoCantidad(l.falta)} × ${l.descripcion}`).join(', ')}. Lo que ya salió sigue igual.`}
+        onListo={async () => { setCerrando(false); await cargar(); avisar('Lo pendiente quedó cerrado') }} />}
       {aviso}
     </div>
   )
 }
 
-function ModalRemision({ cotizacion, lineas, onCerrar, onListo }) {
+// listo: { linea.id: unidades hechas en la OF que no han salido }, o null si no hay OF
+function ModalRemision({ cotizacion, lineas, listo, orden, onCerrar, onListo }) {
   const [fecha, setFecha] = useState(hoy())
   const [plazo, setPlazo] = useState('0')
   const [notas, setNotas] = useState('')
-  const [cant, setCant] = useState(() => Object.fromEntries(lineas.map(l => [l.id, textoCantidad(l.falta)])))
+  const [cant, setCant] = useState(() => Object.fromEntries(lineas.map(l => [l.id, listo?.[l.id] ? textoCantidad(listo[l.id]) : ''])))
   const [error, setError] = useState('')
   const [trabajando, setTrabajando] = useState(false)
   const borrador = useBorradorForm({
-    clave: `remision:${cotizacion.id}`, form: { fecha, plazo, notas, cant }, base: JSON.stringify(lineas.map(l => [l.id, l.falta])),
+    clave: `remision:${cotizacion.id}`, form: { fecha, plazo, notas, cant }, base: JSON.stringify(lineas.map(l => [l.id, l.falta, listo?.[l.id]])),
     setForm: d => { setFecha(d.fecha); setPlazo(d.plazo); setNotas(d.notas); setCant(c => Object.fromEntries(Object.keys(c).map(k => [k, d.cant[k] ?? c[k]]))) },
   })
   const total = lineas.reduce((s, l) => s + subtotalLinea(leerCantidad(cant[l.id]), leerPesos(l.precio), leerCantidad(l.descuento)), 0)
   const pasada = lineas.find(l => leerCantidad(cant[l.id]) > l.falta)
+  // Más de lo que la planta tiene hecho: se avisa, no se bloquea (pudo faltar registrar la fabricación)
+  const sinHacer = l => !!listo && !esFlete(l.producto) && leerCantidad(cant[l.id]) > listo[l.id] && leerCantidad(cant[l.id]) <= l.falta
+  const quedan = lineas.filter(l => l.falta > leerCantidad(cant[l.id]))
   const dias = Math.max(0, parseInt(plazo, 10) || 0)
   const vence = fecha ? sumarDias(fecha, dias) : ''
 
@@ -464,11 +490,14 @@ function ModalRemision({ cotizacion, lineas, onCerrar, onListo }) {
       <div className="space-y-4">
         <AvisoBorrador borrador={borrador} />
         <p className="text-sm text-feisen-texto-2">Queda contabilizada de una vez: le suma la deuda al cliente y registra la venta. Para corregirla después hay que anularla.</p>
+        <div className="flex items-center justify-between gap-3 -mb-2"><span className={etiqueta}>¿Cuánto sale hoy?</span>
+          <button type="button" className="text-sm font-medium text-feisen-azul min-h-[44px] shrink-0" onClick={() => setCant(Object.fromEntries(lineas.map(l => [l.id, textoCantidad(l.falta)])))}>Sale todo</button></div>
         <ul className="divide-y divide-feisen-borde-suave border-y border-feisen-borde-suave">
           {lineas.map(l => (
             <li key={l.id} className="py-2 flex items-center gap-3">
-              <div className="flex-1 min-w-0"><p className="text-sm text-feisen-texto">{l.descripcion}</p><p className={`text-xs ${leerCantidad(cant[l.id]) > l.falta ? 'text-feisen-rojo' : 'text-feisen-texto-2'}`}>Faltan {textoCantidad(l.falta)}</p></div>
-              <input aria-label={`Cantidad que se despacha de ${l.descripcion}`} className={`${campo} !w-20 text-right tabular-nums`} inputMode="decimal" value={cant[l.id]} onFocus={e => e.target.select()} onChange={e => setCant(c => ({ ...c, [l.id]: e.target.value }))} />
+              <div className="flex-1 min-w-0"><p className="text-sm text-feisen-texto">{l.descripcion}</p><p className={`text-xs ${leerCantidad(cant[l.id]) > l.falta ? 'text-feisen-rojo' : 'text-feisen-texto-2'}`}>Faltan {textoCantidad(l.falta)}{listo && !esFlete(l.producto) ? ` · ya hechas sin salir: ${textoCantidad(listo[l.id])}` : ''}</p>
+                {sinHacer(l) && <p className="text-xs text-amber-700">La {formatoOF(orden.numero)} no tiene tantas hechas. Revisa antes de cobrarlas.</p>}</div>
+              <input aria-label={`Cantidad que se despacha de ${l.descripcion}`} className={`${campo} !w-20 text-right tabular-nums`} inputMode="decimal" placeholder="0" value={cant[l.id]} onFocus={e => e.target.select()} onChange={e => setCant(c => ({ ...c, [l.id]: e.target.value }))} />
             </li>))}
         </ul>
         <div className="grid grid-cols-2 gap-3">
@@ -478,6 +507,7 @@ function ModalRemision({ cotizacion, lineas, onCerrar, onListo }) {
         </div>
         <label className="block"><span className={etiqueta}>Notas</span><textarea rows={2} className={campo} value={notas} placeholder="Referencias, color, orden de compra… (salen en el PDF)" onChange={e => setNotas(e.target.value)} /></label>
         <Aviso mensaje={error} />
+        {total > 0 && !pasada && <p className="text-sm text-feisen-texto-2">{quedan.length ? `Entrega parcial. Queda pendiente: ${quedan.map(l => `${textoCantidad(l.falta - leerCantidad(cant[l.id]))} × ${l.producto || l.descripcion}`).join(', ')}.` : 'Con esta remisión el pedido queda completo.'}</p>}
         <div className="flex items-center justify-between gap-2">
           <span className="text-lg font-semibold tabular-nums text-feisen-texto">{pesos(total)}</span>
           <button type="button" className={botonPrincipal} disabled={trabajando || total <= 0 || !!pasada || !fecha} onClick={hacer}>{trabajando ? 'Contabilizando…' : 'Hacer remisión'}</button>

@@ -122,7 +122,7 @@ export function dibujarDocumento(d) {
   const filas = d.lineas.map((l, i) => {
     const desc = partir(l.descripcion, 290)
     const dto = Number(l.descuento) > 0 ? `Precio ${dinero(l.precio_unitario)} menos ${num(l.descuento).replace(/,?0+$/, '')} % de descuento` : ''
-    return { ...l, n: String(i + 1).padStart(2, '0'), desc, dto, neto: dto ? Number(l.subtotal) / Number(l.cantidad) : l.precio_unitario, alto: FILA_ALTO + (desc.length - 1) * 17 + (dto ? 15 : 0) }
+    return { ...l, n: String(i + 1).padStart(2, '0'), desc, dto, neto: dto ? Number(l.subtotal) / Number(l.cantidad) : l.precio_unitario, alto: FILA_ALTO + (desc.length - 1) * 17 + (dto ? 15 : 0) + (l.parcial ? 15 : 0) }
   })
   letra(14.5)
   const notas = d.notas ? d.notas.split('\n').flatMap(p => partir(p || ' ', 439)).slice(0, 30) : []   // más de 30 renglones no cabe en la hoja
@@ -143,6 +143,7 @@ export function dibujarDocumento(d) {
     letra(14.5, 'normal', GRIS); texto(f.n, 82, y + 25)
     letra(14.5, 'bold'); f.desc.forEach((t, i) => texto(t, 136, y + 25 + i * 17))
     if (f.dto) { letra(11.5, 'normal', GRIS); texto(f.dto, 136, y + 25 + f.desc.length * 17 - 2) }
+    if (f.parcial) { letra(11.5, 'bold', ROJO); texto(f.parcial, 136, y + 25 + f.desc.length * 17 - 2 + (f.dto ? 15 : 0)) }
     letra(14.5); texto(num(f.cantidad), 488, y + 25, { der: true }); texto('Unidad', 516, y + 25); texto(dinero(f.neto), 722, y + 25, { der: true })
     letra(14.5, 'bold'); texto(dinero(f.subtotal), 881, y + 25, { der: true })
   }
@@ -206,16 +207,26 @@ export function dibujarDocumento(d) {
 const cliente = t => [['NIT', t?.numero_documento ? `${t.numero_documento}${t.dv ? `-${t.dv}` : ''}` : ''], ['Dirección', t?.direccion], ['Ciudad', t?.ciudad]]
 
 // r: remisión con `cliente` (conta_terceros), `cotizacion` y `ventas_remision_lineas`; `ordenes`: números de OF de esa cotización
-export const pdfRemision = (r, ordenes = []) => dibujarDocumento({
+// pedido: { cerrado, lineas: [{ id, descripcion, cantidad, falta }] } para decir qué queda pendiente cuando la entrega es parcial
+const sinCeros = n => Number(n).toLocaleString('es-CO', { maximumFractionDigits: 2 })
+export const pdfRemision = (r, ordenes = [], pedido = null) => {
+  const faltan = pedido && !pedido.cerrado && r.estado !== 'anulada' ? pedido.lineas.filter(l => l.falta > 0) : []
+  const linea = l => {
+    const p = pedido?.lineas.find(x => x.id === l.cotizacion_linea_id)
+    return p && p.cantidad > Number(l.cantidad) ? { ...l, parcial: `Pedido ${sinCeros(p.cantidad)} · entrega ${sinCeros(l.cantidad)}${pedido.cerrado ? '' : ` · queda pendiente ${sinCeros(p.falta)}`}` } : l
+  }
+  const pendiente = faltan.length ? `ENTREGA PARCIAL. Queda pendiente: ${faltan.map(l => `${sinCeros(l.falta)} x ${l.descripcion}`).join('; ')}.` : ''
+  return dibujarDocumento({
   titulo: 'REMISIÓN DE ENTREGA', numero: numeroLargo('RM', r.numero, r.fecha),
   casillas: [['FECHA DE REMISIÓN', fecha(r.fecha)], ['PEDIDO', `CT-${String(r.cotizacion?.numero).padStart(4, '0')}`],
     ['ORDEN DE FAB.', ordenes.map(n => `OF-${String(n).padStart(4, '0')}`).join(', ')], ['FECHA DE ENTREGA', fecha(r.fecha)]],
   izquierda: { titulo: 'CLIENTE / DESTINATARIO', nombre: r.cliente?.nombre || '—', campos: cliente(r.cliente) },
   derecha: { titulo: 'DATOS DE DESPACHO', campos: ['Transportador', 'Conductor', 'Placa vehículo', 'Destino'].map(c => [c, '']) },
-  lineas: [...r.ventas_remision_lineas].sort((a, b) => a.orden - b.orden), notas: r.notas, total: r.total,
+  lineas: [...r.ventas_remision_lineas].sort((a, b) => a.orden - b.orden).map(linea), notas: [pendiente, r.notas].filter(Boolean).join('\n'), total: r.total,
   firmas: [['Elaboró', 'Nombre y C.C.'], ['Despachó', 'Nombre y C.C.'], ['Recibí a satisfacción', 'Nombre, C.C., fecha y sello', true]],
   pie: 'Este documento soporta la entrega de la mercancía relacionada y no constituye factura de venta.', anulada: r.estado === 'anulada',
-})
+  })
+}
 
 // c: cotización con `creador` y `ventas_cotizacion_lineas`; el nivel de precio no se imprime
 export const pdfCotizacion = (c, tercero) => dibujarDocumento({

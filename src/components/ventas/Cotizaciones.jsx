@@ -13,7 +13,7 @@ const FILTROS = [['despachar', 'Por despachar'], ['abierta', 'Abiertas'], ['desp
 const PASO = 100
 
 export function EstadoCotizacion({ estado }) {
-  const [texto, tono] = { abierta: ['Abierta', 'neutro'], despachar: ['Por despachar', 'ambar'], aprobada: ['Aprobada', 'azul'], despachada: ['Despachada', 'azul'], perdida: ['Perdida', 'rojo'] }[estado] || [estado]
+  const [texto, tono] = { abierta: ['Abierta', 'neutro'], despachar: ['Por despachar', 'ambar'], aprobada: ['Aprobada', 'azul'], despachada: ['Despachada', 'azul'], cerrada: ['Cerrada incompleta', 'neutro'], perdida: ['Perdida', 'rojo'] }[estado] || [estado]
   return <Etiqueta tono={tono}>{texto}</Etiqueta>
 }
 
@@ -30,13 +30,13 @@ export default function Cotizaciones() {
 
   const cargar = useCallback(async () => {
     const { data, error } = await fetchAllPages((d, h) => supabase.from('ventas_cotizaciones')
-      .select('id, numero, fecha, valida_hasta, estado, total, cliente:conta_terceros(nombre), creador:profiles!ventas_cotizaciones_creado_por_fkey(nombre), ventas_remisiones(total, estado)')
+      .select('id, numero, fecha, valida_hasta, estado, total, motivo_cierre, cliente:conta_terceros(nombre), creador:profiles!ventas_cotizaciones_creado_por_fkey(nombre), ventas_remisiones(total, estado)')
       .order('numero', { ascending: false }).range(d, h))
     setError(error ? mensajeError(error) : '')
     setFilas((data || []).map(c => {
       const remisionado = (c.ventas_remisiones || []).filter(r => r.estado === 'contabilizada').reduce((s, r) => s + Number(r.total), 0)
       const falta = Number(c.total) - remisionado
-      return { ...c, falta, etapa: c.estado !== 'aprobada' ? c.estado : falta > 0.01 ? 'despachar' : 'despachada' }
+      return { ...c, falta, etapa: c.estado !== 'aprobada' ? c.estado : falta > 0.01 && !c.motivo_cierre ? 'despachar' : 'despachada' }
     }))
     setCargando(false)
   }, [])
@@ -69,7 +69,7 @@ export default function Cotizaciones() {
                       {c.etapa === 'abierta' && c.valida_hasta && c.valida_hasta < hoy() && <span className="text-amber-700"> · venció el {fechaCorta(c.valida_hasta)}</span>}</p>
                   </div>
                   <div className="flex flex-col sm:flex-row items-end sm:items-center gap-1 sm:gap-3 shrink-0">
-                    <EstadoCotizacion estado={c.etapa} />
+                    <EstadoCotizacion estado={c.motivo_cierre ? 'cerrada' : c.etapa} />
                     <span className="sm:w-36 text-right text-sm font-semibold tabular-nums text-feisen-texto">{pesos(c.total)}</span>
                   </div>
                   <ChevronRight size={16} className="text-gray-300 shrink-0" />

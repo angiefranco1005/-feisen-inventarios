@@ -24,6 +24,36 @@ export function diferenciasConOF(lineas, orden) {
     .map(p => `${p}: ${textoCantidad(cot[p])} en la cotización, ${textoCantidad(of[p])} en la OF`)
 }
 
+const porProducto = (filas, nombre, cant) => filas.reduce((m, f) => ({ ...m, [nombre(f)]: (m[nombre(f)] || 0) + Number(cant(f) || 0) }), {})
+
+// Cuánto de cada línea está hecho en la OF y todavía no ha salido en una remisión: { linea.id: cantidad }. null = no hay OF.
+// lineas traen `producto`, `despachado` y `falta`. Si un producto está en dos líneas, se reparte en orden.
+export function listoPorLinea(lineas, orden) {
+  if (!orden) return null
+  const libre = porProducto(orden.items_of, i => i.producto, i => i.producido)
+  for (const l of lineas) if (l.producto in libre) libre[l.producto] -= l.despachado
+  return Object.fromEntries(lineas.map(l => {
+    const n = Math.round(Math.max(0, Math.min(l.falta, libre[l.producto] || 0)) * 100) / 100
+    if (l.producto in libre) libre[l.producto] -= n
+    return [l.id, n]
+  }))
+}
+
+// La remisión y la entrega en la OF se registran por separado: aquí se ve si alguna se quedó sin hacer
+export function entregasSinCuadrar(lineas, orden, cerrada) {
+  if (!orden) return []
+  const rem = porProducto(lineas.filter(l => l.producto && !esFlete(l.producto)), l => l.producto, l => l.despachado)
+  const ent = porProducto(orden.items_of, i => i.producto, i => i.entregado), pedido = porProducto(orden.items_of, i => i.producto, i => i.cantidad)
+  return [...new Set([...Object.keys(rem), ...Object.keys(ent)])].flatMap(p => {
+    const r = rem[p] || 0, e = ent[p] || 0
+    return [
+      r > e && `${p}: falta registrar en la OF la entrega de ${textoCantidad(r - e)}.`,
+      e > r && `${p}: la OF dice que ya salieron ${textoCantidad(e - r)} sin remisión.`,
+      cerrada && (pedido[p] || 0) > r && `${p}: la OF sigue por ${textoCantidad(pedido[p])} y el pedido se cerró en ${textoCantidad(r)}. Ajústala en Órdenes.`,
+    ].filter(Boolean)
+  })
+}
+
 // lineas: las de la cotización guardada, con `producto` (nombre en el ERP) y `motor` (descripción del motor cotizado)
 export default function AprobarConOF({ cotizacion, cliente, lineas, orden, onCerrar, onListo }) {
   const empezada = ofEmpezada(orden)
