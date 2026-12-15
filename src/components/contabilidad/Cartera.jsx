@@ -57,7 +57,7 @@ export default function Cartera() {
 
   return (
     <div className="space-y-4">
-      <EncabezadoPagina modulo="Contabilidad" titulo="Cartera de clientes" subtitulo="Lo que deben las remisiones hechas en el ERP. Los saldos que vienen de Odoo entran en la fase 4." />
+      <EncabezadoPagina modulo="Contabilidad › Clientes" titulo="Cartera de clientes" subtitulo="Lo que deben las remisiones hechas en el ERP. Los saldos que vienen de Odoo entran en la fase 4." />
       <Aviso mensaje={error} />
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">{totales.map(([n, v, d], i) => (
         <div key={n} className="bg-white border border-feisen-borde rounded-xl px-4 py-3"><p className={etiqueta}>{n}</p><p className={`text-2xl font-semibold tabular-nums ${i === 1 && v > 0 ? 'text-feisen-rojo' : 'text-feisen-texto'}`}>{pesos(v)}</p><p className="text-xs text-feisen-texto-2">{d}</p></div>))}</div>

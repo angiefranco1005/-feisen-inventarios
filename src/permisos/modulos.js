@@ -63,8 +63,9 @@ export const MODULOS = [
 
   // `soloAdmin` aquí y en contabilidad: Angie pidió (2026-12-15) que por ahora solo lo vea ella; para abrirlo, quitar esa marca.
   // Cotización → remisión de FC (Contabilidad fase 2, 2026-12-15). Las RLS leen rol_permisos con ventas_nivel_minimo().
+  // Remisiones se ve en el menú de Contabilidad › Clientes, pero su permiso sigue siendo este: la hace quien vende.
   { clave: 'cotizaciones',   grupo: 'Ventas', nombre: 'Cotizaciones y remisiones', detalle: 'Ve: consulta · Registra: clientes, cotizaciones y remisiones (se contabilizan solas) · Todo: además lista de precios y anular remisiones', niveles: ['ve', 'registra', 'todo'], soloAdmin: true, rlsPorMatriz: true,
-    rutas: ['/ventas/cotizaciones', '/ventas/cotizaciones/:id', '/ventas/remisiones', '/ventas/precios'] },
+    rutas: ['/ventas/cotizaciones', '/ventas/cotizaciones/:id', '/contabilidad/remisiones', '/ventas/precios'] },
 
   { clave: 'manuales',       grupo: 'Administración', nombre: 'Manuales de procedimiento', detalle: 'Ve: consulta lo aprobado · Registra: crea y ve solo sus propios documentos · Todo: ve todo, revisa y marca obsoletos (aprueba solo ADMIN)', niveles: ['ve', 'registra', 'todo'], rlsPorMatriz: true,
     rutas: ['/manuales'] },

@@ -60,7 +60,7 @@ export default function Remisiones() {
 
   return (
     <div className="space-y-4">
-      <EncabezadoPagina modulo="Ventas" titulo="Remisiones" subtitulo="Cada una ya está contabilizada. Se hacen desde una cotización aprobada." />
+      <EncabezadoPagina modulo="Contabilidad › Clientes" titulo="Remisiones" subtitulo="Cada una ya está contabilizada. Se hacen desde una cotización aprobada." />
       <Aviso mensaje={error} />
       <Buscador refInput={buscarRef} valor={busqueda} onCambiar={setBusqueda} placeholder="Buscar por número, cliente o cotización  ( / )" />
       <div className="flex flex-wrap gap-2">
@@ -87,7 +87,7 @@ export default function Remisiones() {
   )
 }
 
-// Panel de una remisión. Lo usan Ventas › Remisiones, Contabilidad › Cartera y el comprobante RM.
+// Panel de una remisión. Lo usan Contabilidad › Clientes (Remisiones y Cartera) y el comprobante RM.
 export function DetalleRemision({ id, onCerrar, onAnulada }) {
   const { anulaRemision, registra } = usePermisoVentas()
   const { puedeRuta } = useAuth()

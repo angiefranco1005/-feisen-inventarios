@@ -65,7 +65,7 @@ export default function Compras() {
 
   return (
     <div className="space-y-4">
-      <EncabezadoPagina modulo="Contabilidad" titulo="Compras" subtitulo="Lo que se les compra a los proveedores. Cada compra se contabiliza sola.">
+      <EncabezadoPagina modulo="Contabilidad › Proveedores" titulo="Compras" subtitulo="Lo que se les compra a los proveedores. Cada compra se contabiliza sola.">
         {registra && <button type="button" className={botonPrincipal} disabled={cargando} onClick={() => setNueva(true)}><Plus size={16} /> Registrar compra</button>}
       </EncabezadoPagina>
       <Aviso mensaje={error} />

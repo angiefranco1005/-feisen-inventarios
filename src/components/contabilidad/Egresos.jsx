@@ -55,7 +55,7 @@ export default function Egresos() {
 
   return (
     <div className="space-y-4">
-      <EncabezadoPagina modulo="Contabilidad" titulo="Pagos a proveedores" subtitulo="El dinero que salió de caja o de los bancos y qué compras pagó.">
+      <EncabezadoPagina modulo="Contabilidad › Proveedores" titulo="Pagos a proveedores" subtitulo="El dinero que salió de caja o de los bancos y qué compras pagó.">
         {registra && <button type="button" className={botonPrincipal} onClick={() => setNuevo(true)}><Plus size={16} /> Nuevo pago</button>}
       </EncabezadoPagina>
       <Aviso mensaje={error} />

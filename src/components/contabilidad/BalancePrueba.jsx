@@ -42,7 +42,7 @@ export default function BalancePrueba() {
 
   return (
     <div className="space-y-4">
-      <EncabezadoPagina modulo="Contabilidad" titulo="Balance de prueba"
+      <EncabezadoPagina modulo="Contabilidad › Reportes" titulo="Balance de prueba"
         subtitulo="Cuánto tiene cada cuenta de FC. Saldo = débitos − créditos: lo que es negativo tiene saldo crédito." />
 
       <div className="flex flex-wrap gap-3 items-end">

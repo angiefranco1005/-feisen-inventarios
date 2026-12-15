@@ -5,7 +5,7 @@ import { supabase } from '../../lib/supabase'
 import { LayoutDashboard, Package, ArrowUpDown, ShoppingCart, Settings, LogOut, Menu, X, KeyRound, RefreshCw, CalendarDays, Eye, Flame, Layers, Factory, FileSpreadsheet, PackageCheck, Download, Upload, ClipboardList, TrendingUp, Activity, Wrench, ShieldAlert, Boxes, FileText, Users, Warehouse, Truck, ChevronDown, ChevronRight, ClipboardCheck, Scale, HardHat, Network, CalendarClock, Wallet, Target, FilePlus, ListChecks, Building2, Calculator, Cog, History, ArrowsLeftRight, Table, CalendarCheck, Swap, MoveRight, TreeStructure, Money, ChartLine, TrayArrowDown, Invoice, BookOpenText, BookOpen, Files, CalendarDots, Tag, Engine, UsersThree, Shirt, SealCheck, Handshake, Toolbox, Bank, Percent, Storefront, Lightbulb, Disc, Hash, Receipt, ListTree, Lock, HandCoins, UserList } from './iconos'
 import { useUpdateAvailable } from '../../hooks/useUpdateAvailable'
 import { pantallaNueva, queHayAMedias } from '../../lib/actualizacion'
-import { useEffect, useState } from 'react'
+import { Fragment, useEffect, useState } from 'react'
 import Modal from './Modal'
 import Alerta from './Alerta'
 import logoFeisen from '../../assets/logo-feisen.png'
@@ -57,7 +57,6 @@ const NAV_ADMIN = [
   { to: '/ensamble',                          icon: ClipboardList,   label: 'Planillas',          modulo: 'Producción y Ensamble' },
   { to: '/ensamble/seriales',                 icon: Tag,             label: 'Números de máquina', modulo: 'Producción y Ensamble' },
   { to: '/ventas/cotizaciones',               icon: FileText,        label: 'Cotizaciones',       modulo: 'Ventas' },
-  { to: '/ventas/remisiones',                 icon: Truck,           label: 'Remisiones',         modulo: 'Ventas' },
   { to: '/ventas/precios',                    icon: Money,           label: 'Lista de precios',   modulo: 'Ventas' },
   { to: '/of/nueva',                          icon: FilePlus,        label: 'Nueva OF',           modulo: 'Ventas' },
   { to: '/of/ordenes',                        icon: Files,   label: 'Órdenes',            modulo: 'Ventas' },
@@ -81,17 +80,19 @@ const NAV_ADMIN = [
   { to: '/finanzas/posicion',                 icon: Scale,         label: 'Cartera y pagos',    modulo: 'Finanzas' },
   { to: '/finanzas/flujo',                    icon: Bank,          label: 'Flujo de caja',      modulo: 'Finanzas' },
   { to: '/finanzas/impuestos',                icon: Percent,       label: 'Impuestos',          modulo: 'Finanzas' },
-  { to: '/contabilidad/comprobantes',         icon: Receipt,       label: 'Comprobantes',       modulo: 'Contabilidad' },
-  { to: '/contabilidad/recibos',              icon: HandCoins,     label: 'Recibos de caja',    modulo: 'Contabilidad' },
-  { to: '/contabilidad/cartera',              icon: UserList,      label: 'Cartera de clientes', modulo: 'Contabilidad' },
-  { to: '/contabilidad/compras',              icon: ShoppingCart,  label: 'Compras',            modulo: 'Contabilidad' },
-  { to: '/contabilidad/pagos',                icon: Money,         label: 'Pagos a proveedores', modulo: 'Contabilidad' },
-  { to: '/contabilidad/por-pagar',            icon: Invoice,       label: 'Cuentas por pagar',  modulo: 'Contabilidad' },
-  { to: '/contabilidad/auxiliar',             icon: BookOpen,      label: 'Libro auxiliar',     modulo: 'Contabilidad' },
-  { to: '/contabilidad/balance',              icon: Scale,         label: 'Balance de prueba',  modulo: 'Contabilidad' },
-  { to: '/contabilidad/plan',                 icon: ListTree,      label: 'Plan de cuentas',    modulo: 'Contabilidad' },
-  { to: '/contabilidad/terceros',             icon: UsersThree,    label: 'Terceros',           modulo: 'Contabilidad' },
-  { to: '/contabilidad/cierre',               icon: Lock,          label: 'Cierre de mes',      modulo: 'Contabilidad' },
+  // Contabilidad de FC, organizada como en Odoo (2026-12-15, Angie): `seccion` = subtítulo dentro del módulo
+  { to: '/contabilidad/remisiones',           icon: Truck,         label: 'Remisiones',           modulo: 'Contabilidad', seccion: 'Clientes' },
+  { to: '/contabilidad/recibos',              icon: HandCoins,     label: 'Recibos de caja',      modulo: 'Contabilidad', seccion: 'Clientes' },
+  { to: '/contabilidad/cartera',              icon: UserList,      label: 'Cartera de clientes',  modulo: 'Contabilidad', seccion: 'Clientes' },
+  { to: '/contabilidad/compras',              icon: ShoppingCart,  label: 'Compras',              modulo: 'Contabilidad', seccion: 'Proveedores' },
+  { to: '/contabilidad/pagos',                icon: Money,         label: 'Pagos a proveedores',  modulo: 'Contabilidad', seccion: 'Proveedores' },
+  { to: '/contabilidad/por-pagar',            icon: Invoice,       label: 'Cuentas por pagar',    modulo: 'Contabilidad', seccion: 'Proveedores' },
+  { to: '/contabilidad/comprobantes',         icon: Receipt,       label: 'Comprobantes',         modulo: 'Contabilidad', seccion: 'Contabilidad' },
+  { to: '/contabilidad/plan',                 icon: ListTree,      label: 'Plan de cuentas',      modulo: 'Contabilidad', seccion: 'Contabilidad' },
+  { to: '/contabilidad/terceros',             icon: UsersThree,    label: 'Terceros',             modulo: 'Contabilidad', seccion: 'Contabilidad' },
+  { to: '/contabilidad/cierre',               icon: Lock,          label: 'Cierre de mes',        modulo: 'Contabilidad', seccion: 'Contabilidad' },
+  { to: '/contabilidad/balance',              icon: Scale,         label: 'Balance de prueba',    modulo: 'Contabilidad', seccion: 'Reportes' },
+  { to: '/contabilidad/auxiliar',             icon: BookOpen,      label: 'Libro auxiliar',       modulo: 'Contabilidad', seccion: 'Reportes' },
   { to: '/innovacion',                       icon: Lightbulb,     label: 'Proyectos',          modulo: 'Innovación' },
   // Suelto (sin módulo): sale arriba en el menú, pero al final para no cambiar la barra inferior del celular
   { to: '/manuales',                          icon: BookOpen,        label: 'Manuales' },
@@ -431,7 +432,13 @@ export default function Layout({ children }) {
                 </button>
                 {abierto && (
                   <div className="ml-[21px] pl-2 border-l border-feisen-borde space-y-px mt-0.5 mb-1.5">
-                    {navItems.filter(i => i.modulo === m).map(item => <NavLink key={item.to} item={item} sub />)}
+                    {navItems.filter(i => i.modulo === m).map((item, n, lista) => (
+                      <Fragment key={item.to}>
+                        {item.seccion && item.seccion !== lista[n - 1]?.seccion &&
+                          <p className={`px-2.5 pb-0.5 text-xs font-medium text-feisen-gris-medio ${n ? 'pt-3' : 'pt-1'}`}>{item.seccion}</p>}
+                        <NavLink item={item} sub />
+                      </Fragment>
+                    ))}
                   </div>
                 )}
               </div>

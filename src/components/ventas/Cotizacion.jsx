@@ -396,7 +396,7 @@ function EditorCotizacion({ id }) {
             <section className={tarjeta}>
               <h2 className="px-4 py-3 text-sm font-semibold text-feisen-texto border-b border-feisen-borde-suave">Remisiones</h2>
               <ul className="divide-y divide-feisen-borde-suave">{remisiones.map(r => (
-                <li key={r.id}><Link to={`/ventas/remisiones?ver=${r.id}`} className="flex items-center justify-between gap-3 px-4 py-3 text-sm hover:bg-feisen-fondo">
+                <li key={r.id}><Link to={`/contabilidad/remisiones?ver=${r.id}`} className="flex items-center justify-between gap-3 px-4 py-3 text-sm hover:bg-feisen-fondo">
                   <span className="text-feisen-texto inline-flex items-center gap-2"><Truck size={18} className="text-feisen-azul" />{numeroRM(r.numero)} <span className="text-feisen-texto-2">· {fechaCorta(r.fecha)}</span></span>
                   <span className="flex items-center gap-3">{r.estado === 'anulada' && <Etiqueta tono="rojo">Anulada</Etiqueta>}<span className="tabular-nums font-medium">{pesos(r.total)}</span></span></Link></li>))}</ul>
             </section>

@@ -3548,6 +3548,10 @@ Pedido de Angie: lo que sale de la fundición de aluminio (poleas de la coquilla
 - **Pendiente de Angie:** crear los bancos de FC en Plan de cuentas (auxiliares de 111001); hasta entonces solo se paga en efectivo. Cuentas por pagar no trae lo que se debe en Odoo: eso es la fase 4.
 - Estos formularios no tienen borrador automático (`useBorrador`).
 
+## 2026-12-15 — Contabilidad organizada como en Odoo
+- Pedido de Angie. El menú de Contabilidad tiene cuatro secciones (`seccion` en `NAV_ADMIN`): **Clientes** (remisiones, recibos de caja, cartera), **Proveedores** (compras, pagos, por pagar), **Contabilidad** (comprobantes, plan de cuentas, terceros, cierre) y **Reportes** (balance de prueba, libro auxiliar).
+- Remisiones salió de Ventas: ahora es `/contabilidad/remisiones` (la dirección vieja redirige). Se siguen haciendo desde la cotización aprobada, y el permiso sigue siendo el de «Cotizaciones y remisiones», así que cuando se abra a ventas no hay que darles Contabilidad.
+
 ## 2026-12-15 — Remisiones parciales: cuatro ajustes
 - Pedido de Angie, después de simular un pedido que sale en varios viajes. Las cuentas ya funcionaban (cada remisión contabiliza solo lo que sale y no deja pasarse); el riesgo era registrar de más.
 - **Cantidades que llegan escritas:** lo hecho en la OF que no ha salido en otra remisión (`listoPorLinea`); sin OF llegan vacías. «Sale todo» pone lo pendiente. Más de lo hecho: avisa, no bloquea.

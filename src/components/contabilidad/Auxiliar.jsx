@@ -64,7 +64,7 @@ export default function Auxiliar() {
 
   return (
     <div className="space-y-4">
-      <EncabezadoPagina modulo="Contabilidad" titulo="Libro auxiliar"
+      <EncabezadoPagina modulo="Contabilidad › Reportes" titulo="Libro auxiliar"
         subtitulo="Los movimientos de una cuenta o de un tercero, con el saldo línea por línea." />
 
       <div className="bg-white border border-feisen-borde rounded-xl p-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-[1.6fr_1.4fr_160px_160px]">

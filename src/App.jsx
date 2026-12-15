@@ -155,7 +155,7 @@ function AppRoutes() {
     '/contabilidad/terceros': <TercerosConta />, '/contabilidad/auxiliar': <AuxiliarConta />, '/contabilidad/balance': <BalancePrueba />, '/contabilidad/cierre': <CierreMes />,
     '/contabilidad/recibos': <RecibosCaja />, '/contabilidad/cartera': <CarteraClientes />,
     '/contabilidad/compras': <ComprasConta />, '/contabilidad/pagos': <PagosProveedores />, '/contabilidad/por-pagar': <PorPagar />,
-    '/ventas/cotizaciones': <Cotizaciones />, '/ventas/cotizaciones/:id': <Cotizacion />, '/ventas/remisiones': <Remisiones />, '/ventas/precios': <ListaPrecios />,
+    '/ventas/cotizaciones': <Cotizaciones />, '/ventas/cotizaciones/:id': <Cotizacion />, '/contabilidad/remisiones': <Remisiones />, '/ventas/precios': <ListaPrecios />,
     '/innovacion': <ProyectosInnovacion />, '/innovacion/:id': <FichaProyectoInnovacion />,
     '/manuales': <Manuales />,
     '/config': <GestionConfig />,
@@ -182,6 +182,7 @@ function AppRoutes() {
       <Route path="/dashboard" element={inicio} />
       {/* Analítica quedó dentro del Inicio de gerencia (2026-10-28) */}
       <Route path="/analitica" element={<Navigate to="/dashboard" replace />} />
+      <Route path="/ventas/remisiones" element={<Navigate to="/contabilidad/remisiones" replace />} />
       {rutasPermitidas.map(ruta => PANTALLAS[ruta] &&
         <Route key={ruta} path={ruta} element={<Layout>{PANTALLAS[ruta]}</Layout>} />)}
       <Route path="*" element={<Navigate to="/dashboard" replace />} />

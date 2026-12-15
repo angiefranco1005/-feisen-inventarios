@@ -55,7 +55,7 @@ export default function Recibos() {
 
   return (
     <div className="space-y-4">
-      <EncabezadoPagina modulo="Contabilidad" titulo="Recibos de caja" subtitulo="Los pagos de los clientes y a qué remisiones se aplicaron.">
+      <EncabezadoPagina modulo="Contabilidad › Clientes" titulo="Recibos de caja" subtitulo="Los pagos de los clientes y a qué remisiones se aplicaron.">
         {registra && <button type="button" className={botonPrincipal} onClick={() => setNuevo(true)}><Plus size={16} /> Nuevo recibo</button>}
       </EncabezadoPagina>
       <Aviso mensaje={error} />
