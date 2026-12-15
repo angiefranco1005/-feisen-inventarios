@@ -3,11 +3,12 @@
 import { useCallback, useEffect, useState } from 'react'
 import { supabase } from '../../lib/supabase'
 import { nombreNivel } from '../ventas/comun'
-import { Error as Aviso, campo, mensajeError } from './comun'
+import { Error as Aviso, mensajeError } from './comun'
 
 const DOCUMENTO = { cotizacion: 'la cotización', remision: 'la remisión', recibo: 'el recibo', compra: 'la compra', egreso: 'el pago', comprobante: 'el comprobante' }
 const ACCION = { aprobada: 'Aprobó', perdida: 'Marcó como perdida', abierta: 'Volvió a abrir', contabilizado: 'Contabilizó', anulada: 'Anuló', anulado: 'Anuló', creado: 'Creó' }
 const PRIMEROS = 6
+const lineaNota = 'block w-full py-2 text-base sm:!text-[13px] bg-transparent border-0 border-b border-feisen-borde rounded-none resize-none placeholder:text-gray-400 focus:outline-none focus:border-feisen-azul'
 
 const ZONA = { timeZone: 'America/Bogota' }
 const dia = f => new Date(f).toLocaleDateString('es-CO', { ...ZONA, day: '2-digit', month: '2-digit', year: 'numeric' })
@@ -53,30 +54,30 @@ export default function Historial({ documento, id, version, puedeNota = false, c
   if (apagado) return null
   return (
     <section className={className}>
-      <h2 className="text-sm font-semibold text-feisen-texto mb-2">Historial</h2>
+      <h2 className="text-[11px] text-feisen-texto-2 pb-2 mb-3 border-b border-feisen-borde-suave">Historial</h2>
       {puedeNota && (
-        <form onSubmit={anotar} className="mb-3">
-          <textarea aria-label="Nota para el historial" rows={nota ? 2 : 1} maxLength={2000} className={campo} value={nota} placeholder="Escribir una nota interna…" onChange={e => setNota(e.target.value)} />
-          {nota.trim() && <button type="submit" disabled={guardando} className="mt-1 py-2 text-sm font-medium text-feisen-azul disabled:opacity-50">{guardando ? 'Guardando…' : 'Agregar nota'}</button>}
+        <form onSubmit={anotar} className="mb-4">
+          <textarea aria-label="Nota para el historial" rows={nota ? 2 : 1} maxLength={2000} className={lineaNota} value={nota} placeholder="Escribir una nota interna…" onChange={e => setNota(e.target.value)} />
+          {nota.trim() && <button type="submit" disabled={guardando} className="mt-1 min-h-[44px] sm:min-h-0 sm:py-1.5 text-[13px] text-feisen-azul disabled:opacity-50">{guardando ? 'Guardando…' : 'Agregar nota'}</button>}
         </form>
       )}
       <Aviso mensaje={error} />
       {filas && (filas.length === 0
-        ? <p className="text-sm text-feisen-texto-2">Aquí queda cada cambio: quién lo hizo y cuándo.</p>
-        : <ol className="space-y-3">{(todo ? filas : filas.slice(0, PRIMEROS)).map(h => {
+        ? <p className="text-[13px] text-feisen-texto-2">Aquí queda cada cambio: quién lo hizo y cuándo.</p>
+        : <ol className="space-y-4">{(todo ? filas : filas.slice(0, PRIMEROS)).map(h => {
           const quien = h.usuario?.nombre || 'Sistema'
           return (
-            <li key={h.id} className="flex gap-2.5 text-sm">
-              <span aria-hidden="true" className="w-7 h-7 shrink-0 rounded-full bg-feisen-azul-suave text-feisen-azul text-[11px] font-semibold grid place-items-center">{iniciales(quien)}</span>
+            <li key={h.id} className="flex gap-3 text-[13px]">
+              <span aria-hidden="true" className="w-7 h-7 shrink-0 rounded-full border border-feisen-borde text-feisen-texto-2 text-[10px] grid place-items-center">{iniciales(quien)}</span>
               <div className="min-w-0 flex-1">
                 <p className="text-feisen-texto">{h.accion === 'nota' ? 'Nota' : h.accion === 'cambio' ? `Cambió ${DOCUMENTO[documento]}` : `${ACCION[h.accion] || h.accion} ${DOCUMENTO[documento]}`}</p>
-                {h.nota && <p className="mt-1 rounded-lg bg-feisen-fondo px-3 py-2 text-feisen-texto whitespace-pre-wrap break-words">{h.nota}</p>}
+                {h.nota && <p className="mt-1 border-l border-feisen-borde pl-3 text-feisen-texto whitespace-pre-wrap break-words">{h.nota}</p>}
                 {h.cambios?.length > 0 && <ul className="text-xs text-feisen-texto-2 space-y-0.5 mt-0.5 break-words tabular-nums">{h.cambios.map(c => <Cambio key={c.campo} c={c} creado={h.accion === 'creado'} />)}</ul>}
                 <p className="text-xs text-feisen-texto-2 mt-0.5">{quien} · {cuando(h.created_at)}</p>
               </div>
             </li>)
         })}</ol>)}
-      {!todo && filas?.length > PRIMEROS && <button type="button" className="mt-2 py-2 text-sm font-medium text-feisen-azul" onClick={() => setTodo(true)}>Ver todo ({filas.length})</button>}
+      {!todo && filas?.length > PRIMEROS && <button type="button" className="mt-2 min-h-[44px] sm:min-h-0 sm:py-2 text-[13px] text-feisen-azul" onClick={() => setTodo(true)}>Ver todo ({filas.length})</button>}
     </section>
   )
 }

@@ -5,9 +5,10 @@ import { useAuth } from '../../contexts/AuthContext'
 import { fetchAllPages } from '../../utils/fetchAllPages'
 import { PanelLateral, useAviso } from '../shared/ui'
 import { FileDown } from '../shared/iconos'
-import { Cargando, Error as Aviso, botonPrincipal, botonSecundario, etiqueta, fechaCorta, hoy, mensajeError, pesos, useCentros } from '../contabilidad/comun'
-import { Etiqueta, sumar, numeroCT, numeroRC, numeroRM, textoCantidad, usePermisoVentas } from './comun'
+import { Cargando, Error as Aviso, fechaCorta, hoy, mensajeError, pesos, useCentros } from '../contabilidad/comun'
+import { sumar, numeroCT, numeroRC, numeroRM, textoCantidad, usePermisoVentas } from './comun'
 import ListaFina from '../contabilidad/ListaFina'
+import { Acciones, CabezaFina, Datos, NotaAnulado, Renglon, SeccionFina, accionFina, accionPrincipal, accionRoja, enlaceFino } from '../contabilidad/DetalleFino'
 import Historial from '../contabilidad/Historial'
 import ModalMotivo from './ModalMotivo'
 import { descargarRemision } from './descargarPDF'
@@ -20,11 +21,8 @@ const FILTROS = [
   ['anuladas', 'Anuladas', r => r.estado === 'anulada'],
 ]
 
-export function EstadoPago({ estado, saldo, vence }) {
-  if (estado === 'anulada') return <Etiqueta tono="rojo">Anulada</Etiqueta>
-  if (Number(saldo) <= 0) return <Etiqueta tono="azul">Pagada</Etiqueta>
-  return vence < hoy() ? <Etiqueta tono="rojo">Vencida</Etiqueta> : <Etiqueta tono="ambar">Por cobrar</Etiqueta>
-}
+// En qué va el pago: [texto, tono]
+const enQueVa = ({ estado, vence }, saldo) => estado === 'anulada' ? ['Anulada', 'rojo'] : saldo <= 0 ? ['Pagada'] : vence < hoy() ? ['Vencida', 'rojo'] : ['Por cobrar']
 
 export default function Remisiones() {
   const [params, setParams] = useSearchParams()
@@ -85,37 +83,29 @@ export function DetalleRemision({ id, onCerrar, onAnulada }) {
   const pagos = (r?.ventas_recibo_aplicaciones || []).filter(a => a.recibo?.estado === 'contabilizado')
   const saldo = r ? Number(r.total) - pagos.reduce((s, a) => s + Number(a.valor), 0) : 0
   return (
-    <PanelLateral etiqueta="Remisión" onCerrar={onCerrar} encabezado={<>
-      <h2 className="text-lg font-semibold text-feisen-texto flex items-center gap-2">{r ? numeroRM(r.numero) : 'Remisión'} {r && <EstadoPago estado={r.estado} saldo={saldo} vence={r.vence} />}</h2>
-      {r && <p className="text-sm text-feisen-texto-2">{r.cliente?.nombre}{r.cliente?.numero_documento ? ` · ${r.cliente.numero_documento}` : ''}</p>}
-    </>}>
+    <PanelLateral etiqueta="Remisión" onCerrar={onCerrar} encabezado={r
+      ? <CabezaFina tipo="Remisión" estado={enQueVa(r, saldo)[0]} tono={enQueVa(r, saldo)[1]} numero={numeroRM(r.numero)} valor={pesos(r.total)} persona={`${r.cliente?.nombre || '—'}${r.cliente?.numero_documento ? ` · ${r.cliente.numero_documento}` : ''}`} />
+      : <CabezaFina tipo="Remisión" />}>
       <Aviso mensaje={error} />
       {!r ? !error && <Cargando /> : <>
-        {r.estado === 'anulada' && <p className="rounded-lg bg-feisen-rojo-suave text-feisen-rojo text-sm px-4 py-3">Anulada por {r.anulador?.nombre || '—'} el {fechaCorta(r.anulada_at)}: {r.motivo_anulacion}</p>}
-        <dl className="grid grid-cols-2 gap-3 text-sm">
-          <div><dt className={etiqueta}>Fecha</dt><dd>{fechaCorta(r.fecha)}</dd></div>
-          <div><dt className={etiqueta}>Vence</dt><dd>{r.vence === r.fecha ? 'De contado' : fechaCorta(r.vence)}</dd></div>
-          <div><dt className={etiqueta}>Cotización</dt><dd>{puedeRuta('/ventas/cotizaciones') ? <Link className="text-feisen-azul font-medium" to={`/ventas/cotizaciones/${r.cotizacion_id}`}>{numeroCT(r.cotizacion?.numero)}</Link> : numeroCT(r.cotizacion?.numero)}</dd></div>
-          <div><dt className={etiqueta}>Hecha por</dt><dd>{r.creador?.nombre || '—'}</dd></div>
-          {r.notas && <div className="col-span-2"><dt className={etiqueta}>Notas</dt><dd>{r.notas}</dd></div>}
-        </dl>
-        <section>
-          <h3 className={etiqueta}>Productos</h3>
-          <ul className="divide-y divide-feisen-borde-suave border-y border-feisen-borde-suave text-sm">
-            {[...r.ventas_remision_lineas].sort((a, b) => a.orden - b.orden).map(l => (
-              <li key={l.id} className="py-2 flex justify-between gap-3"><div className="min-w-0"><p className="text-feisen-texto">{l.descripcion}</p>
-                <p className="text-xs text-feisen-texto-2 tabular-nums">{textoCantidad(l.cantidad)} × {pesos(l.precio_unitario)}{Number(l.descuento) ? ` − ${textoCantidad(l.descuento)} %` : ''}{l.centro_costo && ` · ${nombreCentro(l.centro_costo)}`}</p></div>
-                <span className="tabular-nums shrink-0">{pesos(l.subtotal)}</span></li>))}
-          </ul>
-          <div className="flex justify-between py-2 text-sm font-semibold tabular-nums"><span>Total</span><span>{pesos(r.total)}</span></div>
-          {pagos.map(a => <div key={a.id} className="flex justify-between py-1 text-sm text-feisen-texto-2 tabular-nums"><span>{numeroRC(a.recibo.numero)} · {fechaCorta(a.recibo.fecha)}</span><span>− {pesos(a.valor)}</span></div>)}
-          {r.estado === 'contabilizada' && <div className="flex justify-between py-2 text-sm font-semibold tabular-nums border-t border-feisen-borde-suave"><span>Falta por pagar</span><span>{pesos(saldo)}</span></div>}
-        </section>
-        <div className="flex flex-wrap justify-end gap-2">
-          {puedeRuta('/contabilidad/comprobantes') && <Link className={botonSecundario} to={`/contabilidad/comprobantes/${r.comprobante_id}`}>Ver asiento</Link>}
-          {anulaRemision && onAnulada && r.estado === 'contabilizada' && <button type="button" className={`${botonSecundario} text-feisen-rojo`} onClick={() => setAnulando(true)}>Anular</button>}
-          <button type="button" className={botonPrincipal} onClick={() => descargarRemision(r).catch(e => setError(mensajeError(e)))}><FileDown size={16} /> Descargar PDF</button>
-        </div>
+        {r.estado === 'anulada' && <NotaAnulado>Anulada por {r.anulador?.nombre || '—'} el {fechaCorta(r.anulada_at)}: {r.motivo_anulacion}</NotaAnulado>}
+        <Datos datos={[
+          ['Fecha', fechaCorta(r.fecha)], ['Vence', r.vence === r.fecha ? 'De contado' : fechaCorta(r.vence)],
+          ['Cotización', puedeRuta('/ventas/cotizaciones') ? <Link className={enlaceFino} to={`/ventas/cotizaciones/${r.cotizacion_id}`}>{numeroCT(r.cotizacion?.numero)}</Link> : numeroCT(r.cotizacion?.numero)],
+          ['Hecha por', r.creador?.nombre || '—'], r.notas && ['Notas', r.notas, true],
+        ]} />
+        <SeccionFina titulo="Productos">
+          {[...r.ventas_remision_lineas].sort((a, b) => a.orden - b.orden).map(l => (
+            <Renglon key={l.id} valor={pesos(l.subtotal)} detalle={`${textoCantidad(l.cantidad)} × ${pesos(l.precio_unitario)}${Number(l.descuento) ? ` − ${textoCantidad(l.descuento)} %` : ''}${l.centro_costo ? ` · ${nombreCentro(l.centro_costo)}` : ''}`}>{l.descripcion}</Renglon>))}
+          <Renglon total={r.estado === 'anulada' || !pagos.length} valor={pesos(r.total)}>Total</Renglon>
+          {pagos.map(a => <Renglon key={a.id} gris valor={`− ${pesos(a.valor)}`}>{numeroRC(a.recibo.numero)} · {fechaCorta(a.recibo.fecha)}</Renglon>)}
+          {r.estado === 'contabilizada' && pagos.length > 0 && <Renglon total valor={pesos(saldo)}>Falta por pagar</Renglon>}
+        </SeccionFina>
+        <Acciones>
+          {puedeRuta('/contabilidad/comprobantes') && <Link className={`${accionFina} mr-auto`} to={`/contabilidad/comprobantes/${r.comprobante_id}`}>Ver asiento</Link>}
+          {anulaRemision && onAnulada && r.estado === 'contabilizada' && <button type="button" className={accionRoja} onClick={() => setAnulando(true)}>Anular</button>}
+          <button type="button" className={accionPrincipal} onClick={() => descargarRemision(r).catch(e => setError(mensajeError(e)))}><FileDown size={16} /> Descargar PDF</button>
+        </Acciones>
         <Historial documento="remision" id={r.id} version={r} puedeNota={registra} />
       </>}
       {anulando && <ModalMotivo titulo={`Anular ${numeroRM(r.numero)}`} boton="Anular remisión" explicacion="También se anula su asiento, y lo despachado vuelve a quedar pendiente en la cotización."

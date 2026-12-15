@@ -3548,6 +3548,12 @@ Pedido de Angie: lo que sale de la fundición de aluminio (poleas de la coquilla
 - **Pendiente de Angie:** crear los bancos de FC en Plan de cuentas (auxiliares de 111001); hasta entonces solo se paga en efectivo. Cuentas por pagar no trae lo que se debe en Odoo: eso es la fase 4.
 - Estos formularios no tienen borrador automático (`useBorrador`).
 
+## 2026-12-15 — Paneles de detalle en el estilo fino
+- `contabilidad/DetalleFino.jsx` tiene las piezas (encabezado, datos, renglones, acciones). Las usan remisión, recibo, compra y pago. El estado va como texto junto al tipo («Remisión · Por cobrar»), en rojo solo si está vencida o anulada.
+- `Historial.jsx` también se afinó; por eso cambia igual en la cotización y en el comprobante.
+- En un recibo, el número de la remisión ahora es enlace. Un recibo o pago anulado ya no muestra saldo a favor ni anticipo.
+- Siguen con el estilo anterior: la página de la cotización, el comprobante, los formularios, Cartera y Cuentas por pagar.
+
 ## 2026-12-15 — La lista fina pasa a recibos, compras, pagos y cotizaciones
 - Una sola pieza, `contabilidad/ListaFina.jsx`, dibuja las cinco listas (con remisiones). Un cambio de estilo se hace ahí. Cada pantalla solo dice sus columnas, filtros y resumen.
 - Columna extra en pantallas anchas: «Entró a» (recibos), «Salió de» (pagos), «Qué se compró» (compras) y «Asesor» (cotizaciones). En celular va junto a la fecha.

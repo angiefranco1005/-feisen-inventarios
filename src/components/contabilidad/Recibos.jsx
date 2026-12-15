@@ -4,8 +4,9 @@ import { supabase } from '../../lib/supabase'
 import { fetchAllPages } from '../../utils/fetchAllPages'
 import { PanelLateral, useAviso } from '../shared/ui'
 import { Plus } from '../shared/iconos'
-import { botonPrincipal, botonSecundario, etiqueta, fechaCorta, mensajeError, pesos, textoCuenta, usePermisoConta, useTerceros } from './comun'
+import { fechaCorta, mensajeError, pesos, textoCuenta, usePermisoConta, useTerceros } from './comun'
 import ListaFina, { botonFino } from './ListaFina'
+import { Acciones, CabezaFina, Datos, NotaAnulado, Renglon, SeccionFina, accionFina, accionPrincipal, accionRoja, enlaceFino } from './DetalleFino'
 import Historial from './Historial'
 import { sumar, numeroRC, numeroRM } from '../ventas/comun'
 import ModalMotivo from '../ventas/ModalMotivo'
@@ -55,21 +56,18 @@ export default function Recibos() {
         vacio="Todavía no hay recibos. Cuando un cliente pague, regístralo con «Nuevo recibo» y baja lo que debe." />
 
       {r && !aplicando && (
-        <PanelLateral etiqueta="Recibo de caja" onCerrar={() => abrir(null)} encabezado={<><h2 className="text-lg font-semibold text-feisen-texto">{numeroRC(r.numero)} · {pesos(r.valor)}</h2><p className="text-sm text-feisen-texto-2">{r.cliente?.nombre}</p></>}>
-          {r.estado === 'anulado' && <p className="rounded-lg bg-feisen-rojo-suave text-feisen-rojo text-sm px-4 py-3">Anulado por {r.anulador?.nombre || '—'} el {fechaCorta(r.anulado_at)}: {r.motivo_anulacion}</p>}
-          <dl className="grid grid-cols-2 gap-3 text-sm">
-            <div><dt className={etiqueta}>Fecha</dt><dd>{fechaCorta(r.fecha)}</dd></div><div><dt className={etiqueta}>Hecho por</dt><dd>{r.creador?.nombre || '—'}</dd></div>
-            <div className="col-span-2"><dt className={etiqueta}>Entró a</dt><dd>{textoCuenta(r.cuenta)}</dd></div>{r.notas && <div className="col-span-2"><dt className={etiqueta}>Notas</dt><dd>{r.notas}</dd></div>}
-          </dl>
-          <section><h3 className={etiqueta}>Aplicado a</h3>
-            {r.ventas_recibo_aplicaciones.map(a => <div key={a.id} className="flex justify-between py-2 text-sm tabular-nums border-b border-feisen-borde-suave"><span>{numeroRM(a.remision?.numero)}</span><span>{pesos(a.valor)}</span></div>)}
-            {r.disponible > 0 && <div className="flex justify-between py-2 text-sm tabular-nums font-semibold"><span>Saldo a favor</span><span>{pesos(r.disponible)}</span></div>}</section>
-          <div className="flex flex-wrap justify-between gap-2">
-            <Link className={botonSecundario} to={`/contabilidad/comprobantes/${r.comprobante_id}`}>Ver asiento</Link>
-            {registra && r.estado === 'contabilizado' && <div className="flex gap-2">
-              <button type="button" className={`${botonSecundario} text-feisen-rojo`} onClick={() => setAnulando(r)}>Anular</button>
-              {r.disponible > 0 && <button type="button" className={botonPrincipal} onClick={() => setAplicando(r)}>Aplicar saldo</button>}</div>}
-          </div>
+        <PanelLateral etiqueta="Recibo de caja" onCerrar={() => abrir(null)} encabezado={<CabezaFina tipo="Recibo de caja" estado={r.estado === 'anulado' && 'Anulado'} tono="rojo" numero={numeroRC(r.numero)} valor={pesos(r.valor)} persona={r.cliente?.nombre} />}>
+          {r.estado === 'anulado' && <NotaAnulado>Anulado por {r.anulador?.nombre || '—'} el {fechaCorta(r.anulado_at)}: {r.motivo_anulacion}</NotaAnulado>}
+          <Datos datos={[['Fecha', fechaCorta(r.fecha)], ['Hecho por', r.creador?.nombre || '—'], ['Entró a', textoCuenta(r.cuenta), true], r.notas && ['Notas', r.notas, true]]} />
+          <SeccionFina titulo="Aplicado a">
+            {r.ventas_recibo_aplicaciones.map(a => <Renglon key={a.id} valor={pesos(a.valor)}><Link className={enlaceFino} to={`/contabilidad/remisiones?ver=${a.remision?.id}`}>{numeroRM(a.remision?.numero)}</Link></Renglon>)}
+            {r.estado === 'contabilizado' && r.disponible > 0 && <Renglon total valor={pesos(r.disponible)}>Saldo a favor</Renglon>}
+          </SeccionFina>
+          <Acciones>
+            <Link className={`${accionFina} mr-auto`} to={`/contabilidad/comprobantes/${r.comprobante_id}`}>Ver asiento</Link>
+            {registra && r.estado === 'contabilizado' && <button type="button" className={accionRoja} onClick={() => setAnulando(r)}>Anular</button>}
+            {registra && r.estado === 'contabilizado' && r.disponible > 0 && <button type="button" className={accionPrincipal} onClick={() => setAplicando(r)}>Aplicar saldo</button>}
+          </Acciones>
           <Historial documento="recibo" id={r.id} version={r} puedeNota={registra} />
         </PanelLateral>
       )}

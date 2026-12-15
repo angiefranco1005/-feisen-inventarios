@@ -4,8 +4,9 @@ import { supabase } from '../../lib/supabase'
 import { fetchAllPages } from '../../utils/fetchAllPages'
 import { PanelLateral, useAviso } from '../shared/ui'
 import { Paperclip, Plus } from '../shared/iconos'
-import { Cargando, Error as Aviso, botonPrincipal, botonSecundario, etiqueta, fechaCorta, hoy, mensajeError, pesos, textoCuenta, usePermisoConta } from './comun'
+import { Cargando, Error as Aviso, fechaCorta, hoy, mensajeError, pesos, textoCuenta, usePermisoConta } from './comun'
 import ListaFina, { botonFino } from './ListaFina'
+import { Acciones, CabezaFina, Datos, NotaAnulado, Renglon, SeccionFina, accionFina, accionPrincipal, accionRoja, enlaceFino } from './DetalleFino'
 import Historial from './Historial'
 import { TIPOS_SOPORTE, enlaceSoporte, numeroCE, numeroCP, redondear, subirSoporte } from './comunCompras'
 import { sumar } from '../ventas/comun'
@@ -102,31 +103,35 @@ export function DetalleCompra({ id, onCerrar, onCambio }) {
 
   return (
     <>
-      <PanelLateral etiqueta="Compra" ancho="sm:w-[560px]" onCerrar={onCerrar} encabezado={c && <><h2 className="text-lg font-semibold text-feisen-texto">{numeroCP(c.numero)} · {pesos(c.total)}</h2><p className="text-sm text-feisen-texto-2">{c.proveedor?.nombre}</p></>}>
+      <PanelLateral etiqueta="Compra" ancho="sm:w-[560px]" onCerrar={onCerrar} encabezado={c
+        ? <CabezaFina tipo="Compra" estado={c.estado === 'anulada' ? 'Anulada' : vencida(c) ? 'Vencida' : c.saldo > 0 ? 'Por pagar' : 'Pagada'} tono={(c.estado === 'anulada' || vencida(c)) && 'rojo'} numero={numeroCP(c.numero)} valor={pesos(c.total)} persona={c.proveedor?.nombre} />
+        : <CabezaFina tipo="Compra" />}>
         <Aviso mensaje={error} />
         {!c ? !error && <Cargando /> : <>
-          {c.estado === 'anulada' && <p className="rounded-lg bg-feisen-rojo-suave text-feisen-rojo text-sm px-4 py-3">Anulada por {c.anulador?.nombre || '—'} el {fechaCorta(c.anulada_at)}: {c.motivo_anulacion}</p>}
-          <dl className="grid grid-cols-2 gap-3 text-sm">
-            <div><dt className={etiqueta}>Fecha</dt><dd>{fechaCorta(c.fecha)}</dd></div><div><dt className={etiqueta}>Factura</dt><dd>{c.factura || 'Sin número'}</dd></div>
-            <div><dt className={etiqueta}>Registrada por</dt><dd>{c.creador?.nombre || '—'}</dd></div>{c.saldo > 0 && <div><dt className={etiqueta}>Se paga antes del</dt><dd className={vencida(c) ? 'text-feisen-rojo' : ''}>{fechaCorta(c.vence)}</dd></div>}
-            {c.notas && <div className="col-span-2"><dt className={etiqueta}>Notas</dt><dd>{c.notas}</dd></div>}
-          </dl>
-          <section><h3 className={etiqueta}>Qué se compró</h3>
-            <ul className="divide-y divide-feisen-borde-suave border-y border-feisen-borde-suave">{[...c.conta_compra_lineas].sort((a, b) => a.orden - b.orden).map(l => (
-              <li key={l.id} className="py-2 flex justify-between gap-3 text-sm"><span className="min-w-0"><span className="text-feisen-texto">{l.descripcion}</span><span className="block text-xs text-feisen-texto-2">{textoCuenta(l.cuenta)}{Number(l.cantidad) !== 1 ? ` · ${Number(l.cantidad).toLocaleString('es-CO')} × ${pesos(l.precio_unitario)}` : ''}</span></span><span className="tabular-nums shrink-0">{pesos(l.subtotal)}</span></li>))}</ul></section>
-          {c.estado === 'contabilizada' && <section><h3 className={etiqueta}>Pagos</h3>
-            {c.pagos.map(a => <div key={a.id} className="flex justify-between py-2 text-sm tabular-nums border-b border-feisen-borde-suave"><Link className="text-feisen-azul" to={`/contabilidad/pagos?ver=${a.egreso.id}`}>{numeroCE(a.egreso.numero)} · {fechaCorta(a.egreso.fecha)}</Link><span>{pesos(a.valor)}</span></div>)}
-            <div className="flex justify-between py-2 text-sm font-semibold tabular-nums"><span>{c.saldo > 0 ? 'Falta por pagar' : 'Pagada'}</span>{c.saldo > 0 && <span>{pesos(c.saldo)}</span>}</div></section>}
-          <section><h3 className={etiqueta}>Soporte</h3>
+          {c.estado === 'anulada' && <NotaAnulado>Anulada por {c.anulador?.nombre || '—'} el {fechaCorta(c.anulada_at)}: {c.motivo_anulacion}</NotaAnulado>}
+          <Datos datos={[
+            ['Fecha', fechaCorta(c.fecha)], ['Factura', c.factura || 'Sin número'], ['Registrada por', c.creador?.nombre || '—'],
+            c.saldo > 0 && ['Se paga antes del', <span className={vencida(c) ? 'text-feisen-rojo' : ''}>{fechaCorta(c.vence)}</span>], c.notas && ['Notas', c.notas, true],
+          ]} />
+          <SeccionFina titulo="Qué se compró">
+            {[...c.conta_compra_lineas].sort((a, b) => a.orden - b.orden).map(l => (
+              <Renglon key={l.id} valor={pesos(l.subtotal)} detalle={`${textoCuenta(l.cuenta)}${Number(l.cantidad) !== 1 ? ` · ${Number(l.cantidad).toLocaleString('es-CO')} × ${pesos(l.precio_unitario)}` : ''}`}>{l.descripcion}</Renglon>))}
+          </SeccionFina>
+          {c.estado === 'contabilizada' && <SeccionFina titulo="Pagos">
+            {c.pagos.map(a => <Renglon key={a.id} valor={pesos(a.valor)}><Link className={enlaceFino} to={`/contabilidad/pagos?ver=${a.egreso.id}`}>{numeroCE(a.egreso.numero)}</Link> <span className="text-feisen-texto-2">· {fechaCorta(a.egreso.fecha)}</span></Renglon>)}
+            {c.saldo > 0 ? <Renglon total valor={pesos(c.saldo)}>Falta por pagar</Renglon> : <Renglon gris>No se debe nada.</Renglon>}
+          </SeccionFina>}
+          <SeccionFina titulo="Soporte">
             <input ref={archivoRef} type="file" accept={TIPOS_SOPORTE} className="hidden" onChange={e => { const f = e.target.files[0]; e.target.value = ''; adjuntar(f) }} />
-            <div className="flex flex-wrap items-center gap-2">
-              {c.soporte_path ? <button type="button" className={botonSecundario} onClick={ver}><Paperclip size={16} /> Ver soporte</button> : <p className="text-sm text-feisen-texto-2 mr-auto">No tiene foto ni PDF de la factura.</p>}
-              {registra && c.estado === 'contabilizada' && <button type="button" className={botonSecundario} disabled={subiendo} onClick={() => archivoRef.current.click()}>{subiendo ? 'Subiendo…' : c.soporte_path ? 'Cambiar' : 'Adjuntar'}</button>}</div></section>
-          <div className="flex flex-wrap justify-end gap-2">
-            <Link className={`${botonSecundario} mr-auto`} to={`/contabilidad/comprobantes/${c.comprobante_id}`}>Ver asiento</Link>
-            {registra && c.estado === 'contabilizada' && <button type="button" className={`${botonSecundario} text-feisen-rojo`} onClick={() => setAnulando(true)}>Anular</button>}
-            {registra && c.saldo > 0 && <button type="button" className={botonPrincipal} onClick={() => setPagando(true)}>Pagar</button>}
-          </div>
+            <div className="flex items-center justify-between gap-4 pt-1">
+              {c.soporte_path ? <button type="button" className={`${accionFina} !text-feisen-azul`} onClick={ver}><Paperclip size={14} /> Ver soporte</button> : <p className="text-[13px] text-feisen-texto-2">No tiene foto ni PDF de la factura.</p>}
+              {registra && c.estado === 'contabilizada' && <button type="button" className={`${accionFina} ${c.soporte_path ? '' : '!text-feisen-azul'}`} disabled={subiendo} onClick={() => archivoRef.current.click()}>{subiendo ? 'Subiendo…' : c.soporte_path ? 'Cambiar' : 'Adjuntar'}</button>}</div>
+          </SeccionFina>
+          <Acciones>
+            <Link className={`${accionFina} mr-auto`} to={`/contabilidad/comprobantes/${c.comprobante_id}`}>Ver asiento</Link>
+            {registra && c.estado === 'contabilizada' && <button type="button" className={accionRoja} onClick={() => setAnulando(true)}>Anular</button>}
+            {registra && c.saldo > 0 && <button type="button" className={accionPrincipal} onClick={() => setPagando(true)}>Pagar</button>}
+          </Acciones>
           <Historial documento="compra" id={c.id} version={c} puedeNota={registra} />
         </>}
       </PanelLateral>

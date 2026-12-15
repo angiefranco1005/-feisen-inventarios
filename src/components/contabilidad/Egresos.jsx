@@ -4,8 +4,9 @@ import { supabase } from '../../lib/supabase'
 import { fetchAllPages } from '../../utils/fetchAllPages'
 import { PanelLateral, useAviso } from '../shared/ui'
 import { Plus } from '../shared/iconos'
-import { botonPrincipal, botonSecundario, etiqueta, fechaCorta, mensajeError, pesos, textoCuenta, usePermisoConta } from './comun'
+import { fechaCorta, mensajeError, pesos, textoCuenta, usePermisoConta } from './comun'
 import ListaFina, { botonFino } from './ListaFina'
+import { Acciones, CabezaFina, Datos, NotaAnulado, Renglon, SeccionFina, accionFina, accionPrincipal, accionRoja, enlaceFino } from './DetalleFino'
 import Historial from './Historial'
 import { numeroCE, numeroCP, redondear } from './comunCompras'
 import { sumar } from '../ventas/comun'
@@ -55,21 +56,18 @@ export default function Egresos() {
         vacio="Todavía no hay pagos. Salen solos al registrar una compra pagada; también puedes hacer uno con «Nuevo pago»." />
 
       {e && !aplicando && (
-        <PanelLateral etiqueta="Pago a proveedor" onCerrar={() => abrir(null)} encabezado={<><h2 className="text-lg font-semibold text-feisen-texto">{numeroCE(e.numero)} · {pesos(e.valor)}</h2><p className="text-sm text-feisen-texto-2">{e.proveedor?.nombre}</p></>}>
-          {e.estado === 'anulado' && <p className="rounded-lg bg-feisen-rojo-suave text-feisen-rojo text-sm px-4 py-3">Anulado por {e.anulador?.nombre || '—'} el {fechaCorta(e.anulado_at)}: {e.motivo_anulacion}</p>}
-          <dl className="grid grid-cols-2 gap-3 text-sm">
-            <div><dt className={etiqueta}>Fecha</dt><dd>{fechaCorta(e.fecha)}</dd></div><div><dt className={etiqueta}>Hecho por</dt><dd>{e.creador?.nombre || '—'}</dd></div>
-            <div className="col-span-2"><dt className={etiqueta}>Salió de</dt><dd>{textoCuenta(e.cuenta)}</dd></div>{e.notas && <div className="col-span-2"><dt className={etiqueta}>Notas</dt><dd>{e.notas}</dd></div>}
-          </dl>
-          <section><h3 className={etiqueta}>{e.estado === 'anulado' ? 'Pagaba' : 'Pagó'}</h3>
-            {e.conta_egreso_aplicaciones.map(a => <div key={a.id} className="flex justify-between py-2 text-sm tabular-nums border-b border-feisen-borde-suave"><Link className="text-feisen-azul" to={`/contabilidad/compras?ver=${a.compra?.id}`}>{numeroCP(a.compra?.numero)}</Link><span>{pesos(a.valor)}</span></div>)}
-            {e.disponible > 0 && <div className="flex justify-between py-2 text-sm tabular-nums font-semibold"><span>Anticipo</span><span>{pesos(e.disponible)}</span></div>}</section>
-          <div className="flex flex-wrap justify-between gap-2">
-            <Link className={botonSecundario} to={`/contabilidad/comprobantes/${e.comprobante_id}`}>Ver asiento</Link>
-            {registra && e.estado === 'contabilizado' && <div className="flex gap-2">
-              <button type="button" className={`${botonSecundario} text-feisen-rojo`} onClick={() => setAnulando(e)}>Anular</button>
-              {e.disponible > 0 && <button type="button" className={botonPrincipal} onClick={() => setAplicando(e)}>Aplicar anticipo</button>}</div>}
-          </div>
+        <PanelLateral etiqueta="Pago a proveedor" onCerrar={() => abrir(null)} encabezado={<CabezaFina tipo="Pago a proveedor" estado={e.estado === 'anulado' && 'Anulado'} tono="rojo" numero={numeroCE(e.numero)} valor={pesos(e.valor)} persona={e.proveedor?.nombre} />}>
+          {e.estado === 'anulado' && <NotaAnulado>Anulado por {e.anulador?.nombre || '—'} el {fechaCorta(e.anulado_at)}: {e.motivo_anulacion}</NotaAnulado>}
+          <Datos datos={[['Fecha', fechaCorta(e.fecha)], ['Hecho por', e.creador?.nombre || '—'], ['Salió de', textoCuenta(e.cuenta), true], e.notas && ['Notas', e.notas, true]]} />
+          <SeccionFina titulo={e.estado === 'anulado' ? 'Pagaba' : 'Pagó'}>
+            {e.conta_egreso_aplicaciones.map(a => <Renglon key={a.id} valor={pesos(a.valor)}><Link className={enlaceFino} to={`/contabilidad/compras?ver=${a.compra?.id}`}>{numeroCP(a.compra?.numero)}</Link></Renglon>)}
+            {e.estado === 'contabilizado' && e.disponible > 0 && <Renglon total valor={pesos(e.disponible)}>Anticipo</Renglon>}
+          </SeccionFina>
+          <Acciones>
+            <Link className={`${accionFina} mr-auto`} to={`/contabilidad/comprobantes/${e.comprobante_id}`}>Ver asiento</Link>
+            {registra && e.estado === 'contabilizado' && <button type="button" className={accionRoja} onClick={() => setAnulando(e)}>Anular</button>}
+            {registra && e.estado === 'contabilizado' && e.disponible > 0 && <button type="button" className={accionPrincipal} onClick={() => setAplicando(e)}>Aplicar anticipo</button>}
+          </Acciones>
           <Historial documento="egreso" id={e.id} version={e} puedeNota={registra} />
         </PanelLateral>
       )}
