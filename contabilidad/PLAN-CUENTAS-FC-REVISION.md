@@ -109,7 +109,7 @@ Se propuso dividir la 425502 en chatarra y otros (casi todo es venta de chatarra
 
 ---
 
-## Clases 6 y 7 · Costos (en revisión)
+## Clases 6 y 7 · Costos: DECIDIDO (15/12/2026), tal cual la propuesta
 
 | Código | Nombre en Odoo FC | Mov. total | Mov. 2026 | Saldo | Propuesta |
 |---|---|---:|---:|---:|---|
@@ -118,14 +118,14 @@ Se propuso dividir la 425502 en chatarra y otros (casi todo es venta de chatarra
 | 734500 | Mantenimiento de Equipos | 547 | 119 | $195.609.331 | Pasa |
 | 737001 | Insumos de Producción Gravados | 446 | 107 | $89.587.348 | Pasa con cambio de nombre: **Insumos de producción** |
 
-## Clase 9 · Transitorias (en revisión)
+## Clase 9 · Transitorias: DECIDIDO (15/12/2026)
 
 | Código | Nombre en Odoo FC | Mov. total | Mov. 2026 | Saldo | Propuesta |
 |---|---|---:|---:|---:|---|
-| 999997 | Movimientos transitorios | 157 | 37 | $527.710.555 | No pasa. Contabilidad tiene que aclarar este saldo antes del corte y llevarlo a su cuenta real |
-| 999999 | Saldos iniciales | 39 | 0 | $47.692.837 | No pasa. En el ERP los saldos de arranque entran con un comprobante de apertura contra las cuentas reales |
+| 999997 | Movimientos transitorios | 157 | 37 | $527.710.555 | **Pasa con cambio de nombre: "Movimientos transitorios Feisen".** Angie: *"los vamos a necesitar cuando hacemos movimientos entre factura y remisión"*. Es la cuenta puente entre Feisen (factura) y FC (remisión) |
+| 999999 | Saldos iniciales | 39 | 0 | $47.692.837 | No pasa (decisión tomada con la propuesta). En el ERP los saldos de arranque entran con un comprobante de apertura contra las cuentas reales |
 
-## Clase 3 · Patrimonio (en revisión)
+## Clase 3 · Patrimonio: DECIDIDO (15/12/2026), tal cual la propuesta
 
 FC no usa ninguna. Pero para cerrar el año, el ERP necesita dónde dejar el resultado. Propuesta mínima:
 - 360500 Utilidad del ejercicio
@@ -134,12 +134,38 @@ FC no usa ninguna. Pero para cerrar el año, el ERP necesita dónde dejar el res
 
 ---
 
-## Pendientes por revisar (lo que FC usa hoy)
+## PLAN FINAL DE FC (cerrado el 15/12/2026)
 
-| Grupo | Cuentas de FC con movimiento |
-|---|---|
-| 61 Costo de ventas | 613500 Materia prima (2.035) |
-| 72 / 73 Costos de producción | 720511 Dotación (47) · 734500 Mantenimiento de equipos (547) · 737001 Insumos de producción gravados (446) |
-| 99 Transitorias | 999997 Movimientos transitorios (157 mov., $527,7 M) · 999999 Saldos iniciales (39, $47,7 M) |
+| Código | Nombre | Recibe movimientos | Tercero |
+|---|---|---|---|
+| 110500 | Efectivo | Sí | n/a |
+| 111001 | Bancos | **No: es la cuenta resumen** | n/a |
+| 111001xx | (una por cada cuenta bancaria: banco, tipo, número) | Sí | n/a |
+| 130500 | Cuentas por Cobrar a Clientes | Sí | Obligatorio (cliente) |
+| 136500 | Préstamo a trabajadores | Sí | Obligatorio (trabajador) |
+| 220500 | Cuentas por pagar a Proveedores | Sí | Obligatorio (proveedor) |
+| 360500 | Utilidad del ejercicio | Sí | n/a |
+| 361000 | Pérdida del ejercicio | Sí | n/a |
+| 370500 | Utilidades acumuladas | Sí | n/a |
+| 412000 | Ingresos operacionales | Sí | Cliente |
+| 425502 | Ingresos no operacionales | Sí | Tercero |
+| 510500 | Sueldos | Sí | Obligatorio (trabajador) |
+| 513505 | Servicios Técnicos | Sí | Proveedor |
+| 519506 | Otros gastos | Sí | Tercero |
+| 523500 | Transportes fletes y acarreos | Sí | Proveedor |
+| 523501 | Publicidad propaganda y promoción | Sí | Proveedor |
+| 525500 | Gastos de Viajes | Sí | Tercero |
+| 529500 | Comisiones | Sí | Tercero |
+| 539500 | Ajuste al peso | Sí | n/a |
+| 613500 | Materia prima | Sí | Proveedor |
+| 720511 | Dotación y suministro a trabajadores | Sí | Proveedor |
+| 734500 | Mantenimiento de Equipos | Sí | Proveedor |
+| 737001 | Insumos de producción | Sí | Proveedor |
+| 999997 | Movimientos transitorios Feisen | Sí | n/a |
 
-Grupos sin ninguna cuenta usada en FC: 12, 14, 15, 16, 17, 21, 24, 25, 26, 28, toda la clase 3 (patrimonio) y la clase 8.
+22 cuentas de movimiento, más la cuenta resumen de Bancos con sus subcuentas. Las cuentas padre (clase, grupo, cuenta) se crean solas para que el balance de prueba se pueda leer por niveles. Todo se puede cambiar después desde la pestaña Plan de cuentas.
+**Por confirmar al hacer las tablas:** en qué cuentas el tercero es obligatorio y en cuáles solo se permite. La columna Tercero de arriba es una propuesta.
+
+---
+
+Grupos sin ninguna cuenta usada en FC (no se crean): 12, 14, 15, 16, 17, 21, 24, 25, 26, 28 y la clase 8.
