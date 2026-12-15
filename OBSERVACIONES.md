@@ -3548,6 +3548,14 @@ Pedido de Angie: lo que sale de la fundición de aluminio (poleas de la coquilla
 - **Pendiente de Angie:** crear los bancos de FC en Plan de cuentas (auxiliares de 111001); hasta entonces solo se paga en efectivo. Cuentas por pagar no trae lo que se debe en Odoo: eso es la fase 4.
 - Estos formularios no tienen borrador automático (`useBorrador`).
 
+## 2026-12-15 — Aprobar la cotización crea su OF
+- Pedido de Angie. «Aprobar» abre una ventana (`ventas/AprobarConOF.jsx`) con lo que la cotización no tiene: fecha de promesa, transporte, color, centro de costo (se propone el más usado en OF anteriores) y motor de bodega (`motorDeBodega.js` lo propone solo si hay uno que coincide sin duda).
+- **La OF se crea siempre**, también con lo que ya está hecho (decisión de Angie): se marca «Ya está hecho» y cuántas, y queda una fabricación registrada ese día con el motivo «Ya estaba hecho al aprobar CT-xxxx» → sale «Listo para despacho». Cuenta en los días de producción del Dashboard como cualquier fabricación.
+- Todo en una función, `ventas_aprobar_con_of` (aprueba y crea juntos o nada). Enlace nuevo `ordenes_fabricacion.cotizacion_id`; una cotización tiene una sola OF viva. El producto FLETE no entra como producto: va al valor del flete.
+- Al reabrir y volver a aprobar: sin nada fabricado, la OF se iguala a la cotización; con algo fabricado no se toca y la cotización muestra la diferencia. Marcarla como perdida no cancela la OF: avisa.
+- `/of/ordenes?of=724` abre Órdenes filtrada por ese número.
+- `supabase/migraciones/2026-12-15_cotizacion_aprobada_crea_of.sql` corrida el 15/12/2026 con el OK de Angie. No cambió ninguna OF ni cotización.
+
 ## 2026-12-15 — Cotización rediseñada e historial por documento
 - Angie escogió entre 3 modelos: el tablero con resumen (franja con etapas Cotizada → Aprobada → Remisionada → Pagada, total y acciones a la derecha) con la tira azul y roja del membrete.
 - Historial (`contabilidad/Historial.jsx`) en cotización, remisión, recibo, compra, pago a proveedor y comprobante: quién, cuándo, qué cambió y notas a mano. Lo anota la base comparando una «foto» del documento al final de cada guardado.

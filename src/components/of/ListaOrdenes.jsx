@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { useNavigate, useSearchParams } from 'react-router-dom'
 import { supabase } from '../../lib/supabase'
 import { useAuth } from '../../contexts/AuthContext'
 import Spinner from '../shared/Spinner'
@@ -34,7 +34,8 @@ export default function ListaOrdenes() {
   const [error, setError] = useState(null)
 
   const [filtroCliente, setFiltroCliente] = useState('')
-  const [filtroNumero, setFiltroNumero] = useState('')
+  const [params] = useSearchParams()
+  const [filtroNumero, setFiltroNumero] = useState(() => params.get('of') || '') // ?of=724: se llega desde la cotización
   const [filtroFecha, setFiltroFecha] = useState('')
   const [filtroEstado, setFiltroEstado] = useState('')
   // Modo de vista de Comercial/Admin: 'tarjetas' (por defecto) o 'estado'. Se recuerda en este equipo.

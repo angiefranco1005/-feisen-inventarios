@@ -20,6 +20,8 @@ import { EstadoCotizacion } from './Cotizaciones'
 import { descargarCotizacion } from './descargarPDF'
 import { useClientes } from './clientes'
 import Historial, { iniciales } from '../contabilidad/Historial'
+import AprobarConOF, { diferenciasConOF, esFlete } from './AprobarConOF'
+import { estadoOF, formatoOF } from '../of/shared/formatters'
 
 // Una cotización. Abierta se edita; aprobada queda congelada y se despacha con una o varias remisiones.
 // Una máquina se cotiza como producto + motor: el precio es estructura + motor, igual que en la OF.
@@ -50,6 +52,7 @@ function Etapas({ etapas }) {
   )
 }
 const diaDe = iso => fechaCorta(new Date(iso).toLocaleDateString('en-CA', { timeZone: 'America/Bogota' }))
+const ESTADO_OF = { pendiente: 'Por fabricar', produccion: 'En producción', listo: 'Lista para despacho', despachada: 'Despachada' }
 const tarjeta = 'bg-white border border-feisen-borde rounded-xl'
 
 function EditorCotizacion({ id }) {
@@ -73,6 +76,8 @@ function EditorCotizacion({ id }) {
   const [probable, setProbable] = useState(null)
   const [completando, setCompletando] = useState(null) // cliente al que se le completan los datos
   const [remisionando, setRemisionando] = useState(false)
+  const [orden, setOrden] = useState(null) // OF viva que salió de esta cotización
+  const [aprobando, setAprobando] = useState(false)
 
   const cargar = useCallback(async () => {
     if (nueva) return
@@ -80,6 +85,9 @@ function EditorCotizacion({ id }) {
       .select('*, creador:profiles!ventas_cotizaciones_creado_por_fkey(nombre), aprobador:profiles!ventas_cotizaciones_aprobada_por_fkey(nombre), ventas_cotizacion_lineas(*), ventas_remisiones(id, numero, fecha, total, estado, ventas_remision_lineas(cotizacion_linea_id, cantidad), ventas_recibo_aplicaciones(valor, recibo:ventas_recibos(estado)))')
       .eq('id', id).maybeSingle()
     if (error || !data) { setError(error ? mensajeError(error) : 'Esta cotización no existe o no la puedes ver.'); setCargando(false); return }
+    const { data: of, error: errorOF } = await supabase.from('ordenes_fabricacion').select('*, items_of(*)').eq('cotizacion_id', id).eq('cancelada', false).maybeSingle()
+    if (errorOF) { setError(mensajeError(errorOF)); setCargando(false); return }
+    setOrden(of)
     setCot(data)
     setCab({ fecha: data.fecha, valida_hasta: data.valida_hasta || '', tercero_id: data.tercero_id, nivel_precio: data.nivel_precio, notas: data.notas || '' })
     setLineas([...data.ventas_cotizacion_lineas].sort((a, b) => a.orden - b.orden).map(l => ({
@@ -212,6 +220,23 @@ function EditorCotizacion({ id }) {
     await cargar(); avisar(texto)
   })
 
+  // Lo que necesita la OF de cada línea guardada: el producto como se llama en el ERP y el motor cotizado
+  const lineasOF = lineas.map(l => ({ ...l, producto: productoPorId[l.of_producto_id]?.nombre, motor: precioPorId[l.motor_id]?.descripcion }))
+  const distintas = productos.length > 0 && !cambiada ? diferenciasConOF(lineasOF, orden) : []
+  const alAprobar = async () => {
+    if (!productos.length || cargandoPrecios || cargandoTerceros) { setError('Espera un momento: todavía se están cargando los productos.'); return }
+    // Se mira otra vez la OF: la planta pudo registrar algo desde que se abrió la pantalla
+    await accion(async () => {
+      await cargar()
+      if (lineasOF.every(l => esFlete(l.producto))) {
+        const { data, error } = await supabase.from('ventas_cotizaciones').update({ estado: 'aprobada' }).eq('id', cot.id).select('id')
+        if (error) throw error
+        if (!data.length) throw { message: 'No tienes permiso para cambiar esta cotización.' }
+        await cargar(); avisar('Cotización aprobada: ya se puede remisionar')
+      } else setAprobando(true)
+    })
+  }
+
   if (cargando) return <Cargando />
   if (!nueva && !cot) return <Aviso mensaje={error} />
 
@@ -342,6 +367,19 @@ function EditorCotizacion({ id }) {
           {(editable || cab.notas) && <label className={`block ${tarjeta} p-4`}><span className={etiqueta}>Notas</span>
             {editable ? <textarea className={campo} rows={2} value={cab.notas} placeholder="Tiempo de entrega, forma de pago… (salen en el PDF)" onChange={e => editar(() => setCab(c => ({ ...c, notas: e.target.value })))} /> : <p className="text-sm text-feisen-texto whitespace-pre-wrap">{cab.notas}</p>}</label>}
 
+          {orden && (
+            <section className={tarjeta}>
+              <h2 className="px-4 py-3 text-sm font-semibold text-feisen-texto border-b border-feisen-borde-suave">Orden de fabricación</h2>
+              <Link to={`/of/ordenes?of=${orden.numero}`} className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 px-4 py-3 text-sm hover:bg-feisen-fondo">
+                <span className="text-feisen-texto inline-flex items-center gap-2"><Package size={18} className="text-feisen-azul" />{formatoOF(orden.numero)} <span className="text-feisen-texto-2">· promesa {fechaCorta(orden.fecha_promesa)}</span></span>
+                <span className="font-medium text-feisen-texto">{ESTADO_OF[estadoOF(orden.items_of)]}</span></Link>
+              {(distintas.length > 0 || !aprobada) && <div className="px-4 pb-3 text-xs text-amber-700 space-y-0.5">
+                {!aprobada && <p>{cot.estado === 'perdida' ? 'La cotización se perdió y la OF sigue activa: cancélala en Órdenes si ya no va.' : 'La OF sigue activa en la planta mientras la cotización está abierta.'}</p>}
+                {aprobada && distintas.map(d => <p key={d}>{d}. Corrige la OF en Órdenes.</p>)}
+              </div>}
+            </section>
+          )}
+
           {remisiones.length > 0 && (
             <section className={tarjeta}>
               <h2 className="px-4 py-3 text-sm font-semibold text-feisen-texto border-b border-feisen-borde-suave">Remisiones</h2>
@@ -362,7 +400,7 @@ function EditorCotizacion({ id }) {
               {editable && cambiada && problemas.length > 0 && usadas.length > 0 && <p className="text-xs text-amber-700">{problemas[0]}{problemas.length > 1 ? ` (y ${problemas.length - 1} más)` : ''}</p>}
               {editable && (cambiada
                 ? <button type="button" className={`${botonPrincipal} ${ancho}`} disabled={trabajando || problemas.length > 0} onClick={alGuardar}>{trabajando ? 'Guardando…' : 'Guardar cotización'}</button>
-                : <button type="button" className={`${botonPrincipal} ${ancho}`} disabled={trabajando} onClick={() => cambiarEstado('aprobada', 'Cotización aprobada: ya se puede remisionar')}>{trabajando ? 'Un momento…' : 'Aprobar'}</button>)}
+                : <button type="button" className={`${botonPrincipal} ${ancho}`} disabled={trabajando} onClick={alAprobar}>{trabajando ? 'Un momento…' : 'Aprobar'}</button>)}
               {registra && porDespachar && <button type="button" className={`${botonPrincipal} ${ancho}`} onClick={() => setRemisionando(true)}><Truck size={16} /> Hacer remisión</button>}
               {cot && !cambiada && <button type="button" className={`${botonSecundario} ${ancho}`} disabled={!cliente} onClick={() => accion(() => descargarCotizacion(cot, cliente))}><FileDown size={16} /> Descargar PDF</button>}
               {registra && cot?.estado === 'abierta' && !cambiada && <button type="button" className={`${botonSecundario} ${ancho}`} disabled={trabajando} onClick={() => cambiarEstado('perdida', 'Marcada como perdida')}>Se perdió</button>}
@@ -384,6 +422,8 @@ function EditorCotizacion({ id }) {
         <FormTercero inicial={{ es_cliente: true }} onGuardado={async t => { await recargarTerceros(); editar(() => setCab(c => ({ ...c, tercero_id: t.id }))); setCreandoCliente(false); avisar(`Cliente ${t.nombre} creado`) }} /></Modal>}
       {completando && <Modal titulo="Datos del cliente" onCerrar={() => setCompletando(null)}>
         <FormTercero tercero={completando} onGuardado={async t => { await recargarTerceros(); setCompletando(null); avisar(`Datos de ${t.nombre} guardados`) }} /></Modal>}
+      {aprobando && <AprobarConOF cotizacion={cot} cliente={cliente} lineas={lineasOF} orden={orden} onCerrar={() => setAprobando(false)}
+        onListo={async r => { setAprobando(false); await cargar(); avisar(`Aprobada: ${formatoOF(r.numero)} ${{ creada: 'creada', actualizada: 'actualizada' }[r.accion] || 'queda como estaba'}`) }} />}
       {remisionando && <ModalRemision cotizacion={cot} lineas={lineas.map(l => ({ ...l, falta: falta(l) })).filter(l => l.falta > 0)} onCerrar={() => setRemisionando(false)}
         onListo={async () => { setRemisionando(false); await cargar(); avisar('Remisión hecha y contabilizada') }} />}
       {aviso}
