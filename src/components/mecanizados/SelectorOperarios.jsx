@@ -32,7 +32,7 @@ export default function SelectorOperarios({ value, onChange }) {
   }, [])
 
   // Al guardar, el registro limpia la selección: limpiar también el texto libre
-  useEffect(() => { if (!value.length) setTexto('') }, [value])
+  useEffect(() => { setTexto(t => !value.length ? '' : t || unirOperarios(value)) }, [value]) // y mostrar lo que vuelve de un borrador
 
   const elegido = clave => value.some(o => o.clave === clave)
   const alternar = e => onChange(elegido(e.id) ? value.filter(o => o.clave !== e.id) : [...value, { clave: e.id, nombre: e.nombre }])

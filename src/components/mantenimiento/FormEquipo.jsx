@@ -3,6 +3,8 @@ import { supabase } from '../../lib/supabase'
 import { formatCOP } from '../../utils/formatters'
 import { PanelLateral, Segmentado } from '../shared/ui'
 import { CheckCircle, ChevronDown } from '../shared/iconos'
+import { useBorrador } from '../../hooks/useBorrador'
+import AvisoBorrador from '../shared/AvisoBorrador'
 import { CENTROS_COSTO, nombreCentro } from '../costeo/utils/centrosCosto'
 import { calcularCostosEquipo } from '../costeo/utils/equipoCosto'
 import {
@@ -82,6 +84,24 @@ export default function FormEquipo({ equipo, bodegas, equiposCosteo, tarifaKwh, 
   const abrir = id => setAbiertos(prev => new Set(prev).add(id))
   const alternar = (k, opcion) => cambiar(k, f[k].includes(opcion) ? f[k].filter(x => x !== opcion) : [...f[k], opcion])
 
+  // Borrador automático (hooks/useBorrador.js): uno para el equipo nuevo y otro por cada ficha que se edita
+  const [original] = useState(() => JSON.stringify([f, costeoId, v]))
+  const borrador = useBorrador({
+    clave: nuevo ? 'equipo-nuevo' : `equipo-editar:${equipo.id}`, base: nuevo ? null : original,
+    datos: { f, costeoId, v, codigoPropio, abiertos: [...abiertos] },
+    hayDatos: JSON.stringify([f, costeoId, v]) !== original,
+    alRecuperar: d => {
+      setF(p => ({ ...p, ...d.f })); setV(p => ({ ...p, ...d.v })); setCodigoPropio(d.codigoPropio); setAbiertos(new Set(d.abiertos))
+      setCosteoId([NUEVO_COSTEO, SIN_COSTEO].includes(d.costeoId) || equiposCosteo.some(c => c.id === d.costeoId) ? d.costeoId : NUEVO_COSTEO)
+    },
+    alDescartar: () => { const [f0, c0, v0] = JSON.parse(original); setF(f0); setCosteoId(c0); setV(v0); setCodigoPropio(!nuevo); setError('') },
+    yaGuardado: nuevo ? async id => {
+      const { data, error: e } = await supabase.from('mant_equipos').select('id').eq('id', id).limit(1)
+      if (e) throw e
+      return data.length > 0
+    } : undefined,
+  })
+
   // Solo los de Costeo que no tienen ficha (o el propio)
   const libres = equiposCosteo.filter(c => c.id === equipo?.costeo_equipo_id || !c.vinculado)
   const elegirCosteo = id => { setCosteoId(id); if (![NUEVO_COSTEO, SIN_COSTEO].includes(id)) setV(valoresCosteo(equiposCosteo.find(c => c.id === id))) }
@@ -117,6 +137,7 @@ export default function FormEquipo({ equipo, bodegas, equiposCosteo, tarifaKwh, 
     if (llevarACosteo && !v.centro_costo) { abrir('valor'); setError('Elige el centro de costo para llevar el equipo a Costeo.'); return }
 
     setGuardando(true); setError('')
+    if (nuevo && await borrador.yaQuedo()) { borrador.borrar(); setGuardando(false); onGuardado(`${codigo} ya había quedado creado`); return }
     let costeo_equipo_id = [NUEVO_COSTEO, SIN_COSTEO].includes(costeoId) ? null : costeoId
     if (llevarACosteo) {
       const anterior = equiposCosteo.find(c => c.id === costeo_equipo_id)
@@ -149,10 +170,11 @@ export default function FormEquipo({ equipo, bodegas, equiposCosteo, tarifaKwh, 
       costeo_equipo_id,
     }
     const { error: err } = nuevo
-      ? await supabase.from('mant_equipos').insert(fila)
+      ? await supabase.from('mant_equipos').insert({ id: borrador.idParaGuardar(), ...fila })
       : await supabase.from('mant_equipos').update(fila).eq('id', equipo.id)
     setGuardando(false)
     if (err) { setError(err.message); return }
+    borrador.borrar()
     onGuardado(nuevo ? `${codigo} creado` : `${codigo} actualizado`)
   }
 
@@ -161,6 +183,7 @@ export default function FormEquipo({ equipo, bodegas, equiposCosteo, tarifaKwh, 
     const { error: err } = await supabase.from('mant_equipos').update({ activo: false }).eq('id', equipo.id)
     setGuardando(false)
     if (err) { setError(err.message); return }
+    borrador.borrar()
     onGuardado(`${equipo.codigo} dado de baja`)
   }
 
@@ -196,6 +219,7 @@ export default function FormEquipo({ equipo, bodegas, equiposCosteo, tarifaKwh, 
     <PanelLateral etiqueta={nuevo ? 'Nuevo equipo' : 'Editar equipo'} onCerrar={onCerrar} ancho="sm:w-[560px]"
       encabezado={<><p className="text-xs text-gray-400">Mantenimiento</p><h2 className="text-lg font-semibold text-feisen-texto">{nuevo ? 'Nuevo equipo' : `Editar ${equipo.codigo}`}</h2></>}>
 
+      <div className="mb-4 empty:hidden"><AvisoBorrador borrador={borrador} /></div>
       <div className="space-y-2">
       <Bloque titulo="Identificación" abierto={abiertos.has('ident')} onAlternar={() => alternarBloque('ident')} faltan={faltanIdent}>
         <div className="grid grid-cols-[7rem_1fr] gap-3">

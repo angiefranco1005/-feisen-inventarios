@@ -107,7 +107,18 @@ export async function serialesOcupados(seriales, idsPropios = []) {
 
 // Crea o reemplaza una planilla. Al editar se borran sus líneas (y sus seriales, en
 // cascada) y se vuelven a crear.
-export async function guardarPlanilla(form, { perfil, persona, tareas, existente }) {
+// `id`: id de la planilla nueva (el del borrador). Si un intento anterior la dejó a medias, se rehace esa.
+export async function guardarPlanilla(form, { perfil, persona, tareas, existente, id }) {
+  let previa = null
+  if (!existente && id) {
+    const { data, error } = await supabase.from('planillas_produccion').select('*').eq('id', id).maybeSingle()
+    if (error) throw new Error(error.message)
+    previa = data
+    if (previa) {
+      const { error: eDel } = await supabase.from('planilla_lineas').delete().eq('planilla_id', id)
+      if (eDel) throw new Error(eDel.message)
+    }
+  }
   const lineas = form.lineas.filter(l => l.tarea_id || l.cantidad)
   const todos = lineas.flatMap(l => (l.completa ? l.seriales : []))
   const propios = existente ? existente.lineas.flatMap(l => l.seriales.map(s => s.id)) : []
@@ -121,10 +132,15 @@ export async function guardarPlanilla(form, { perfil, persona, tareas, existente
     if (error) throw new Error(error.message)
     const { error: eDel } = await supabase.from('planilla_lineas').delete().eq('planilla_id', existente.id)
     if (eDel) throw new Error(eDel.message)
+  } else if (previa) {
+    const { error } = await supabase.from('planillas_produccion')
+      .update({ empleado_id: form.empleado_id, fecha: form.fecha, notas: form.notas.trim() || null }).eq('id', id)
+    if (error) throw new Error(error.message)
+    planilla = previa
   } else {
     const numero = await siguienteNumero('planillas_produccion', 'PP')
     const { data, error } = await supabase.from('planillas_produccion').insert({
-      numero, empleado_id: form.empleado_id, fecha: form.fecha, notas: form.notas.trim() || null, registrado_por: perfil.id,
+      ...(id ? { id } : {}), numero, empleado_id: form.empleado_id, fecha: form.fecha, notas: form.notas.trim() || null, registrado_por: perfil.id,
     }).select('*').single()
     if (error) throw new Error(error.message)
     planilla = data

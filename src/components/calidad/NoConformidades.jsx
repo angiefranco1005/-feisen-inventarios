@@ -8,6 +8,8 @@ import Modal from '../shared/Modal'
 import Alerta from '../shared/Alerta'
 import { MOTIVOS_NC_FUNDICION } from '../fundicion/indicadoresFundicion'
 import { nombreBodega } from '../../utils/bodegasCatalogo'
+import { useBorrador } from '../../hooks/useBorrador'
+import AvisoBorrador, { RetomarBorrador } from '../shared/AvisoBorrador'
 import { ShieldAlert, Plus, RefreshCw, ChevronRight, Check, X, Search, User, AlertTriangle } from '../shared/iconos'
 
 // Tipos de defecto según el área (2026-11-20, KPIs 2027): Fundición usa la misma lista que la
@@ -106,6 +108,27 @@ export default function NoConformidades() {
 
   useEffect(() => { cargar() }, [])
 
+  // Borrador automático (hooks/useBorrador.js), solo mientras la ventana de crear está abierta
+  const borrador = useBorrador({
+    clave: modalCrear ? 'nc-nueva' : null, descartable: !pendienteInv,
+    datos: { form, busqItem, pendienteInv },
+    hayDatos: !!pendienteInv || [form.item_nombre, form.tipo_defecto, form.descripcion, form.referencia_orden, form.moldeador, busqItem].some(v => String(v || '').trim()),
+    alRecuperar: d => {
+      setForm(f => ({ ...f, ...d.form })); setBusqItem(d.busqItem); setPendienteInv(d.pendienteInv)
+      return d.pendienteInv ? [`La ${d.pendienteInv.numero} ya quedó registrada; falta descontar el inventario. Toca “Reintentar descuento”.`] : []
+    },
+    alDescartar: () => formVacio(),
+    // En Fundición está completa cuando ya salió del inventario
+    yaGuardado: async id => {
+      const { data: nc, error } = await supabase.from('no_conformidades').select('numero, bodega_id').eq('id', id).maybeSingle()
+      if (error) throw error
+      if (!nc || !esFund(nc.bodega_id)) return !!nc
+      const { data, error: e2 } = await supabase.from('movimientos').select('id').eq('referencia', nc.numero).eq('tipo', 'salida').eq('revertido', false).limit(1)
+      if (e2) throw e2
+      return data.length > 0
+    },
+  })
+
   async function cargar() {
     setCargando(true)
     const [{ data: ncsData }, { data: itsData }, { data: bodData }, rrhh, usados] = await Promise.all([
@@ -146,6 +169,11 @@ export default function NoConformidades() {
     if (fund && !form.moldeador.trim()) { setMsg({ tipo: 'error', texto: 'Elige el moldeador: se le restan los kg de estas piezas.' }); return }
     setGuardando(true)
     setMsg(null)
+    if (await borrador.yaQuedo()) {
+      borrador.borrar(); setGuardando(false); setModalCrear(false); setForm(FORM_VACIO); setBusqItem('')
+      setMsg({ tipo: 'exito', texto: 'Esa no conformidad ya había quedado registrada.' })
+      cargar(); return
+    }
     if (fund) {
       const { data: st, error: eSt } = await supabase.from('stock').select('cantidad_actual')
         .eq('item_id', item.id).eq('bodega_id', BODEGA_FUNDICION).maybeSingle()
@@ -157,12 +185,18 @@ export default function NoConformidades() {
       }
     }
 
+    // ¿Un intento anterior la creó sin que llegara la respuesta? Se sigue con esa
+    const id = borrador.idParaGuardar()
+    const { data: previa, error: ePrev } = await supabase.from('no_conformidades').select('numero').eq('id', id).maybeSingle()
+    if (ePrev) { setMsg({ tipo: 'error', texto: 'Error al registrar: ' + ePrev.message }); setGuardando(false); return }
+
     // Generar número
     let numero
-    try { numero = await siguienteNumero('no_conformidades', 'NC') }
+    try { numero = previa?.numero || await siguienteNumero('no_conformidades', 'NC') }
     catch (eNum) { setMsg({ tipo: 'error', texto: 'No se pudo generar el número: ' + (eNum.message || eNum) }); setGuardando(false); return }
 
     const payload = {
+      id,
       numero,
       estado: 'abierto',
       item_id: form.item_id || null,
@@ -179,7 +213,7 @@ export default function NoConformidades() {
       creado_por: perfil.id,
     }
 
-    const { error } = await supabase.from('no_conformidades').insert(payload)
+    const { error } = previa ? {} : await supabase.from('no_conformidades').insert(payload)
     if (error) {
       setMsg({ tipo: 'error', texto: 'Error al registrar: ' + error.message })
       setGuardando(false)
@@ -191,6 +225,7 @@ export default function NoConformidades() {
         peso: Number(item.peso_unitario || 0), precio: Number(item.precio_costo || 0), fecha: form.fecha_deteccion })
       return
     }
+    borrador.borrar()
     setGuardando(false)
     setModalCrear(false)
     setForm(FORM_VACIO)
@@ -225,6 +260,7 @@ export default function NoConformidades() {
         })
         if (error) throw error
       }
+      borrador.borrar()
       setPendienteInv(null)
       setModalCrear(false)
       setForm(FORM_VACIO)
@@ -269,14 +305,14 @@ export default function NoConformidades() {
     cargar()
   }
 
-  // Abre el formulario con el área del rol ya elegida
-  function abrirCrear() {
+  // Formulario en blanco, con el área del rol ya elegida
+  function formVacio() {
     const bod = bodegas.find(b => b.id === bodegaPorRol)
     setForm({ ...FORM_VACIO, fecha_deteccion: new Date().toLocaleDateString('en-CA', { timeZone: 'America/Bogota' }), bodega_id: bod?.id || '', bodega_nombre: bod?.nombre || '' })
     setBusqItem('')
     setPendienteInv(null)
-    setModalCrear(true)
   }
+  function abrirCrear() { formVacio(); setModalCrear(true) } // si quedó una a medias, el borrador la trae
 
   function setF(campo, val) { setForm(p => ({ ...p, [campo]: val })) }
   function setFC(campo, val) { setFormCierre(p => ({ ...p, [campo]: val })) }
@@ -320,6 +356,7 @@ export default function NoConformidades() {
       </div>
 
       {msg && <Alerta tipo={msg.tipo} mensaje={msg.texto} />}
+      <RetomarBorrador prefijo="nc-nueva" abierto={modalCrear} texto={() => 'No conformidad sin terminar'} onAbrir={() => { abrirCrear(); setMsg(null) }} />
 
       {/* Filtros */}
       <div className="flex flex-col sm:flex-row gap-3">
@@ -468,6 +505,7 @@ export default function NoConformidades() {
       {modalCrear && (
         <Modal titulo="Registrar No Conformidad" onCerrar={() => { setModalCrear(false); setMsg(null) }}>
           <div className="space-y-4 max-h-[75vh] overflow-y-auto pr-1">
+            <AvisoBorrador borrador={borrador} />
             {msg && <Alerta tipo={msg.tipo} mensaje={msg.texto} />}
 
             {/* Pieza */}

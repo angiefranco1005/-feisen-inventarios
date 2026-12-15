@@ -9,6 +9,8 @@ import {
   Pencil, XCircle, X, Check, Clock, Trash2, RotateCcw,
 } from '../shared/iconos'
 import Modal from '../shared/Modal'
+import { useBorrador } from '../../hooks/useBorrador'
+import AvisoBorrador, { RetomarBorrador } from '../shared/AvisoBorrador'
 import { EncabezadoPagina, Segmentado, Contador, PanelLateral, useAviso, useAtajoBuscar } from '../shared/ui'
 import { SelectorPieza } from './CrearOrdenMoldeo'
 import { crearPiezaFundicion, normalizarNombrePieza } from '../../utils/piezasFundicion'
@@ -217,6 +219,30 @@ export default function ListaOrdenesMoldeo() {
 
   useEffect(() => { cargar() }, [])
 
+  // Borrador automático del avance del día (hooks/useBorrador.js): uno por orden, el de la que está abierta
+  const abiertaId = ordenes.find(o => o.id === expandido && o.estado === 'pendiente')?.id
+  const conAlgo = t => Object.values(t || {}).some(v => String(v ?? '').trim())
+  const borradorAv = useBorrador({
+    clave: abiertaId ? `moldeo-avance:${abiertaId}` : null,
+    datos: { fecha: fechaAvance[abiertaId] || hoyCol(), piezas: avanceHoy[abiertaId] || {}, arenas: arenaHoy[abiertaId] || {}, arenaGuardada: !!arenaYaGuardada[abiertaId] },
+    hayDatos: conAlgo(avanceHoy[abiertaId]) || conAlgo(arenaHoy[abiertaId]),
+    alRecuperar: d => {
+      setFechaAvance(p => ({ ...p, [abiertaId]: d.fecha })); setAvanceHoy(p => ({ ...p, [abiertaId]: d.piezas })); setArenaHoy(p => ({ ...p, [abiertaId]: d.arenas }))
+      setArenaYaGuardada(p => ({ ...p, [abiertaId]: d.arenaGuardada })); setPanelAvance(p => ({ ...p, [abiertaId]: true }))
+      return d.arenaGuardada ? ['La arena ya quedó descontada: al guardar solo faltan las piezas.'] : []
+    },
+    alDescartar: () => limpiarAvance(abiertaId),
+    yaGuardado: async id => {
+      const { data, error } = await supabase.from('ordenes_moldeo_avances').select('id').eq('id', id).limit(1)
+      if (error) throw error
+      return data.length > 0
+    },
+  })
+  function limpiarAvance(id) {
+    setAvanceHoy(p => ({ ...p, [id]: {} })); setArenaHoy(p => ({ ...p, [id]: {} }))
+    setArenaYaGuardada(p => ({ ...p, [id]: false })); setFechaAvance(p => ({ ...p, [id]: undefined }))
+  }
+
   async function cargar() {
     setCargando(true)
     const [{ data: bods }, { data: ords }] = await Promise.all([
@@ -340,9 +366,19 @@ export default function ListaOrdenesMoldeo() {
     }
     setGuardandoAv(orden.id)
     let arenaOk = false
+    const id = borradorAv.idParaGuardar()
+    const conId = filas => filas.map((f, i) => ({ ...f, id: i ? crypto.randomUUID() : id }))
     try {
+      // ¿El intento anterior sí quedó y solo se perdió la respuesta? Entonces no se repite
+      const [{ data: avPrevio, error: e1 }, { data: arPrevia, error: e2 }] = await Promise.all([
+        supabase.from('ordenes_moldeo_avances').select('id').eq('id', id).limit(1),
+        supabase.from('movimientos').select('id').eq('id', id).limit(1),
+      ])
+      if (e1 || e2) throw e1 || e2
+      const faltaArena = filasArena.length > 0 && !arPrevia.length
+      const faltanPiezas = rows.length > 0 && !avPrevio.length
       // 1. Arenas: revisar stock y descontar (una sola inserción: se guardan todas o ninguna)
-      if (filasArena.length > 0) {
+      if (faltaArena) {
         const { data: st, error: errSt } = await supabase.from('stock')
           .select('item_id, cantidad_actual').in('item_id', filasArena.map(r => r.arena.id)).eq('bodega_id', BODEGA_FUNDICION_ID)
         if (errSt) throw errSt
@@ -355,7 +391,7 @@ export default function ListaOrdenesMoldeo() {
         const numSal = await generarNumSalida(perfil)
         const cc     = await nombreBodega(BODEGA_FUNDICION_ID, 'FUNDICIÓN') // nombre actual de la bodega
         const { error: errAr } = await supabase.from('movimientos').insert(
-          filasArena.map(r => ({
+          conId(filasArena.map(r => ({
             numero:                numSal,
             tipo:                  'salida',
             item_id:               r.arena.id,
@@ -370,7 +406,7 @@ export default function ListaOrdenesMoldeo() {
             motivo:                MOTIVO_ARENA,
             foto_remision_url: null, destino: null,
             numero_of: null, serial_motor: null, cliente: null, proveedor: null,
-          }))
+          })))
         )
         if (errAr) throw errAr
         arenaOk = true
@@ -378,20 +414,19 @@ export default function ListaOrdenesMoldeo() {
       }
 
       // 2. Avance de piezas
-      if (rows.length > 0) {
+      if (faltanPiezas) {
         const { error } = await supabase.from('ordenes_moldeo_avances').insert(
-          rows.map(r => ({
+          conId(rows.map(r => ({
             orden_pieza_id:    r.pieza.id,
             fecha,
             cantidad_moldeada: r.cant,
             registrado_por_id: perfil?.id || null,
-          }))
+          })))
         )
         if (error) throw error
       }
-      setAvanceHoy(prev => ({ ...prev, [orden.id]: {} }))
-      setArenaHoy(prev => ({ ...prev, [orden.id]: {} }))
-      setArenaYaGuardada(prev => ({ ...prev, [orden.id]: false }))
+      borradorAv.borrar()
+      limpiarAvance(orden.id)
       setPanelAvance(prev => ({ ...prev, [orden.id]: false }))
       await Promise.all([cargarAvancesYStock(orden, fundBodegaId), cargarArenas()])
       avisar(`Avance registrado en ${numOrden(orden.numero)}`)
@@ -788,6 +823,12 @@ export default function ListaOrdenesMoldeo() {
           <Plus size={16} /> Nueva orden
         </button>
       </EncabezadoPagina>
+
+      {!cargando && (
+        <RetomarBorrador prefijo="moldeo-avance:" abierto={!!expandido}
+          texto={c => { const o = ordenes.find(x => `moldeo-avance:${x.id}` === c && x.estado === 'pendiente'); return o ? `Avance de ${numOrden(o.numero)} a medias` : null }}
+          onAbrir={c => toggle(ordenes.find(x => `moldeo-avance:${x.id}` === c))} />
+      )}
 
       {/* Búsqueda y filtros */}
       <div className="space-y-2.5">
@@ -1360,6 +1401,7 @@ export default function ListaOrdenesMoldeo() {
         {/* ── Formulario: registrar avance del día ── */}
         {registrando && cargada && (
           <>
+            <AvisoBorrador borrador={borradorAv} />
             <section className="space-y-3">
               <div className="flex items-center justify-between gap-3">
                 <h4 className="text-sm font-semibold text-feisen-texto">Registrar avance del día</h4>

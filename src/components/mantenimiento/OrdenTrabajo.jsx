@@ -6,6 +6,8 @@ import { coincideBusqueda } from '../../utils/busqueda'
 import { formatCOP, formatNumero, formatFechaHora } from '../../utils/formatters'
 import { PanelLateral, Segmentado, Contador } from '../shared/ui'
 import { Plus, Search, Timer, Trash2, Wrench } from '../shared/iconos'
+import { useBorrador } from '../../hooks/useBorrador'
+import AvisoBorrador from '../shared/AvisoBorrador'
 import { ESTADO_ORDEN, Etiqueta, Titulo, campo, etiquetaCampo, duracion, fechaCorta } from './comun'
 
 const ALMACEN = 'ALMACEN'
@@ -133,6 +135,21 @@ function FormCierre({ orden, bodegas, onCancelar, onCerrada }) {
       .then(({ data }) => setStock((data || []).map(s => ({ ...s.items, disponible: Number(s.cantidad_actual) }))))
   }, [bodegaId])
 
+  const borrador = useBorrador({
+    clave: `mant-cierre:${orden.id}`,
+    datos: { quien, nombre, trabajo, valorServicio, repuestos: repuestos.map(({ disponible, ...r }) => r), compras },
+    hayDatos: repuestos.length > 0 || compras.length > 0 || [nombre, trabajo, valorServicio].some(v => v.trim()),
+    alRecuperar: async d => {
+      setQuien(d.quien); setNombre(d.nombre); setTrabajo(d.trabajo); setValorServicio(d.valorServicio); setCompras(d.compras)
+      if (!d.repuestos.length) return []
+      // Las existencias se consultan de nuevo
+      const { data } = await supabase.from('stock').select('item_id, bodega_id, cantidad_actual').in('item_id', d.repuestos.map(r => r.item_id))
+      setRepuestos(d.repuestos.map(r => ({ ...r, disponible: Number((data || []).find(s => s.item_id === r.item_id && s.bodega_id === r.bodega_id)?.cantidad_actual ?? 0) })))
+      return []
+    },
+    alDescartar: () => { setQuien('interno'); setNombre(''); setTrabajo(''); setValorServicio(''); setRepuestos([]); setCompras([]); setError('') },
+  })
+
   const resultados = useMemo(() => !busqueda.trim() || !stock ? [] :
     stock.filter(i => coincideBusqueda(i.nombre, busqueda)).slice(0, 30), [stock, busqueda])
 
@@ -168,11 +185,13 @@ function FormCierre({ orden, bodegas, onCancelar, onCerrada }) {
     })
     setGuardando(false)
     if (err) { setError(err.message); return }
+    borrador.borrar()
     onCerrada(`${orden.numero} cerrada${repuestos.length ? ' y repuestos descontados del inventario' : ''}`)
   }
 
   return (
     <section className="space-y-5 border-t border-feisen-borde-suave pt-5">
+      <AvisoBorrador borrador={borrador} />
       <div>
         <p className={etiquetaCampo}>¿Quién lo arregló?</p>
         <Segmentado valor={quien} onCambiar={setQuien}

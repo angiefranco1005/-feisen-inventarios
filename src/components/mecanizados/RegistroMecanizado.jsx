@@ -12,6 +12,8 @@ import { siguienteNumero } from '../../utils/siguienteNumero'
 import { nombreBodega, esMecanizable, CAT_PRODUCTO_MECANIZADO_ID, CAT_ALUMINIO_MECANIZADOS_ID, categoriaMecanizadaDe } from '../../utils/bodegasCatalogo'
 import SelectorOperarios, { unirOperarios } from './SelectorOperarios'
 import { useUnaVez } from '../../hooks/useUnaVez'
+import { useBorrador, esYaGuardado } from '../../hooks/useBorrador'
+import AvisoBorrador from '../shared/AvisoBorrador'
 
 const BODEGA_MECANIZADOS = '03a709ac-0bee-457a-80a1-0a1603218d34'
 
@@ -156,6 +158,33 @@ export default function RegistroMecanizado() {
 
   useEffect(() => { cargarCatalogo(); cargarHoy() }, [cargarCatalogo, cargarHoy])
 
+  const limpiar = () => {
+    setLineas([]); setOperarios([]); setFecha(hoyISO()); setHoraInicio(''); setHoraFin('')
+  }
+  // Borrador automático (hooks/useBorrador.js). Las existencias se consultan de nuevo al abrir.
+  const borrador = useBorrador({
+    clave: 'mecanizado', listo: !cargando,
+    datos: { fecha, operarios, maquina, horaInicio, horaFin, lineas },
+    hayDatos: lineas.length > 0 || operarios.length > 0 || !!horaInicio || !!horaFin,
+    alRecuperar: d => {
+      const activas = catalogo.length ? d.lineas.filter(l => catalogo.some(i => i.id === l.itemId)) : d.lineas
+      const fuera = d.lineas.filter(l => !activas.includes(l))
+      setFecha(d.fecha); setOperarios(d.operarios); setMaquina(d.maquina); setHoraInicio(d.horaInicio); setHoraFin(d.horaFin); setLineas(activas)
+      return fuera.length ? [`Se quitaron piezas que ya no están activas: ${fuera.map(l => l.nombre).join(', ')}.`] : []
+    },
+    alDescartar: () => { limpiar(); setMaquina(maquinaInicial); setError('') },
+    yaGuardado: async id => {
+      const { data, error } = await supabase.from('movimientos').select('id').eq('id', id).limit(1)
+      if (error) throw error
+      return data.length > 0
+    },
+  })
+  const yaHabiaQuedado = async () => {
+    borrador.borrar(); limpiar()
+    avisar('Ese mecanizado ya había quedado guardado', { texto: 'Ver', alHacer: () => navigate('/movimientos') }, 8000)
+    await Promise.all([cargarCatalogo(), cargarHoy()])
+  }
+
   const stockDe = itemId => catalogo.find(i => i.id === itemId)?.stock ?? 0
   const usadoDe = itemId => lineas.filter(l => l.itemId === itemId).reduce((s, l) => s + (parseFloat(l.cantidad) || 0), 0)
   const disponible = itemId => Math.max(0, stockDe(itemId) - usadoDe(itemId))
@@ -200,6 +229,7 @@ export default function RegistroMecanizado() {
 
     setEnviando(true)
     try {
+      if (await borrador.yaQuedo()) { await yaHabiaQuedado(); return }
       // max+1, no conteo de filas: cada MEC inserta varias filas y borrar alguna repetía números
       const numeroMec = await siguienteNumero('movimientos', 'MEC')
       const motivo = `Mecanizado por: ${operario.trim()}`
@@ -213,7 +243,10 @@ export default function RegistroMecanizado() {
         movs.push({ ...base, item_id: destinoId, tipo: 'entrada', cantidad })
       })
 
-      const { error } = await supabase.from('movimientos').insert(movs)
+      // La primera fila lleva el id del borrador: reintentar algo que sí quedó no lo duplica
+      const id = borrador.idParaGuardar()
+      const { error } = await supabase.from('movimientos').insert(movs.map((m, i) => ({ ...m, id: i ? crypto.randomUUID() : id })))
+      if (esYaGuardado(error)) { await yaHabiaQuedado(); return }
       if (error) throw error
 
       // Tiempo del registro (una fila por MEC). Si falla, el mecanizado ya quedó guardado: se avisa.
@@ -225,10 +258,8 @@ export default function RegistroMecanizado() {
 
       avisar(`${numeroMec} guardado: ${lineas.length} ${lineas.length === 1 ? 'pieza' : 'piezas'} por ${operario.trim()}`,
         { texto: 'Ver', alHacer: () => navigate('/movimientos') })
-      setLineas([])
-      setOperarios([])
-      setFecha(hoyISO())
-      setHoraInicio(''); setHoraFin('')
+      borrador.borrar()
+      limpiar()
       await Promise.all([cargarCatalogo(), cargarHoy()])
     } catch (e) {
       setError(e.message)
@@ -263,6 +294,7 @@ export default function RegistroMecanizado() {
         )}
       </EncabezadoPagina>
 
+      <AvisoBorrador borrador={borrador} />
       {error && <Alerta tipo="error" mensaje={error} />}
 
       <Bloque>

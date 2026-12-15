@@ -8,6 +8,8 @@ import {
 } from '../shared/iconos'
 import { EncabezadoPagina, ChipBodega, Segmentado, Contador, useAviso, useAtajoBuscar } from '../shared/ui'
 import { useUnaVez } from '../../hooks/useUnaVez'
+import { useBorrador } from '../../hooks/useBorrador'
+import AvisoBorrador, { RetomarBorrador } from '../shared/AvisoBorrador'
 import { MOTIVOS_NC_FUNDICION } from './indicadoresFundicion'
 import { coincideBusqueda, sinTildes } from '../../utils/busqueda'
 
@@ -110,6 +112,22 @@ export default function RecogidaFundida() {
   useAtajoBuscar(buscarRef)
 
   useEffect(() => { cargar() }, [])
+
+  // Borrador automático (hooks/useBorrador.js): uno por orden, el de la orden que está abierta.
+  // No necesita id propio: guardar de nuevo una recogida no repite lo que ya quedó (movimientosDe).
+  const ordenAbierta = tab === 'pendientes' && exitoOrden !== expandido ? ordenes.find(o => o.id === expandido) : null
+  const abiertaId = ordenAbierta?.id
+  const borrador = useBorrador({
+    clave: abiertaId ? `recogida:${abiertaId}` : null,
+    datos: { inputs: inputs[abiertaId] || {}, fundida: fundidaSel[abiertaId] || '', vaceadero: vaceaderoKg[abiertaId] || '' },
+    hayDatos: !!fundidaSel[abiertaId] || !!vaceaderoKg[abiertaId] || Object.values(inputs[abiertaId] || {}).some(c => Object.values(c).some(v => String(v ?? '').trim())),
+    alRecuperar: d => {
+      setInputs(p => ({ ...p, [abiertaId]: d.inputs })); setFundidaSel(p => ({ ...p, [abiertaId]: d.fundida })); setVaceaderoKg(p => ({ ...p, [abiertaId]: d.vaceadero }))
+    },
+    alDescartar: () => {
+      setInputs(p => ({ ...p, [abiertaId]: {} })); setFundidaSel(p => ({ ...p, [abiertaId]: '' })); setVaceaderoKg(p => ({ ...p, [abiertaId]: '' }))
+    },
+  })
 
   async function cargar() {
     setCargando(true)
@@ -464,6 +482,7 @@ export default function RecogidaFundida() {
         .update({ estado: 'completado' }).eq('id', orden.id)
       if (errOrd) throw errOrd
 
+      borrador.borrar()
       setExitoOrden(orden.id)
       avisar(`Recogida de ${numOrden(orden.numero)} registrada`)
       setTimeout(() => {
@@ -488,6 +507,12 @@ export default function RecogidaFundida() {
 
       <EncabezadoPagina modulo="Fundición" titulo="Recogida de fundida"
         subtitulo={<span className="inline-flex flex-wrap items-center gap-x-2 gap-y-1">Lo que salió de cada orden de moldeo · Bodega <ChipBodega>Fundición</ChipBodega></span>} />
+
+      {tab === 'pendientes' && !cargando && (
+        <RetomarBorrador prefijo="recogida:" abierto={!!expandido}
+          texto={c => { const o = ordenes.find(x => `recogida:${x.id}` === c); return o ? `Recogida de ${numOrden(o.numero)} a medias` : null }}
+          onAbrir={c => { setBusqueda(''); toggle(ordenes.find(x => `recogida:${x.id}` === c)) }} />
+      )}
 
       {/* Pestañas */}
       <Segmentado valor={tab}
@@ -734,6 +759,7 @@ export default function RecogidaFundida() {
 
                   return (
                     <div className="border-t border-feisen-borde-suave px-3 sm:px-4 pt-4 pb-3 space-y-4">
+                      <AvisoBorrador borrador={borrador} />
 
                       {/* ── Piezas ── */}
                       <section className="space-y-2">

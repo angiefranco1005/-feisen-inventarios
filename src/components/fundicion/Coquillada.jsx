@@ -10,6 +10,8 @@ import { useAuth } from '../../contexts/AuthContext'
 import { supabase } from '../../lib/supabase'
 import { BODEGA_FUNDICION_ID, CAT_ALUMINIO_FUNDICION_ID, CAT_POLEAS_ALUMINIO_ID, nombreBodega } from '../../utils/bodegasCatalogo'
 import { coincideBusqueda } from '../../utils/busqueda'
+import { useBorrador } from '../../hooks/useBorrador'
+import AvisoBorrador from '../shared/AvisoBorrador'
 import { AlertTriangle, Calendar, Disc, History, Plus, Search, X } from '../shared/iconos'
 import { EncabezadoPagina, ChipBodega, Segmentado, Contador, PanelLateral, useAviso, useAtajoBuscar } from '../shared/ui'
 
@@ -66,6 +68,29 @@ export default function Coquillada() {
   const [pendiente, setPendiente] = useState(null)
 
   useEffect(() => { cargar() }, [])
+
+  // Borrador automático (hooks/useBorrador.js)
+  const borrador = useBorrador({
+    clave: 'coquillada', listo: !cargando, descartable: !pendiente,
+    datos: { fecha, obs, cant, pendiente },
+    hayDatos: !!pendiente || !!obs.trim() || Object.values(cant).some(c => entero(c.buenas) > 0 || entero(c.danadas) > 0),
+    alRecuperar: d => {
+      setFecha(d.fecha); setObs(d.obs); setCant(d.cant); setPendiente(d.pendiente); setVista('registrar')
+      return d.pendiente ? [`La coquillada ${numCoq(d.pendiente.numero)} ya quedó guardada; falta el inventario. Toca “Reintentar”.`] : []
+    },
+    alDescartar: () => { setFecha(hoyCol()); limpiar() },
+    // Completa = ya están sus movimientos de inventario
+    yaGuardado: async id => {
+      const { data: c, error } = await supabase.from('coquilladas').select('numero, coquillada_piezas(buenas)').eq('id', id).maybeSingle()
+      if (error) throw error
+      if (!c?.coquillada_piezas?.length) return false
+      if (!c.coquillada_piezas.some(p => Number(p.buenas) > 0)) return true
+      const { data, error: e2 } = await supabase.from('movimientos').select('id').eq('referencia', numCoq(c.numero)).eq('tipo', 'entrada').eq('revertido', false).limit(1)
+      if (e2) throw e2
+      return data.length > 0
+    },
+  })
+  function limpiar() { setPendiente(null); setCant({}); setObs(''); setBusqueda(''); setError('') }
 
   async function cargar() {
     setCargando(true)
@@ -125,6 +150,10 @@ export default function Coquillada() {
     }
     setGuardando(true)
     try {
+      if (!pendiente && await borrador.yaQuedo()) {
+        borrador.borrar(); limpiar(); avisar('Esa coquillada ya había quedado guardada'); await cargar()
+        return
+      }
       // Stock de aluminio al momento de guardar (no el que se cargó al abrir la pantalla)
       const { data: stAl, error: errSt } = await supabase.from('stock').select('cantidad_actual')
         .eq('item_id', aluminio.id).eq('bodega_id', BODEGA_FUNDICION_ID).maybeSingle()
@@ -138,8 +167,12 @@ export default function Coquillada() {
           setError(`No alcanza el aluminio en Fundición: las buenas pesan ${kg(kgBuenas)} kg y hay ${kg(disponible)} kg. Pide al almacenista que transfiera ${kg(kgBuenas - disponible)} kg más de ${aluminio.nombre}.`)
           return
         }
-        const { data: cab, error: e1 } = await supabase.from('coquilladas')
-          .insert({ fecha, kg_aluminio: kgBuenas, kg_retorno: kgRetorno, observaciones: obs.trim() || null, usuario_id: perfil.id })
+        const id = borrador.idParaGuardar()
+        // ¿Un intento anterior la creó sin que llegara la respuesta? Se sigue con esa
+        const { data: previa, error: ePrev } = await supabase.from('coquilladas').select('id, numero').eq('id', id).maybeSingle()
+        if (ePrev) throw ePrev
+        const { data: cab, error: e1 } = previa ? { data: previa } : await supabase.from('coquilladas')
+          .insert({ id, fecha, kg_aluminio: kgBuenas, kg_retorno: kgRetorno, observaciones: obs.trim() || null, usuario_id: perfil.id })
           .select('id, numero').single()
         if (e1) throw e1
         coq = {
@@ -191,7 +224,8 @@ export default function Coquillada() {
         if (error) throw error
       }
 
-      setPendiente(null); setCant({}); setObs(''); setBusqueda('')
+      borrador.borrar()
+      limpiar()
       avisar(`Coquillada ${ref} registrada`, { texto: 'Ver historial', alHacer: () => setVista('historial') }, 6000)
       await cargar()
     } catch (e) {
@@ -234,6 +268,7 @@ export default function Coquillada() {
           </div>
         ) : (
           <>
+            <AvisoBorrador borrador={borrador} />
             {aluminio && aluminio.stock <= 0 && (
               <p className="flex items-start gap-2 text-sm text-amber-800 bg-amber-50 border border-amber-200 rounded-lg px-3 py-2.5">
                 <AlertTriangle size={16} className="shrink-0 mt-0.5" />

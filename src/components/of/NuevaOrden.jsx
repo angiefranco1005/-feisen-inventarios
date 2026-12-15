@@ -10,6 +10,8 @@ import { Plus, X, Paperclip, Check, ArrowLeft, ArrowRight } from '../shared/icon
 import { CENTRO_NOMBRE, TRANSPORTE_NOMBRE, hoyISO, formatoOF, formatFecha } from './shared/formatters'
 import { SelectorMotor, cargarMotoresFeisen, textoMotor } from './shared/motoresOF'
 import { formatCOP } from '../../utils/formatters'
+import { useBorrador } from '../../hooks/useBorrador'
+import AvisoBorrador from '../shared/AvisoBorrador'
 
 // Solo dígitos: '1.250.000' → '1250000'
 const soloDigitos = v => String(v ?? '').replace(/\D/g, '')
@@ -71,6 +73,48 @@ export default function NuevaOrden() {
     if (editando) cargarOrden()
   }, [ordenEditandoId])
 
+  // ── Borrador automático (hooks/useBorrador.js): uno para la OF nueva y otro por cada OF que se edita ──
+  const campos = { cliente, fechaOrden, fechaPromesa, numeroCotizacion, notas, lineas, ciudad, direccion, contacto, transporte, nombreTransportadora, valorFlete }
+  const enCurso = { lColor, lCantidad, lCentro, lDetalle, lMotor, lMotorItem } // el producto que se está agregando
+  const [original, setOriginal] = useState(null) // al editar: cómo estaba la OF al abrirla
+  useEffect(() => { if (editando && !cargandoOrden && !ajena && original === null) setOriginal(JSON.stringify(campos)) }, [cargandoOrden, ajena, original])
+  const agregando = !!(lColor.trim() || lDetalle.trim() || lMotor || lCentro)
+  const borrador = useBorrador({
+    clave: editando ? `of-editar:${ordenEditandoId}` : 'of-nueva', listo: !editando || original !== null, base: original,
+    datos: { ...campos, ...enCurso, lProducto, paso, idsOriginales },
+    hayDatos: agregando || !!archivo || (editando ? original !== null && JSON.stringify(campos) !== original
+      : lineas.length > 0 || [cliente, fechaPromesa, numeroCotizacion, notas, ciudad, direccion, contacto, nombreTransportadora, valorFlete].some(v => String(v).trim())),
+    sinGuardar: [archivo && 'el archivo adjunto'],
+    alRecuperar: d => {
+      ponerCampos(d)
+      if (d.lProducto) setLProducto(d.lProducto)
+      setLColor(d.lColor); setLCantidad(d.lCantidad); setLCentro(d.lCentro); setLDetalle(d.lDetalle); setLMotor(d.lMotor); setLMotorItem(d.lMotorItem)
+      setPaso(d.paso)
+      if (!editando) return []
+      // Los productos se cruzan con los que tiene la OF hoy: no se borra lo que agregó otra persona
+      // ni lo que ya entró a producción, y no se repite lo que ya quedó guardado (uid)
+      const hoy = new Map(lineas.map(l => [l.id, l]))
+      const mias = d.lineas.filter(l => l.id ? hoy.has(l.id) : !hoy.has(l.uid)).map(l => l.id ? { ...l, bloqueado: hoy.get(l.id).bloqueado } : l)
+      const otras = lineas.filter(l => !d.lineas.some(x => x.id === l.id) && (!d.idsOriginales.includes(l.id) || l.bloqueado))
+      setLineas([...otras, ...mias])
+      return []
+    },
+    alDescartar: () => {
+      ponerCampos(original ? JSON.parse(original) : { cliente: '', fechaOrden: hoyISO(), fechaPromesa: '', numeroCotizacion: '', notas: '', lineas: [], ciudad: '', direccion: '', contacto: '', transporte: 'propio_cliente', nombreTransportadora: '', valorFlete: '' })
+      setLColor(''); setLCantidad(1); setLCentro(''); setLDetalle(''); setLMotor(''); setLMotorItem(null); setArchivo(null); setMotorEditIdx(null); setPaso(1)
+    },
+    yaGuardado: editando ? undefined : async id => {
+      const { data, error } = await supabase.from('ordenes_fabricacion').select('cancelada, items_of(id)').eq('id', id).maybeSingle()
+      if (error) throw error
+      return !!data && !data.cancelada && data.items_of.length > 0
+    },
+  })
+  function ponerCampos(d) {
+    setCliente(d.cliente); setFechaOrden(d.fechaOrden); setFechaPromesa(d.fechaPromesa); setNumeroCotizacion(d.numeroCotizacion); setNotas(d.notas)
+    setLineas(d.lineas); setCiudad(d.ciudad); setDireccion(d.direccion); setContacto(d.contacto); setTransporte(d.transporte)
+    setNombreTransportadora(d.nombreTransportadora); setValorFlete(d.valorFlete)
+  }
+
   useEffect(() => { cargarProductos(); cargarClientes(); cargarMotoresFeisen().then(setMotores); if (!editando) cargarProximoNumero() }, [])
 
   async function cargarProximoNumero() {
@@ -131,6 +175,7 @@ export default function NuevaOrden() {
     if (lMotor === 'feisen' && !lMotorItem) { setMsg({ tipo: 'error', texto: 'Elige cuál motor de Feisen lleva.' }); return }
     setMsg(null)
     setLineas(ls => [...ls, {
+      uid: crypto.randomUUID(), // será el id de la fila: reintentar no la duplica
       producto: lProducto, color: lColor.trim() || '-', cantidad: cant,
       centro_costo: lCentro, detalle: lDetalle.trim(),
       motor: lMotor, motor_item_id: lMotor === 'feisen' ? lMotorItem : null,
@@ -165,6 +210,7 @@ export default function NuevaOrden() {
 
     setGuardando(true)
     try {
+      if (!editando && await borrador.yaQuedo()) { borrador.borrar(); navigate('/of/ordenes'); return }
       // Guarda el cliente en el catálogo si es nuevo (no existía antes), para que la próxima vez ya salga sugerido
       const clienteTrim = cliente.trim()
       if (!clientes.some(c => c.toLowerCase() === clienteTrim.toLowerCase())) {
@@ -230,8 +276,13 @@ export default function NuevaOrden() {
           if (errMotor) throw errMotor
         }
       } else {
-        const { data: nueva, error } = await supabase.from('ordenes_fabricacion')
-          .insert({ ...payload, creado_por: perfil.id })
+        let id = borrador.idParaGuardar()
+        // ¿Un intento anterior la creó sin que llegara la respuesta? Se sigue con esa (si no quedó cancelada)
+        let { data: previa, error: errPrevia } = await supabase.from('ordenes_fabricacion').select('id, numero, cancelada').eq('id', id).maybeSingle()
+        if (errPrevia) throw errPrevia
+        if (previa?.cancelada) { id = borrador.otroId(); previa = null }
+        const { data: nueva, error } = previa ? { data: previa } : await supabase.from('ordenes_fabricacion')
+          .insert({ id, ...payload, creado_por: perfil.id })
           .select().single()
         if (error) throw error
         ordenId = nueva.id
@@ -248,6 +299,7 @@ export default function NuevaOrden() {
         }
         setMsg({ tipo: 'exito', texto: `${formatoOF(nueva.numero)} guardada con ${lineas.length} producto(s).` })
       }
+      borrador.borrar()
       navigate('/of/ordenes')
     } catch (err) {
       setMsg({ tipo: 'error', texto: 'Error al guardar: ' + err.message })
@@ -477,6 +529,7 @@ export default function NuevaOrden() {
       {editando && (
         <Alerta tipo="info" mensaje="Estás editando una OF existente. Los productos que ya tienen fabricación o despacho registrado no se pueden modificar ni quitar desde aquí." />
       )}
+      <AvisoBorrador borrador={borrador} />
       {msg && <Alerta tipo={msg.tipo} mensaje={msg.texto} />}
 
       {/* Pasos (solo al crear) */}
@@ -548,7 +601,7 @@ export default function NuevaOrden() {
 
 function filaItem(ordenId, l) {
   return {
-    orden_id: ordenId, producto: l.producto, color: l.color, cantidad: l.cantidad, centro_costo: l.centro_costo,
+    id: l.uid || crypto.randomUUID(), orden_id: ordenId, producto: l.producto, color: l.color, cantidad: l.cantidad, centro_costo: l.centro_costo,
     detalle: l.detalle || null, motor: l.motor || null, motor_item_id: l.motor === 'feisen' ? l.motor_item_id : null,
   }
 }

@@ -4,6 +4,8 @@ import { Plus, Trash2, Search, ClipboardList, X } from '../shared/iconos'
 import Spinner from '../shared/Spinner'
 import Alerta from '../shared/Alerta'
 import { EncabezadoPagina, PanelLateral, useAviso, useAtajoBuscar } from '../shared/ui'
+import { useBorrador } from '../../hooks/useBorrador'
+import AvisoBorrador, { RetomarBorrador } from '../shared/AvisoBorrador'
 import { coincideBusqueda, sinTildes } from '../../utils/busqueda'
 import {
   HOY_COL, fechaCorta, num, claveSerial, cargarCatalogos, cargarPlanillas, siguienteSerial,
@@ -55,6 +57,18 @@ function PanelPlanilla({ planilla, catalogos, perfil, onCerrar, onGuardada }) {
 
   useEffect(() => { siguienteSerial().then(setBaseSerial).catch(() => setBaseSerial(null)) }, [])
 
+  // Borrador automático (hooks/useBorrador.js). Reintentar rehace la misma planilla: no se duplica.
+  const [original] = useState(() => JSON.stringify(form))
+  const borrador = useBorrador({
+    clave: planilla ? `planilla-editar:${planilla.id}` : 'planilla-nueva', base: planilla ? original : null,
+    datos: form,
+    hayDatos: planilla ? JSON.stringify(form) !== original
+      : !!form.persona_texto || !!form.notas.trim() || form.lineas.some(l => l.tarea_texto || l.cantidad || l.modelo),
+    alRecuperar: d => setForm(d),
+    alDescartar: () => { setForm(formDesde(planilla, personas)); setError('') },
+    yaGuardado: async () => false,
+  })
+
   const setLinea = (i, cambios) => setForm(f => {
     const lineas = f.lineas.map((l, j) => (j === i ? { ...l, ...cambios } : l))
     const l = lineas[i]
@@ -82,7 +96,8 @@ function PanelPlanilla({ planilla, catalogos, perfil, onCerrar, onGuardada }) {
     setGuardando(true)
     try {
       const persona = personas.find(p => p.id === form.empleado_id)
-      const numero = await guardarPlanilla(form, { perfil, persona, tareas, existente: planilla })
+      const numero = await guardarPlanilla(form, { perfil, persona, tareas, existente: planilla, id: planilla ? null : borrador.idParaGuardar() })
+      borrador.borrar()
       onGuardada(numero, !!planilla)
     } catch (err) {
       setError(err.message)
@@ -92,7 +107,7 @@ function PanelPlanilla({ planilla, catalogos, perfil, onCerrar, onGuardada }) {
 
   async function borrar() {
     if (!window.confirm(`¿Borrar la planilla ${planilla.numero}? También se borran sus números de máquina.`)) return
-    try { await borrarPlanilla(planilla); onGuardada(planilla.numero, true, true) } catch (err) { setError(err.message) }
+    try { await borrarPlanilla(planilla); borrador.borrar(); onGuardada(planilla.numero, true, true) } catch (err) { setError(err.message) }
   }
 
   const maquinas = form.lineas.filter(l => l.completa).reduce((s, l) => s + (Number(l.cantidad) || 0), 0)
@@ -105,6 +120,7 @@ function PanelPlanilla({ planilla, catalogos, perfil, onCerrar, onGuardada }) {
       </div>
     }>
       <form id="form-planilla" onSubmit={guardar} className="space-y-5">
+        <AvisoBorrador borrador={borrador} />
         <datalist id="pp-personas">{personas.map(p => <option key={p.id} value={p.nombre}>{p.area || ''}</option>)}</datalist>
         <datalist id="pp-tareas">{tareas.map(t => <option key={t.id} value={t.descripcion} />)}</datalist>
         <datalist id="pp-modelos">{modelos.map(m => <option key={m} value={m} />)}</datalist>
@@ -251,6 +267,7 @@ export default function PlanillasProduccion() {
       </EncabezadoPagina>
 
       {error && <Alerta tipo="error" mensaje={error} />}
+      {catalogos && <RetomarBorrador prefijo="planilla-nueva" abierto={!!abierta} texto={() => 'Planilla sin terminar'} onAbrir={() => setAbierta('nueva')} />}
 
       <div className="flex flex-col sm:flex-row gap-2">
         <div className="relative flex-1">

@@ -6,6 +6,8 @@ import Alerta from '../shared/Alerta'
 import { exportarOrdenCompraPDF, calcularTotalesOC, IVA_TARIFA } from '../../utils/exportOrdenCompraPDF'
 import { FileDown, Loader2 } from '../shared/iconos'
 import { siguienteNumero } from '../../utils/siguienteNumero'
+import { useBorrador } from '../../hooks/useBorrador'
+import AvisoBorrador from '../shared/AvisoBorrador'
 import FechaLlegada from './FechaLlegada'
 import SelectorProveedorOC, { useProveedorOC, faltaProveedor, resolverProveedor } from './SelectorProveedorOC'
 
@@ -25,6 +27,7 @@ export default function ModalGenerarOC({ pedido, coberturaPorItem, onCerrar, onG
   const [seleccion,   setSeleccion]   = useState({})   // pedido_item_id -> { incluir, cantidad, precio }
   const [pedidoItems, setPedidoItems] = useState([])   // pedido_items frescos (ver nota abajo)
   const [cargando,    setCargando]    = useState(true)
+  const [selIni, setSelIni] = useState(null) // como venía al abrir
   const [guardando,   setGuardando]   = useState(false)
   const [msg,         setMsg]         = useState(null)
 
@@ -64,7 +67,7 @@ export default function ModalGenerarOC({ pedido, coberturaPorItem, onCerrar, onG
           precio:   pMap[it.item_id] || 0,
         }
       })
-      setSeleccion(sel)
+      setSeleccion(sel); setSelIni(sel)
       setCargando(false)
     }
     cargar()
@@ -99,6 +102,30 @@ export default function ModalGenerarOC({ pedido, coberturaPorItem, onCerrar, onG
     [lineasIncluidas, seleccion]
   )
 
+  // Borrador automático (hooks/useBorrador.js). Lo que falta por comprar se calcula de nuevo al abrir y al guardar.
+  const borrador = useBorrador({
+    clave: `oc:${pedido.id}`, listo: !cargando,
+    datos: { prov: { proveedorId: prov.proveedorId, texto: prov.texto, nuevo: prov.nuevo, np: prov.np }, observaciones, fechaLlegada, seleccion },
+    hayDatos: !!selIni && (JSON.stringify(seleccion) !== JSON.stringify(selIni) || !!observaciones.trim() || !!prov.texto.trim() || prov.nuevo || fechaLlegada !== (pedido.fecha_estimada_llegada || '')),
+    alRecuperar: d => {
+      ponerProveedor(d.prov); setObservaciones(d.observaciones); setFechaLlegada(d.fechaLlegada)
+      // Solo las líneas que todavía existen (si el pedido se editó, tienen otro id)
+      setSeleccion(p => Object.fromEntries(Object.entries(p).map(([k, v]) => [k, d.seleccion[k] || v])))
+      return Object.entries(d.seleccion).some(([k, v]) => v.incluir && !seleccion[k]) ? ['Un pedido cambió desde tu borrador: revisa los productos marcados.'] : []
+    },
+    alDescartar: () => {
+      ponerProveedor({ proveedorId: '', texto: '', nuevo: false, np: { nombre: '', nit: '', contacto: '', telefono: '' } })
+      setObservaciones(''); setFechaLlegada(pedido.fecha_estimada_llegada || ''); setSeleccion(selIni)
+    },
+    // Completa = ya tiene sus productos
+    yaGuardado: async id => {
+      const { data, error } = await supabase.from('orden_compra_items').select('id').eq('orden_compra_id', id).limit(1)
+      if (error) throw error
+      return data.length > 0
+    },
+  })
+  function ponerProveedor(p) { prov.setProveedorId(p.proveedorId); prov.setTexto(p.texto); prov.setNuevo(p.nuevo); prov.setNp(p.np) }
+
   const totales = useMemo(() => calcularTotalesOC(total), [total])
 
   async function guardar() {
@@ -120,19 +147,29 @@ export default function ModalGenerarOC({ pedido, coberturaPorItem, onCerrar, onG
     setGuardando(true)
     try {
       const provInfo = await resolverProveedor(prov, proveedores)
+      if (prov.nuevo && provInfo) { // ya quedó creado: si algo falla después, al reintentar no se repite
+        setProveedores(p => [...p, provInfo])
+        prov.setNuevo(false); prov.setProveedorId(provInfo.id); prov.setTexto(provInfo.nombre)
+      }
+      const id = borrador.idParaGuardar()
+      // ¿Un intento anterior alcanzó a crear la orden? Se termina esa, no se crea otra
+      const { data: previa, error: ePrevia } = await supabase.from('ordenes_compra').select('*').eq('id', id).maybeSingle()
+      if (ePrevia) throw ePrevia
+      const { data: yaItems, error: eYa } = previa ? await supabase.from('orden_compra_items').select('*').eq('orden_compra_id', id) : { data: [] }
+      if (eYa) throw eYa
       const provId = provInfo?.id
 
-      const numero = await siguienteNumero('ordenes_compra', 'OC')
+      const numero = previa?.numero || await siguienteNumero('ordenes_compra', 'OC')
 
-      const { data: orden, error: eOrden } = await supabase.from('ordenes_compra').insert({
-        numero, pedido_id: pedido.id, proveedor_id: provId,
+      const { data: orden, error: eOrden } = previa ? { data: previa } : await supabase.from('ordenes_compra').insert({
+        id, numero, pedido_id: pedido.id, proveedor_id: provId,
         fecha: new Date().toISOString().slice(0, 10),
         razon_social: 'Feisen S.A.S.', ciudad: 'Soacha', observaciones: observaciones.trim() || null,
         usuario_id: perfil.id,
       }).select().single()
       if (eOrden) throw eOrden
 
-      const itemsPayload = lineasIncluidas.map(it => ({
+      const itemsPayload = yaItems.length ? yaItems : lineasIncluidas.map(it => ({
         orden_compra_id: orden.id,
         pedido_item_id:  it.id,
         descripcion:     it.descripcion,
@@ -140,7 +177,7 @@ export default function ModalGenerarOC({ pedido, coberturaPorItem, onCerrar, onG
         cantidad:        parseFloat(seleccion[it.id].cantidad),
         precio_unitario: parseFloat(seleccion[it.id].precio) || 0,
       }))
-      const { error: eItems } = await supabase.from('orden_compra_items').insert(itemsPayload)
+      const { error: eItems } = yaItems.length ? {} : await supabase.from('orden_compra_items').insert(itemsPayload)
       if (eItems) throw eItems
 
       exportarOrdenCompraPDF(
@@ -168,6 +205,7 @@ export default function ModalGenerarOC({ pedido, coberturaPorItem, onCerrar, onG
           detalle: `${numero} generada${fechaLlegada ? ` · llega ~${fechaLlegada}` : ''}`,
         })
       }
+      borrador.borrar()
       onGuardado(ePed
         ? { tipo: 'alerta', texto: `${numero} generada, pero ${pedido.numero} no pasó a "En camino": ${ePed.message}. Márcalo a mano.` }
         : { tipo: 'exito', texto: pedido.estado === 'pendiente' ? `${numero} generada · ${pedido.numero} va en camino` : `${numero} generada para ${pedido.numero}` })
@@ -183,6 +221,7 @@ export default function ModalGenerarOC({ pedido, coberturaPorItem, onCerrar, onG
         <div className="flex justify-center py-10"><Loader2 className="animate-spin text-feisen-azul" size={28} /></div>
       ) : (
         <div className="space-y-5">
+          <AvisoBorrador borrador={borrador} />
           {msg && <Alerta tipo={msg.tipo} mensaje={msg.texto} />}
 
           {/* Productos */}

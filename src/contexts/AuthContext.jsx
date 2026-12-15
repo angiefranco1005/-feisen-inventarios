@@ -1,4 +1,4 @@
-import { createContext, useCallback, useContext, useEffect, useState } from 'react'
+import { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react'
 import { supabase } from '../lib/supabase'
 import { PERMISOS_INICIALES, nivelDe, moduloDeRuta, nivelAbreRuta, rolAbreRuta } from '../permisos/modulos'
 
@@ -12,6 +12,8 @@ export function AuthProvider({ children }) {
   const [cargando,          setCargando]          = useState(true)
   const [rolPreview,        setRolPreview]        = useState(null) // null = sin modo vista
   const [permisos,          setPermisos]          = useState(PERMISOS_INICIALES) // { rol: { modulo: nivel } }
+
+  const perfilDe = useRef(null) // usuario del perfil ya cargado
 
   // Permisos editables (Configuración › Permisos). Si la tabla no responde o está vacía,
   // queda lo que cada rol tenía cuando se creó, para no dejar a nadie sin menú.
@@ -33,14 +35,14 @@ export function AuthProvider({ children }) {
     const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, session) => {
       setSession(session)
       if (session) cargarPerfil(session.user.id)
-      else { setPerfil(null); setBodegasPermitidas(null); setBodegasOperacion(null); setCargando(false) }
+      else { perfilDe.current = null; setPerfil(null); setBodegasPermitidas(null); setBodegasOperacion(null); setCargando(false) }
     })
 
     return () => subscription.unsubscribe()
   }, [])
 
   async function cargarPerfil(userId) {
-    const [{ data: p }, { data: pb }] = await Promise.all([
+    const [{ data: p, error: errPerfil }, { data: pb, error: errBodegas }] = await Promise.all([
       supabase.from('profiles').select('*').eq('id', userId).single(),
       supabase.from('profile_bodegas').select('bodega_id').eq('profile_id', userId),
     ])
@@ -49,6 +51,11 @@ export function AuthProvider({ children }) {
       await supabase.auth.signOut()
       return
     }
+    // Supabase avisa de la sesión cada vez que se vuelve a la app. Si en ese momento falla la red no se
+    // borra el perfil que ya había: sin perfil no hay rutas, y la app sacaba a la persona al Inicio y
+    // se perdía el formulario que estaba llenando (15/12/2026).
+    if ((errPerfil || errBodegas) && perfilDe.current === userId) return
+    perfilDe.current = p ? userId : null
     setPerfil(p)
     await recargarPermisos()
     const bids = (pb || []).map(r => r.bodega_id)

@@ -5,6 +5,8 @@ import { coincideBusqueda } from '../../utils/busqueda'
 import { PanelLateral, Segmentado } from '../shared/ui'
 import { Camera, Search, X } from '../shared/iconos'
 import { campo, etiquetaCampo } from './comun'
+import { useBorrador } from '../../hooks/useBorrador'
+import AvisoBorrador from '../shared/AvisoBorrador'
 
 // Reportar una falla: cualquier rol con equipos visibles (la RLS solo deja reportar en
 // los equipos de sus bodegas). Crea la orden correctiva; si el equipo quedó parado, el
@@ -19,6 +21,25 @@ export default function ReportarFalla({ equipos, equipoInicial, onCerrar, onGuar
   const [guardando, setGuardando] = useState(false)
   const [error, setError] = useState('')
 
+  const borrador = useBorrador({
+    clave: 'falla-nueva',
+    datos: { equipoId, descripcion, parado },
+    hayDatos: !!descripcion.trim() || !!foto || (!!equipoId && equipoId !== equipoInicial),
+    sinGuardar: [foto && 'la foto'],
+    alRecuperar: d => {
+      setDescripcion(d.descripcion); setParado(d.parado)
+      // Si se abrió desde otro equipo (o su código QR), manda el que se acaba de elegir
+      if (!equipoInicial || equipoInicial === d.equipoId) { setEquipoId(equipos.some(e => e.id === d.equipoId) ? d.equipoId : ''); return [] }
+      return ['Ese borrador era de otro equipo: revisa que la falla sea de este.']
+    },
+    alDescartar: () => { setEquipoId(equipoInicial || ''); setDescripcion(''); setParado('si'); setFoto(null); setError('') },
+    yaGuardado: async id => {
+      const { data, error: e } = await supabase.from('mant_ordenes').select('id').eq('id', id).limit(1)
+      if (e) throw e
+      return data.length > 0
+    },
+  })
+
   const equipo = equipos.find(e => e.id === equipoId)
   const opciones = useMemo(() => equipos
     .filter(e => coincideBusqueda(`${e.codigo} ${e.nombre} ${e.marca || ''} ${e.bodegas?.nombre || ''}`, busqueda))
@@ -29,6 +50,7 @@ export default function ReportarFalla({ equipos, equipoInicial, onCerrar, onGuar
     if (!descripcion.trim()) { setError('Cuenta qué pasó.'); return }
     setGuardando(true); setError('')
     try {
+      if (await borrador.yaQuedo()) { borrador.borrar(); onCerrar(); return }
       let fotoUrl = null
       if (foto) {
         const ext = (foto.name.split('.').pop() || 'jpg').toLowerCase()
@@ -38,10 +60,11 @@ export default function ReportarFalla({ equipos, equipoInicial, onCerrar, onGuar
         fotoUrl = supabase.storage.from('mantenimiento').getPublicUrl(ruta).data.publicUrl
       }
       const { data, error: err } = await supabase.from('mant_ordenes').insert({
-        equipo_id: equipoId, tipo: 'correctiva', estado: 'reportada', descripcion: descripcion.trim(),
+        id: borrador.idParaGuardar(), equipo_id: equipoId, tipo: 'correctiva', estado: 'reportada', descripcion: descripcion.trim(),
         equipo_parado: parado === 'si', foto_url: fotoUrl, reportado_por: perfil.id,
       }).select('numero').single()
       if (err) throw new Error(err.message)
+      borrador.borrar()
       onGuardado(data.numero)
     } catch (e) {
       setError(e.message)
@@ -53,6 +76,7 @@ export default function ReportarFalla({ equipos, equipoInicial, onCerrar, onGuar
   return (
     <PanelLateral etiqueta="Reportar falla" onCerrar={onCerrar}
       encabezado={<><p className="text-xs text-gray-400">Mantenimiento</p><h2 className="text-lg font-semibold text-feisen-texto">Reportar falla</h2></>}>
+      <div className="mb-4 empty:hidden"><AvisoBorrador borrador={borrador} /></div>
       <div>
         <label className={etiquetaCampo}>Equipo</label>
         {equipo ? (

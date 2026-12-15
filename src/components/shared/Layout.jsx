@@ -2,8 +2,9 @@ import ErrorPantalla from './ErrorPantalla'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { useAuth } from '../../contexts/AuthContext'
 import { supabase } from '../../lib/supabase'
-import { LayoutDashboard, Package, ArrowUpDown, ShoppingCart, Settings, LogOut, Menu, X, KeyRound, RefreshCw, Sparkles, CalendarDays, Eye, Flame, Layers, Factory, FileSpreadsheet, PackageCheck, Download, Upload, ClipboardList, TrendingUp, Activity, Wrench, ShieldAlert, Boxes, FileText, Users, Warehouse, Truck, ChevronDown, ChevronRight, ClipboardCheck, Scale, HardHat, Network, CalendarClock, Wallet, Target, FilePlus, ListChecks, Building2, Calculator, Cog, History, ArrowsLeftRight, Table, CalendarCheck, Swap, MoveRight, TreeStructure, Money, ChartLine, TrayArrowDown, Invoice, BookOpenText, BookOpen, Files, CalendarDots, Tag, Engine, UsersThree, Shirt, SealCheck, Handshake, Toolbox, Bank, Percent, Storefront, Lightbulb, Disc, Hash, Receipt, ListTree, Lock, HandCoins, UserList } from './iconos'
+import { LayoutDashboard, Package, ArrowUpDown, ShoppingCart, Settings, LogOut, Menu, X, KeyRound, RefreshCw, CalendarDays, Eye, Flame, Layers, Factory, FileSpreadsheet, PackageCheck, Download, Upload, ClipboardList, TrendingUp, Activity, Wrench, ShieldAlert, Boxes, FileText, Users, Warehouse, Truck, ChevronDown, ChevronRight, ClipboardCheck, Scale, HardHat, Network, CalendarClock, Wallet, Target, FilePlus, ListChecks, Building2, Calculator, Cog, History, ArrowsLeftRight, Table, CalendarCheck, Swap, MoveRight, TreeStructure, Money, ChartLine, TrayArrowDown, Invoice, BookOpenText, BookOpen, Files, CalendarDots, Tag, Engine, UsersThree, Shirt, SealCheck, Handshake, Toolbox, Bank, Percent, Storefront, Lightbulb, Disc, Hash, Receipt, ListTree, Lock, HandCoins, UserList } from './iconos'
 import { useUpdateAvailable } from '../../hooks/useUpdateAvailable'
+import { pantallaNueva, queHayAMedias } from '../../lib/actualizacion'
 import { useEffect, useState } from 'react'
 import Modal from './Modal'
 import Alerta from './Alerta'
@@ -333,6 +334,14 @@ export default function Layout({ children }) {
   const mobileItems = mobileCurada.length >= 3 ? mobileCurada.slice(0, 6) : navItems.filter(i => !i.abajo).slice(0, 5)
   const badge    = BADGE[perfil?.rol] || { color: 'bg-gray-400 text-white', label: perfil?.rol }
   const { hayActualizacion, actualizar } = useUpdateAvailable()
+  const [confirmarActualizar, setConfirmarActualizar] = useState(false)
+  useEffect(() => { pantallaNueva(); setConfirmarActualizar(false) }, [location.pathname])
+  // Si hay algo a medias que no quedaría como borrador, primero se pregunta
+  function pedirActualizar() {
+    setMenuAbierto(false)
+    if (queHayAMedias() === 'riesgo') setConfirmarActualizar(true)
+    else actualizar()
+  }
 
   async function handleLogout() {
     await logout()
@@ -506,7 +515,7 @@ export default function Layout({ children }) {
             className="w-full flex items-center gap-2.5 px-3 py-1.5 rounded-lg text-feisen-texto-2 hover:bg-white transition-colors text-[13px]">
             <KeyRound size={15} strokeWidth={1.8} /> Cambiar contraseña
           </button>
-          <button onClick={actualizar}
+          <button onClick={pedirActualizar}
             className="w-full flex items-center gap-2.5 px-3 py-1.5 rounded-lg text-feisen-texto-2 hover:bg-white transition-colors text-[13px]">
             <RefreshCw size={15} strokeWidth={1.8} /> Actualizar app
           </button>
@@ -539,7 +548,7 @@ export default function Layout({ children }) {
               className="w-full flex items-center gap-2 px-4 py-3 rounded-xl text-gray-600 hover:bg-gray-100 font-medium">
               <KeyRound size={18} /> Cambiar contraseña
             </button>
-            <button onClick={actualizar}
+            <button onClick={pedirActualizar}
               className="w-full flex items-center gap-2 px-4 py-3 rounded-xl text-gray-600 hover:bg-gray-100 font-medium">
               <RefreshCw size={18} /> Actualizar app
             </button>
@@ -588,18 +597,22 @@ export default function Layout({ children }) {
         })}
       </nav>
 
-      {/* BANNER NUEVA VERSIÓN */}
-      {hayActualizacion && (
-        <div className="fixed bottom-20 lg:bottom-6 left-1/2 -translate-x-1/2 z-50 w-[calc(100%-2rem)] max-w-sm">
-          <div className="bg-feisen-azul text-white rounded-2xl shadow-2xl px-5 py-4 flex items-center gap-4">
-            <Sparkles size={22} className="flex-shrink-0 text-yellow-300" />
-            <div className="flex-1 min-w-0">
-              <p className="font-semibold text-sm">¡Nueva versión disponible!</p>
-              <p className="text-xs text-blue-200 mt-0.5">Actualiza para ver los últimos cambios.</p>
-            </div>
-            <button onClick={actualizar}
-              className="flex-shrink-0 bg-white text-feisen-azul text-xs font-bold px-3 py-1.5 rounded-xl hover:bg-blue-50 transition-colors">
-              Actualizar
+      {/* BANNER NUEVA VERSIÓN: espera a que la persona decida; no se recarga encima de lo que llena */}
+      {(hayActualizacion || confirmarActualizar) && (
+        <div className="fixed bottom-[calc(9.5rem_+_env(safe-area-inset-bottom,0px))] lg:bottom-6 left-4 right-4 lg:left-auto lg:right-6 z-50 lg:w-96">
+          <div role="status" className="bg-feisen-azul text-white rounded-xl shadow-lg pl-4 pr-2 py-2 flex flex-wrap items-center gap-x-3">
+            <p className="flex-1 min-w-[10rem] text-sm py-1">
+              {confirmarActualizar
+                ? 'Tienes algo sin guardar que se puede perder. ¿Actualizar ya?'
+                : <><b className="font-semibold">Hay una versión nueva.</b> Actualiza cuando termines.</>}
+            </p>
+            {confirmarActualizar && (
+              <button type="button" onClick={() => setConfirmarActualizar(false)}
+                className="min-h-[44px] px-3 text-sm font-semibold rounded-lg hover:bg-white/10">Esperar</button>
+            )}
+            <button type="button" onClick={confirmarActualizar ? actualizar : pedirActualizar}
+              className="min-h-[44px] px-3 ml-auto bg-white text-feisen-azul text-sm font-semibold rounded-lg hover:bg-blue-50">
+              {confirmarActualizar ? 'Actualizar ya' : 'Actualizar'}
             </button>
           </div>
         </div>

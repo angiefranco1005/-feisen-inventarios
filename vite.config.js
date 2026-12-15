@@ -6,7 +6,10 @@ export default defineConfig({
   plugins: [
     react(),
     VitePWA({
-      registerType: 'autoUpdate',
+      // 'prompt': la versión nueva se descarga y espera. Cuándo se aplica lo decide
+      // src/lib/actualizacion.js, que también registra el service worker (injectRegister: false)
+      registerType: 'prompt',
+      injectRegister: false,
       includeAssets: ['icons/*.png', 'icons/*.svg'],
       manifest: {
         name: 'Feisen ERP',

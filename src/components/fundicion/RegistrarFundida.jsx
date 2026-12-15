@@ -7,6 +7,8 @@ import { coincideBusqueda, sinTildes } from '../../utils/busqueda'
 import { EncabezadoPagina, useAviso } from '../shared/ui'
 import { Plus, X, XCircle, Clock, Users, Package, Flame, List } from '../shared/iconos'
 import { useUnaVez } from '../../hooks/useUnaVez'
+import { useBorrador } from '../../hooks/useBorrador'
+import AvisoBorrador from '../shared/AvisoBorrador'
 
 const FUND_BODEGA_ID = 'a0604489-2768-445b-8e68-e450ef8520ed'
 
@@ -317,8 +319,38 @@ export default function RegistrarFundida() {
     setObservaciones(''); setError(''); setHierroQuedo('')
   }
 
+  // Borrador automático (hooks/useBorrador.js). El hierro del inventario se vuelve a leer al guardar.
+  const personal = { horneros, vaceadores, auxiliares, pisadores, reparadores, picadores }
+  const borrador = useBorrador({
+    clave: 'fundida', descartable: !pendiente,
+    datos: { fecha, horaInicio, horaFin, horaCarga, ...personal, materiales, observaciones, hierroQuedo, pendiente },
+    hayDatos: !!pendiente || [horaInicio, horaFin, horaCarga, observaciones, hierroQuedo, ...Object.values(materiales), ...Object.values(personal).flat()].some(v => String(v ?? '').trim()),
+    alRecuperar: d => {
+      setFecha(d.fecha); setHoraInicio(d.horaInicio); setHoraFin(d.horaFin); setHoraCarga(d.horaCarga)
+      setHorneros(d.horneros); setVaceadores(d.vaceadores); setAuxiliares(d.auxiliares)
+      setPisadores(d.pisadores); setReparadores(d.reparadores); setPicadores(d.picadores)
+      setMateriales(m => ({ ...m, ...d.materiales })); setObservaciones(d.observaciones); setHierroQuedo(d.hierroQuedo)
+      setPendiente(d.pendiente)
+      return d.pendiente ? [`La fundida ${numFun(d.pendiente.numero)} ya quedó guardada; falta descontar los materiales. Toca “Reintentar descuento”.`] : []
+    },
+    alDescartar: limpiar,
+    // Completa = ya descontó el hierro y los materiales
+    yaGuardado: async id => {
+      const { data: f, error: e1 } = await supabase.from('fundidas').select('numero').eq('id', id).maybeSingle()
+      if (e1) throw e1
+      if (!f) return false
+      const { data, error: e2 } = await supabase.from('movimientos').select('id').eq('tipo', 'salida').eq('revertido', false)
+        .like('referencia', `%${numFun(f.numero)}`).limit(1)
+      if (e2) throw e2
+      return data.length > 0
+    },
+  })
+
+  const limpiarTodo = limpiar // dentro de handleSubmit, `limpiar` es otra cosa (limpia listas de nombres)
+
   // Al guardar con éxito: aviso corto con el número asignado y el formulario queda listo para la siguiente
   function registrada(numero) {
+    borrador.borrar()
     limpiar()
     setUltima(numero)
     setProximoNumero(numero + 1)
@@ -352,6 +384,11 @@ export default function RegistrarFundida() {
 
     setGuardando(true)
     try {
+      if (await borrador.yaQuedo()) {
+        borrador.borrar(); limpiarTodo(); cargarHierro()
+        avisar('Esa fundida ya había quedado guardada', { texto: 'Ver fundidas', alHacer: () => navigate('/fundidas') }, 8000)
+        return
+      }
       // Hierro: se vuelve a leer el inventario justo ahora (pudo entrar o salir algo mientras se llenaba)
       const antes = await hierroEnFundicion()
       setHierroSistema(antes)
@@ -390,7 +427,9 @@ export default function RegistrarFundida() {
         }
       }
 
+      const id = borrador.idParaGuardar()
       const payload = {
+        id,
         fecha,
         hora_inicio: horaInicio,
         hora_fin:    horaFin || null,
@@ -411,7 +450,10 @@ export default function RegistrarFundida() {
       payload.hierro_antes  = antes
       payload.hierro_quedo  = quedo
 
-      const { data, error: err } = await supabase
+      // ¿Un intento anterior la creó sin que llegara la respuesta? Se sigue con esa
+      const { data: previa, error: errPrevia } = await supabase.from('fundidas').select('numero').eq('id', id).maybeSingle()
+      if (errPrevia) { setError('Error al guardar: ' + errPrevia.message); return }
+      const { data, error: err } = previa ? { data: previa } : await supabase
         .from('fundidas')
         .insert(payload)
         .select('numero')
@@ -504,6 +546,8 @@ export default function RegistrarFundida() {
           <List size={15} /> Ver fundidas
         </button>
       </EncabezadoPagina>
+
+      <AvisoBorrador borrador={borrador} />
 
       {error && (
         <div ref={errorRef} role="alert" className="flex items-start gap-3 bg-feisen-rojo-suave border border-feisen-rojo/30 rounded-xl p-4">

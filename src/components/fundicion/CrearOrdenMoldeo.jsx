@@ -11,6 +11,8 @@ import {
 } from '../shared/iconos'
 import { EncabezadoPagina, Contador, PanelLateral } from '../shared/ui'
 import { descargarPlantillaMoldeo, leerPlantillaMoldeo } from '../../utils/plantillaMoldeo'
+import { useBorrador } from '../../hooks/useBorrador'
+import AvisoBorrador from '../shared/AvisoBorrador'
 import { cargarMoldeadores, nombreCanonico, fueraDeLista, sugerirMoldeadores } from '../../utils/moldeadores'
 
 function hoyCol() {
@@ -203,6 +205,44 @@ export default function CrearOrdenMoldeo() {
   const inputArchivo = useRef(null)
   const [proximoNumero,  setProximoNumero]  = useState(null)
   const [moldeadores,    setMoldeadores]    = useState([])   // lista de RRHH + EXTERNO
+  const [cargado,        setCargado]        = useState(false)
+
+  // Borrador automático: lo digitado vuelve si la app se recarga o se sale de la pantalla.
+  // `ordenCreada` también va: si la orden quedó a medias, al volver se completa esa y no se crea otra.
+  const borrador = useBorrador({
+    clave: 'moldeo-nueva', listo: cargado,
+    datos: { fecha, paso, cantidades, piezas: piezas.map(({ stock_actual, ...p }) => p), libreItem, libreCant, nueva, ordenCreada, plantillaCargada },
+    hayDatos: !exito && (piezas.length > 0 || Object.values(cantidades).some(c => Number(c) > 0) || !!libreItem || !!libreCant || !!nueva?.nombre || fecha !== hoyCol()),
+    alRecuperar: recuperarBorrador,
+    alDescartar: limpiar,
+    // Solo está completa si tiene sus piezas; si no, se recupera para terminarla
+    yaGuardado: async id => {
+      const { data, error } = await supabase.from('ordenes_moldeo_piezas').select('id').eq('orden_id', id).limit(1)
+      if (error) throw error
+      return data.length > 0
+    },
+  })
+
+  async function recuperarBorrador(d) {
+    // Las piezas que ya no están activas no se pueden moldear; el stock se consulta de nuevo
+    const activas = new Set(allItems.map(i => i.id))
+    const lista   = allItems.length ? d.piezas.filter(p => activas.has(p.item_id)) : d.piezas
+    const fuera   = d.piezas.filter(p => !lista.includes(p))
+    const maqs    = new Set(maquinas.map(m => m.id))
+    setFecha(d.fecha); setPaso(d.paso)
+    setCantidades(Object.fromEntries(Object.entries(d.cantidades).filter(([id]) => !maquinas.length || maqs.has(id))))
+    setPiezas(lista.map(p => ({ ...p, stock_actual: null })))
+    setLibreItem(d.libreItem); setLibreCant(d.libreCant); setNueva(d.nueva)
+    setOrdenCreada(d.ordenCreada); setPlantillaCargada(d.plantillaCargada)
+    const ids = [...new Set(lista.map(p => p.item_id))]
+    if (ids.length && fundBodegaId) {
+      supabase.from('stock').select('item_id, cantidad_actual').in('item_id', ids).eq('bodega_id', fundBodegaId).then(({ data }) => {
+        const hay = Object.fromEntries((data || []).map(s => [s.item_id, s.cantidad_actual ?? 0]))
+        setPiezas(prev => prev.map(p => p.stock_actual == null ? { ...p, stock_actual: hay[p.item_id] ?? null } : p))
+      })
+    }
+    return fuera.length ? [`Se quitaron piezas que ya no están activas: ${fuera.map(p => p.nombre).join(', ')}.`] : []
+  }
 
   useEffect(() => { cargar(); cargarMoldeadores().then(setMoldeadores) }, [])
 
@@ -221,6 +261,7 @@ export default function CrearOrdenMoldeo() {
         .select('id, nombre, peso_unitario').eq('bodega_id', bod.id).eq('activo', true).order('nombre')
       setAllItems(fi || [])
     }
+    setCargado(true)
   }
 
   function setCant(maqId, val) {
@@ -450,8 +491,12 @@ export default function CrearOrdenMoldeo() {
       let orden = ordenCreada
       if (!orden) {
         const tipo = hayMaquinas ? 'maquinas' : 'libre'
-        const { data, error: err1 } = await supabase.from('ordenes_moldeo')
-          .insert({ fecha, tipo, usuario_id: perfil.id })
+        const id = borrador.idParaGuardar()
+        // ¿Un intento anterior la creó sin que alcanzara a llegar la respuesta? Se sigue con esa
+        const { data: previa, error: errPrevia } = await supabase.from('ordenes_moldeo').select('id, numero').eq('id', id).maybeSingle()
+        if (errPrevia) throw errPrevia
+        const { data, error: err1 } = previa ? { data: previa } : await supabase.from('ordenes_moldeo')
+          .insert({ id, fecha, tipo, usuario_id: perfil.id })
           .select('id, numero').single()
         if (err1) throw err1
         orden = data
@@ -483,6 +528,7 @@ export default function CrearOrdenMoldeo() {
         )
         if (err2) throw err2
       }
+      borrador.borrar()
       setOrdenCreada(null)
       setExito({ numero: orden.numero })
     } catch (e) {
@@ -599,6 +645,8 @@ export default function CrearOrdenMoldeo() {
           Ver órdenes
         </Link>
       </EncabezadoPagina>
+
+      <AvisoBorrador borrador={borrador} />
 
       <Stepper paso={paso} onBack={irAtras} />
 

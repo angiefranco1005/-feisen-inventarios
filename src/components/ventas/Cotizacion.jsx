@@ -2,6 +2,8 @@ import { useCallback, useEffect, useMemo, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { supabase } from '../../lib/supabase'
 import Modal from '../shared/Modal'
+import { useBorrador } from '../../hooks/useBorrador'
+import AvisoBorrador from '../shared/AvisoBorrador'
 import { useAviso } from '../shared/ui'
 import { ArrowLeft, FileDown, Plus, Trash2, UserPlus, X } from '../shared/iconos'
 import {
@@ -32,7 +34,7 @@ function EditorCotizacion({ id }) {
   const [aviso, avisar] = useAviso()
   const { registra } = usePermisoVentas()
   const { terceros, recargar: recargarTerceros } = useTerceros()
-  const { precios, error: errorPrecios } = usePrecios()
+  const { precios, cargando: cargandoPrecios, error: errorPrecios } = usePrecios()
   const { productos } = useProductosErp()
   const [cot, setCot] = useState(null)
   const [cab, setCab] = useState({ fecha: hoy(), valida_hasta: sumarDias(hoy(), 15), tercero_id: null, nivel_precio: '', notas: '' })
@@ -98,6 +100,23 @@ function EditorCotizacion({ id }) {
     }))
   })
 
+  // Borrador automático (hooks/useBorrador.js): uno para la nueva y otro por cada cotización que se edita
+  const borrador = useBorrador({
+    clave: !editable ? null : nueva ? 'cotizacion-nueva' : `cotizacion-editar:${id}`,
+    listo: !cargando && !cargandoPrecios, base: cot?.updated_at || null,
+    datos: { cab, lineas },
+    hayDatos: cambiada && (!nueva || !!cab.tercero_id || !!cab.notas.trim() || !!cab.nivel_precio || lineas.some(l => l.of_producto_id)),
+    alRecuperar: d => {
+      setCab(d.cab); setLineas(d.lineas); setCambiada(true)
+      const otroPrecio = d.lineas.some(l => l.of_producto_id && l.precio_lista !== enLista(l, Number(d.cab.nivel_precio) || null))
+      return otroPrecio ? ['La lista de precios cambió desde tu borrador: revisa los precios antes de guardar.'] : []
+    },
+    alDescartar: () => {
+      if (!nueva) { cargar(); return }
+      setCab({ fecha: hoy(), valida_hasta: sumarDias(hoy(), 15), tercero_id: null, nivel_precio: '', notas: '' }); setLineas([lineaVacia()])
+    },
+  })
+
   const subtotal = l => subtotalLinea(leerCantidad(l.cantidad), leerPesos(l.precio), leerCantidad(l.descuento))
   const usadas = lineas.filter(l => l.of_producto_id)
   const total = usadas.reduce((s, l) => s + subtotal(l), 0)
@@ -131,7 +150,9 @@ function EditorCotizacion({ id }) {
     try { await fn() } catch (e) { setError(mensajeError(e)) } finally { setTrabajando(false) }
   }
   const alGuardar = () => accion(async () => {
+    borrador.idParaGuardar() // si la app se cierra mientras guarda, al volver se avisa que revise la lista
     const nuevoId = await guardar()
+    borrador.borrar()
     if (nueva) navigate(`/ventas/cotizaciones/${nuevoId}`, { replace: true })
     else { await cargar(); avisar('Cotización guardada') }
   })
@@ -171,6 +192,8 @@ function EditorCotizacion({ id }) {
           </div>
         )}
       </div>
+
+      <AvisoBorrador borrador={borrador} />
 
       <div className="bg-white border border-feisen-borde rounded-xl p-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-[minmax(0,1fr)_180px_160px_160px]">
         <div className="sm:col-span-2 lg:col-span-1">

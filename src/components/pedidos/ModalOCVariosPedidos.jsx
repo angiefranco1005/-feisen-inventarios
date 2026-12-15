@@ -6,6 +6,8 @@ import Alerta from '../shared/Alerta'
 import { exportarOrdenCompraPDF, calcularTotalesOC, IVA_TARIFA } from '../../utils/exportOrdenCompraPDF'
 import { FileDown, Loader2, Search } from '../shared/iconos'
 import { siguienteNumero } from '../../utils/siguienteNumero'
+import { useBorrador } from '../../hooks/useBorrador'
+import AvisoBorrador from '../shared/AvisoBorrador'
 import FechaLlegada from './FechaLlegada'
 import SelectorProveedorOC, { useProveedorOC, faltaProveedor, resolverProveedor } from './SelectorProveedorOC'
 
@@ -31,6 +33,7 @@ export default function ModalOCVariosPedidos({ pedidos, coberturaPorItem, onCerr
   const [observaciones, setObservaciones] = useState('')
   const [fechaLlegada,  setFechaLlegada]  = useState('')
   const [cargando,      setCargando]      = useState(true)
+  const [selIni, setSelIni] = useState(null) // como venía al abrir
   const [guardando,     setGuardando]     = useState(false)
   const [msg,           setMsg]           = useState(null)
 
@@ -59,7 +62,8 @@ export default function ModalOCVariosPedidos({ pedidos, coberturaPorItem, onCerr
       ])
       setProveedores(provs || [])
       const precio = Object.fromEntries((itemsData || []).map(i => [i.id, i.precio_costo || 0]))
-      setSeleccion(Object.fromEntries(ls.map(l => [l.it.id, { incluir: false, cantidad: l.falta, precio: precio[l.it.item_id] || 0 }])))
+      const sel = Object.fromEntries(ls.map(l => [l.it.id, { incluir: false, cantidad: l.falta, precio: precio[l.it.item_id] || 0 }]))
+      setSeleccion(sel); setSelIni(sel)
       setCargando(false)
     }
     cargar()
@@ -76,6 +80,30 @@ export default function ModalOCVariosPedidos({ pedidos, coberturaPorItem, onCerr
     incluidas.forEach(l => m.set(l.pedido.id, l.pedido))
     return [...m.values()].sort((a, b) => a.numero.localeCompare(b.numero))
   }, [incluidas])
+  // Borrador automático (hooks/useBorrador.js). Lo que falta por comprar se calcula de nuevo al abrir y al guardar.
+  const borrador = useBorrador({
+    clave: 'oc-varios', listo: !cargando,
+    datos: { prov: { proveedorId: prov.proveedorId, texto: prov.texto, nuevo: prov.nuevo, np: prov.np }, observaciones, fechaLlegada, seleccion },
+    hayDatos: !!selIni && (JSON.stringify(seleccion) !== JSON.stringify(selIni) || !!observaciones.trim() || !!prov.texto.trim() || prov.nuevo || fechaLlegada !== ('')),
+    alRecuperar: d => {
+      ponerProveedor(d.prov); setObservaciones(d.observaciones); setFechaLlegada(d.fechaLlegada)
+      // Solo las líneas que todavía existen (si el pedido se editó, tienen otro id)
+      setSeleccion(p => Object.fromEntries(Object.entries(p).map(([k, v]) => [k, d.seleccion[k] || v])))
+      return Object.entries(d.seleccion).some(([k, v]) => v.incluir && !seleccion[k]) ? ['Un pedido cambió desde tu borrador: revisa los productos marcados.'] : []
+    },
+    alDescartar: () => {
+      ponerProveedor({ proveedorId: '', texto: '', nuevo: false, np: { nombre: '', nit: '', contacto: '', telefono: '' } })
+      setObservaciones(''); setFechaLlegada(''); setSeleccion(selIni)
+    },
+    // Completa = ya tiene sus productos
+    yaGuardado: async id => {
+      const { data, error } = await supabase.from('orden_compra_items').select('id').eq('orden_compra_id', id).limit(1)
+      if (error) throw error
+      return data.length > 0
+    },
+  })
+  function ponerProveedor(p) { prov.setProveedorId(p.proveedorId); prov.setTexto(p.texto); prov.setNuevo(p.nuevo); prov.setNp(p.np) }
+
   const totales = useMemo(() => calcularTotalesOC(
     incluidas.reduce((s, l) => s + (parseFloat(seleccion[l.it.id]?.cantidad) || 0) * (parseFloat(seleccion[l.it.id]?.precio) || 0), 0)
   ), [incluidas, seleccion])
@@ -121,9 +149,19 @@ export default function ModalOCVariosPedidos({ pedidos, coberturaPorItem, onCerr
     setGuardando(true)
     try {
       const provInfo = await resolverProveedor(prov, proveedores)
-      const numero = await siguienteNumero('ordenes_compra', 'OC')
-      const { data: orden, error: eOrden } = await supabase.from('ordenes_compra').insert({
-        numero, pedido_id: pedidosIncluidos.length === 1 ? pedidosIncluidos[0].id : null,
+      if (prov.nuevo && provInfo) { // ya quedó creado: si algo falla después, al reintentar no se repite
+        setProveedores(p => [...p, provInfo])
+        prov.setNuevo(false); prov.setProveedorId(provInfo.id); prov.setTexto(provInfo.nombre)
+      }
+      const id = borrador.idParaGuardar()
+      // ¿Un intento anterior alcanzó a crear la orden? Se termina esa, no se crea otra
+      const { data: previa, error: ePrevia } = await supabase.from('ordenes_compra').select('*').eq('id', id).maybeSingle()
+      if (ePrevia) throw ePrevia
+      const { data: yaItems, error: eYa } = previa ? await supabase.from('orden_compra_items').select('*').eq('orden_compra_id', id) : { data: [] }
+      if (eYa) throw eYa
+      const numero = previa?.numero || await siguienteNumero('ordenes_compra', 'OC')
+      const { data: orden, error: eOrden } = previa ? { data: previa } : await supabase.from('ordenes_compra').insert({
+        id, numero, pedido_id: pedidosIncluidos.length === 1 ? pedidosIncluidos[0].id : null,
         proveedor_id: provInfo?.id,
         fecha: new Date().toISOString().slice(0, 10),
         razon_social: 'Feisen S.A.S.', ciudad: 'Soacha', observaciones: observaciones.trim() || null,
@@ -131,7 +169,7 @@ export default function ModalOCVariosPedidos({ pedidos, coberturaPorItem, onCerr
       }).select().single()
       if (eOrden) throw eOrden
 
-      const itemsPayload = incluidas.map(l => ({
+      const itemsPayload = yaItems.length ? yaItems : incluidas.map(l => ({
         orden_compra_id: orden.id,
         pedido_item_id:  l.it.id,
         descripcion:     l.it.descripcion,
@@ -139,7 +177,7 @@ export default function ModalOCVariosPedidos({ pedidos, coberturaPorItem, onCerr
         cantidad:        parseFloat(seleccion[l.it.id].cantidad),
         precio_unitario: parseFloat(seleccion[l.it.id].precio) || 0,
       }))
-      const { error: eItems } = await supabase.from('orden_compra_items').insert(itemsPayload)
+      const { error: eItems } = yaItems.length ? {} : await supabase.from('orden_compra_items').insert(itemsPayload)
       if (eItems) throw eItems
 
       const numPed = Object.fromEntries(incluidas.map(l => [l.it.id, l.pedido.numero]))
@@ -165,6 +203,7 @@ export default function ModalOCVariosPedidos({ pedidos, coberturaPorItem, onCerr
           detalle: `${numero} generada${otros.length ? ` (junto con ${otros.join(', ')})` : ''}${fechaLlegada ? ` · llega ~${fechaLlegada}` : ''}`,
         })
       }
+      borrador.borrar()
       onGuardado(fallidos.length
         ? { tipo: 'alerta', texto: `${numero} generada, pero ${fallidos.join(', ')} no se actualizó. Márcalo a mano como En camino.` }
         : { tipo: 'exito', texto: `${numero} generada para ${textoPedidos}` })
@@ -182,6 +221,7 @@ export default function ModalOCVariosPedidos({ pedidos, coberturaPorItem, onCerr
         <p className="text-sm text-feisen-texto-2 py-6 text-center">No hay pedidos con productos por comprar.</p>
       ) : (
         <div className="space-y-5">
+          <AvisoBorrador borrador={borrador} />
           {msg && <Alerta tipo={msg.tipo} mensaje={msg.texto} />}
 
           <div>

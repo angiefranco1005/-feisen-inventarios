@@ -12,6 +12,8 @@ import FirmaCanvas from '../shared/FirmaCanvas'
 import { fetchAllPages } from '../../utils/fetchAllPages'
 import { coincideBusqueda } from '../../utils/busqueda'
 import { EncabezadoPagina, ChipBodega, Segmentado, Contador, useAviso, useAtajoBuscar } from '../shared/ui'
+import { useBorrador, esYaGuardado, leerBorrador } from '../../hooks/useBorrador'
+import AvisoBorrador from '../shared/AvisoBorrador'
 import { useUnaVez } from '../../hooks/useUnaVez'
 
 const cant = n => Number(n ?? 0).toLocaleString('es-CO', { maximumFractionDigits: 3 })
@@ -248,7 +250,9 @@ export default function RegistrarMovimientoAlmacenista() {
 
   const HOY_COL = new Date().toLocaleDateString('en-CA') // YYYY-MM-DD en hora local
 
-  const tipoInicial = searchParams.get('tipo') === 'entrada' ? 'entrada' : 'salida'
+  // Sin ?tipo= en la dirección: si solo quedó una entrada a medias, se abre en Entrada
+  const tipoInicial = searchParams.get('tipo') === 'entrada' ? 'entrada'
+    : !searchParams.get('tipo') && leerBorrador(perfil?.id, 'movimiento-entrada') && !leerBorrador(perfil?.id, 'movimiento-salida') ? 'entrada' : 'salida'
   const [tipo,        setTipo]        = useState(tipoInicial)
   const [tipoEntrada, setTipoEntrada] = useState('compra')    // 'compra' | 'produccion'
   const [tipoSalida,  setTipoSalida]  = useState('externa')   // 'externa' | 'interna'
@@ -458,6 +462,75 @@ export default function RegistrarMovimientoAlmacenista() {
     cargar()
   }, [])
 
+  // ── Borrador automático: uno para la salida y otro para la entrada ──
+  // En la vista previa de administrador no aplica: la bodega se cambia a mano.
+  const conBorrador = !esAdminEnPreview && !!bodega
+  const existeMovimiento = async id => {
+    const { data, error: err } = await supabase.from('movimientos').select('id').eq('id', id).limit(1)
+    if (err) throw err
+    if (data.length) return true
+    const { data: trf, error: errT } = await supabase.from('transferencias_pendientes').select('id').eq('id', id).limit(1)
+    if (errT) throw errT
+    return trf.length > 0
+  }
+  // Solo vuelven los productos que siguen activos; las existencias se consultan de nuevo
+  const lineasVigentes = (lista, poner) => {
+    const vigentes = lista.filter(l => items.some(i => i.id === l.item_id))
+    poner(vigentes)
+    const fuera = lista.filter(l => !vigentes.includes(l)).map(l => l.item_nombre)
+    return fuera.length ? [`Se quitaron productos que ya no están activos: ${fuera.join(', ')}.`] : []
+  }
+  const borradorSalida = useBorrador({
+    clave: conBorrador ? 'movimiento-salida' : null, listo: !cargando, base: bodega?.id,
+    datos: { sProductos, paquetesAgregados, receptor, notas, destinoBodegaId, numeroOF, tipoSalida, tipoSalidaMec, numeroOrden, colaborador, destinoMec, fechaMov },
+    hayDatos: !!(sProductos.length || receptor.trim() || notas.trim() || numeroOF.trim() || numeroOrden.trim() || colaborador.trim()),
+    sinGuardar: [firmaDataUrl && 'la firma del responsable', firmaReceptorUrl && 'la firma de quien recibe'],
+    alRecuperar: d => {
+      setReceptor(d.receptor); setNotas(d.notas); setDestinoBodegaId(d.destinoBodegaId); setNumeroOF(d.numeroOF)
+      setTipoSalida(d.tipoSalida); setTipoSalidaMec(d.tipoSalidaMec); setNumeroOrden(d.numeroOrden)
+      setColaborador(d.colaborador); setDestinoMec(d.destinoMec); setPaquetesAgregados(d.paquetesAgregados)
+      if (tipo === 'salida') setFechaMov(d.fechaMov)
+      return lineasVigentes(d.sProductos, setSProductos)
+    },
+    alDescartar: limpiarSalida,
+    yaGuardado: existeMovimiento,
+  })
+  const borradorEntrada = useBorrador({
+    clave: conBorrador ? 'movimiento-entrada' : null, listo: !cargando, base: bodega?.id,
+    datos: { productos, proveedor, colada, pedidoId, tipoEntrada, fechaMov },
+    hayDatos: !!(productos.length || proveedor.trim() || colada.trim() || pedidoId),
+    sinGuardar: [firmaEntradaUrl && 'la firma'],
+    alRecuperar: d => {
+      setProveedor(d.proveedor); setColada(d.colada); setTipoEntrada(d.tipoEntrada)
+      if (tipo === 'entrada') setFechaMov(d.fechaMov)
+      const pedidoVigente = !d.pedidoId || pedidos.some(p => p.id === d.pedidoId)
+      setPedidoId(pedidoVigente ? d.pedidoId : '')
+      return [...(pedidoVigente ? [] : ['El pedido que habías elegido ya se recibió o se cerró: revisa que esta entrada no esté ya registrada.']),
+        ...lineasVigentes(d.productos, setProductos)]
+    },
+    alDescartar: limpiarEntrada,
+    yaGuardado: existeMovimiento,
+  })
+  function limpiarEntrada() {
+    setProveedor(''); setColada(''); setProductos([]); setPedidoId('')
+    setFechaMov(HOY_COL); setFirmaEntradaUrl(null); setFormKey(k => k + 1)
+  }
+  function limpiarSalida() {
+    setSProductos([]); setReceptor(''); setNotas(''); setDestinoBodegaId(''); setNumeroOF('')
+    setFirmaDataUrl(null); setFirmaReceptorUrl(null); setNumeroOrden(''); setColaborador('')
+    setTipoSalidaMec('externa'); setDestinoMec('')
+    setFechaMov(HOY_COL); setFormKey(k => k + 1)
+  }
+  // Un intento anterior sí alcanzó a guardar (se perdió la respuesta): no se repite
+  function yaHabiaQuedado(borrador, limpiar) {
+    borrador.borrar(); limpiar()
+    avisar('Ya había quedado guardado en el intento anterior', verEnHistorial, 8000)
+    window.scrollTo({ top: 0, behavior: 'smooth' })
+    cargarStock(bodega.id)
+  }
+  // La primera línea lleva el id del borrador; así la base rechaza un guardado repetido
+  const conId = (filas, id) => filas.map((f, i) => ({ ...f, id: i ? crypto.randomUUID() : id }))
+
   async function cargarStock(bodegaId) {
     const { data } = await fetchAllPages((d, h) => supabase.from('stock')
       .select('item_id, cantidad_actual').eq('bodega_id', bodegaId).order('item_id').range(d, h))
@@ -621,6 +694,7 @@ export default function RegistrarMovimientoAlmacenista() {
 
     const agrupados = agruparProductos(productos)
     if (agrupados.length === 0) { setError('Agrega al menos un producto con cantidad.'); return }
+    if (await borradorEntrada.yaQuedo()) { yaHabiaQuedado(borradorEntrada, limpiarEntrada); return }
 
     setGuardando(true)
     try {
@@ -646,20 +720,16 @@ export default function RegistrarMovimientoAlmacenista() {
         foto_remision_url: firmaEntrada, destino: null,
         numero_of: null, serial_motor: null, motivo: null, cliente: null,
       }))
-      const { error: err } = await supabase.from('movimientos').insert(payloads)
+      const { error: err } = await supabase.from('movimientos').insert(conId(payloads, borradorEntrada.idParaGuardar()))
+      if (esYaGuardado(err)) { yaHabiaQuedado(borradorEntrada, limpiarEntrada); return }
       if (err) { setError('Error al guardar: ' + err.message); return }
+      borradorEntrada.borrar()
       if (esCompra) guardarSugerencia('feisen_proveedores', proveedor.trim())
       // Con pedido asociado, la entrada también deja el pedido recibido; así nadie lo vuelve a
       // recibir en Pedidos con "Crear entrada" y la compra no se suma dos veces (14/12/2026).
       const avisoPedido = (esCompra && pedidoId) ? await recibirPedidoDesdeEntrada(pedidoId, agrupados, numero) : ''
       // Resetear formulario inmediatamente
-      setProveedor('')
-      setColada('')
-      setProductos([])
-      setPedidoId('')
-      setFechaMov(HOY_COL)
-      setFirmaEntradaUrl(null)
-      setFormKey(k => k + 1)
+      limpiarEntrada()
       avisar(`Entrada ${numero} registrada${avisoPedido ? ` · ${avisoPedido}` : ''}`, verEnHistorial)
       window.scrollTo({ top: 0, behavior: 'smooth' })
       cargarStock(bodega.id)
@@ -690,6 +760,7 @@ export default function RegistrarMovimientoAlmacenista() {
 
     const agrupados = agruparProductos(sProductos)
     if (agrupados.length === 0) { setError('Agrega al menos un producto con cantidad.'); return }
+    if (await borradorSalida.yaQuedo()) { yaHabiaQuedado(borradorSalida, limpiarSalida); return }
 
     // La materia prima de Fundición no es transferencia interna: se descuenta sola al registrar la fundida
     // (decisión de Angie, 11/11/2026). La base de datos también lo bloquea (trigger trg_bloquear_mp_fundicion).
@@ -734,6 +805,7 @@ export default function RegistrarMovimientoAlmacenista() {
         }))
 
         const { error: errTrf } = await supabase.from('transferencias_pendientes').insert({
+          id:                borradorSalida.idParaGuardar(),
           numero:            numeroTrf,
           estado:            'pendiente',
           origen_bodega_id:  bodega.id,
@@ -743,7 +815,9 @@ export default function RegistrarMovimientoAlmacenista() {
           notas:             notas.trim() || null,
           fecha_movimiento:  fechaMov || null,
         })
+        if (esYaGuardado(errTrf)) { yaHabiaQuedado(borradorSalida, limpiarSalida); return }
         if (errTrf) { setError('Error al registrar transferencia: ' + errTrf.message); return }
+        borradorSalida.borrar()
 
         setSProductos([])
         setNotas('')
@@ -839,8 +913,10 @@ export default function RegistrarMovimientoAlmacenista() {
         fecha_movimiento:      fechaMov || null,
         proveedor: null, pedido_id: null, serial_motor: null, motivo: null,
       }))
-      const { error: err } = await supabase.from('movimientos').insert(payloads)
+      const { error: err } = await supabase.from('movimientos').insert(conId(payloads, borradorSalida.idParaGuardar()))
+      if (esYaGuardado(err)) { yaHabiaQuedado(borradorSalida, limpiarSalida); return }
       if (err) { setError('Error al guardar: ' + err.message); return }
+      borradorSalida.borrar()
 
       // Crear la entrada pareada en la bodega destino — el trigger de stock
       // solo acredita bodega_destino_id cuando tipo='entrada'; un movimiento
@@ -865,24 +941,13 @@ export default function RegistrarMovimientoAlmacenista() {
           destino: null, numero_of: null,
         }))
         const { error: errEnt } = await supabase.from('movimientos').insert(payloadsEntrada)
-        if (errEnt) { setError(`Salida creada (${numero}), pero error al crear la entrada en ${destPareadoNombre}: ` + errEnt.message); return }
+        // La salida ya quedó: el formulario se limpia para que no se registre dos veces
+        if (errEnt) { limpiarSalida(); setError(`Salida creada (${numero}), pero error al crear la entrada en ${destPareadoNombre}: ` + errEnt.message); return }
       }
 
       if (!esInterna && !esMecanizados) guardarSugerencia('feisen_receptores', receptor.trim())
       // Resetear formulario inmediatamente
-      setSProductos([])
-      setReceptor('')
-      setNotas('')
-      setDestinoBodegaId('')
-      setNumeroOF('')
-      setFirmaDataUrl(null)
-      setFirmaReceptorUrl(null)
-      setNumeroOrden('')
-      setColaborador('')
-      setTipoSalidaMec('externa')
-      setDestinoMec('')
-      setFechaMov(HOY_COL)
-      setFormKey(k => k + 1)
+      limpiarSalida()
       avisar(`Salida ${numero} registrada`, verEnHistorial)
       window.scrollTo({ top: 0, behavior: 'smooth' })
       cargarStock(bodega.id)
@@ -983,6 +1048,7 @@ export default function RegistrarMovimientoAlmacenista() {
         {fechaMov !== HOY_COL && <button type="button" onClick={() => setFechaMov(HOY_COL)} className="text-feisen-azul font-medium text-sm">Hoy</button>}
       </div>
 
+      <AvisoBorrador key={tipo} borrador={tipo === 'salida' ? borradorSalida : borradorEntrada} />
       {error && <Alerta tipo="error" mensaje={error} />}
       {avisoSinEntrada.length > 0 && (
         <Alerta tipo="alerta" mensaje={`Salida registrada, pero sin entrada en ${avisoSinEntrada[0].d}: ${avisoSinEntrada.map(a => a.n).join(', ')} no existe(n) en su catálogo, así que su stock allá no se actualizó.`} />

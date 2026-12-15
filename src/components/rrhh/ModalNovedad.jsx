@@ -4,6 +4,8 @@ import { siguienteNumero } from '../../utils/siguienteNumero'
 import Modal from '../shared/Modal'
 import Alerta from '../shared/Alerta'
 import { Paperclip, FileText, ExternalLink, Trash2, X, AlertTriangle } from '../shared/iconos'
+import { useBorrador } from '../../hooks/useBorrador'
+import AvisoBorrador from '../shared/AvisoBorrador'
 import * as E from './estilos'
 import {
   BUCKET_RRHH, TIPOS_NOVEDAD, nombreCompleto, formatoFecha, hoyISO,
@@ -54,6 +56,23 @@ export default function ModalNovedad({ novedad, empleados, empleadoFijo, fechaIn
     supabase.from('novedad_soportes').select('*').eq('novedad_id', novedad.id).order('created_at')
       .then(({ data }) => setSoportes(data || []))
   }, [novedad?.id])
+
+  // Borrador automático (hooks/useBorrador.js), solo al registrar una nueva. El diagnóstico es dato de
+  // salud: no se deja guardado en el equipo, se pide de nuevo.
+  const [original] = useState(() => JSON.stringify(form))
+  const borrador = useBorrador({
+    clave: novedad ? null : `novedad-nueva${empleadoFijo ? `:${empleadoFijo}` : ''}`,
+    datos: { form: { ...form, diagnostico: '' }, diasManual },
+    hayDatos: JSON.stringify(form) !== original || pendientes.length > 0,
+    sinGuardar: [form.diagnostico.trim() && 'el diagnóstico', pendientes.length > 0 && 'los soportes adjuntos'],
+    alRecuperar: d => { setForm(f => ({ ...f, ...d.form })); setDiasManual(d.diasManual) },
+    alDescartar: () => { setForm(JSON.parse(original)); setDiasManual(false); setPendientes([]); setMsg(null) },
+    yaGuardado: async id => {
+      const { data, error } = await supabase.from('novedades').select('id').eq('id', id).limit(1)
+      if (error) throw error
+      return data.length > 0
+    },
+  })
 
   const tipo = TIPOS_NOVEDAD[form.tipo]
   const emp = empleados.find(e => e.id === form.empleado_id)
@@ -118,16 +137,18 @@ export default function ModalNovedad({ novedad, empleados, empleadoFijo, fechaIn
       observaciones: form.observaciones.trim() || null,
     }
     try {
+      if (!novedad && await borrador.yaQuedo()) { borrador.borrar(); setGuardando(false); onGuardado({ aviso: 'Esa novedad ya había quedado guardada. Ábrela si falta adjuntar un soporte.' }); return }
       let id = novedad?.id
       if (id) {
         const { error } = await supabase.from('novedades').update(fila).eq('id', id)
         if (error) throw error
       } else {
         const codigo = await siguienteNumero('novedades', 'NOV', 'codigo')
-        const { data, error } = await supabase.from('novedades').insert({ ...fila, codigo, creado_por: perfilId }).select('id').single()
+        const { data, error } = await supabase.from('novedades').insert({ id: borrador.idParaGuardar(), ...fila, codigo, creado_por: perfilId }).select('id').single()
         if (error) throw error
         id = data.id
       }
+      borrador.borrar()
       try {
         await subirPendientes(id)
       } catch (errArch) {
@@ -168,6 +189,7 @@ export default function ModalNovedad({ novedad, empleados, empleadoFijo, fechaIn
   return (
     <Modal titulo={titulo} onCerrar={onCerrar}>
       <form onSubmit={guardar} className="space-y-4">
+        <AvisoBorrador borrador={borrador} />
         {msg && <Alerta tipo={msg.tipo} mensaje={msg.texto} />}
 
         {/* Tipo de novedad */}

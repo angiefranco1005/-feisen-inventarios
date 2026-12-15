@@ -6,6 +6,8 @@ import { fetchAllPages } from '../../../utils/fetchAllPages'
 import Spinner from '../../shared/Spinner'
 import Alerta from '../../shared/Alerta'
 import { Plus, X, Search, Shirt, ChevronRight } from '../../shared/iconos'
+import { useBorrador } from '../../../hooks/useBorrador'
+import AvisoBorrador, { RetomarBorrador } from '../../shared/AvisoBorrador'
 import * as E from '../estilos'
 import { nombreCompleto, formatoPesos, formatoFecha, hoyISO } from '../catalogosRRHH'
 import { esBodegaAdministracion, esCategoriaDotacion, numeroSalida } from './dotacion'
@@ -70,6 +72,23 @@ export default function EntregasDotacion() {
       || (e.dotacion_entrega_items || []).some(l => l.descripcion.toLowerCase().includes(q))
   })
 
+  // Borrador automático (hooks/useBorrador.js)
+  const borrador = useBorrador({
+    clave: nueva ? 'dotacion-nueva' : null, listo: !cargando, datos: form,
+    hayDatos: !!form.empleado_id || !!form.observaciones.trim() || form.lineas.some(l => l.item_id),
+    alRecuperar: d => {
+      const lineas = d.lineas.filter(l => !l.item_id || itemPorId.has(l.item_id))
+      setForm({ ...d, lineas: lineas.length ? lineas : [LINEA_VACIA()] })
+      return lineas.length < d.lineas.length ? ['Se quitaron productos que ya no están activos.'] : []
+    },
+    alDescartar: () => setForm(FORM_VACIO()),
+    yaGuardado: async id => {
+      const { data, error } = await supabase.from('dotacion_entrega_items').select('id').eq('entrega_id', id).limit(1)
+      if (error) throw error
+      return data.length > 0
+    },
+  })
+
   const setLinea = (i, cambios) => setForm(f => ({ ...f, lineas: f.lineas.map((l, j) => (j === i ? { ...l, ...cambios } : l)) }))
   function elegirItem(i, itemId) {
     const it = itemPorId.get(itemId)
@@ -83,11 +102,21 @@ export default function EntregasDotacion() {
     const emp = empPorId.get(form.empleado_id)
     if (!emp) { setMsg({ tipo: 'error', texto: 'Escoge el trabajador.' }); return }
     if (!lineasValidas.length) { setMsg({ tipo: 'error', texto: 'Agrega al menos un producto con cantidad.' }); return }
+    if (await borrador.yaQuedo()) {
+      borrador.borrar(); setNueva(false); setForm(FORM_VACIO()); setMsg({ tipo: 'exito', texto: 'Esa entrega ya había quedado registrada.' }); cargar(); return
+    }
+    // ¿Un intento anterior ya hizo la salida de inventario? No se repite, solo se completa el registro
+    const id = borrador.idParaGuardar()
+    const [{ data: salidaPrevia, error: e1 }, { data: entregaPrevia, error: e2 }] = await Promise.all([
+      supabase.from('movimientos').select('numero').eq('id', id).maybeSingle(),
+      supabase.from('dotacion_entregas').select('id').eq('id', id).maybeSingle(),
+    ])
+    if (e1 || e2) { setMsg({ tipo: 'error', texto: (e1 || e2).message }); return }
     // Misma referencia en dos líneas: se suma para revisar el stock
     const porItem = new Map()
     for (const l of lineasValidas) porItem.set(l.item_id, (porItem.get(l.item_id) || 0) + num(l.cantidad))
-    for (const [id, cant] of porItem) {
-      const it = itemPorId.get(id)
+    if (!salidaPrevia) for (const [itemId, cant] of porItem) {
+      const it = itemPorId.get(itemId)
       if (cant > it.stock) { setMsg({ tipo: 'error', texto: `No hay suficiente "${it.nombre}": hay ${it.stock} y se van a entregar ${cant}.` }); return }
     }
     if (form.asume_costo && lineasValidas.some(l => !num(l.valor_unitario))) {
@@ -95,11 +124,11 @@ export default function EntregasDotacion() {
     }
     setGuardando(true)
     try {
-      const numero = await numeroSalida(perfil)
+      const numero = salidaPrevia?.numero || await numeroSalida(perfil)
       const nombre = nombreCompleto(emp)
       // 1. Salida de inventario (el trigger descuenta el stock de la bodega)
-      const { error: errMov } = await supabase.from('movimientos').insert(lineasValidas.map(l => ({
-        numero, tipo: 'salida', item_id: l.item_id,
+      const { error: errMov } = salidaPrevia ? {} : await supabase.from('movimientos').insert(lineasValidas.map((l, i) => ({
+        id: i ? crypto.randomUUID() : id, numero, tipo: 'salida', item_id: l.item_id,
         bodega_origen_id: bodega.id, bodega_destino_id: null,
         cantidad: num(l.cantidad),
         precio_costo_snapshot: num(itemPorId.get(l.item_id)?.precio_costo),
@@ -110,7 +139,8 @@ export default function EntregasDotacion() {
       })))
       if (errMov) throw new Error(`No se pudo hacer la salida de inventario: ${errMov.message}`)
       // 2. Registro de la entrega
-      const { data: ent, error: errEnt } = await supabase.from('dotacion_entregas').insert({
+      const { data: ent, error: errEnt } = entregaPrevia ? { data: entregaPrevia } : await supabase.from('dotacion_entregas').insert({
+        id,
         empleado_id: emp.id, fecha_entrega: form.fecha_entrega, asume_costo: form.asume_costo,
         numero_salida: numero, total: Math.round(total * 100) / 100,
         observaciones: form.observaciones.trim() || null, creado_por: perfil.id,
@@ -121,6 +151,7 @@ export default function EntregasDotacion() {
         return { entrega_id: ent.id, item_id: l.item_id, descripcion: it.nombre, talla: it.talla || null, cantidad: num(l.cantidad), valor_unitario: num(l.valor_unitario) }
       }))
       if (errIt) throw new Error(`La entrega quedó registrada, pero no el detalle de productos: ${errIt.message}`)
+      borrador.borrar()
       setMsg({ tipo: 'exito', texto: `Dotación entregada a ${nombre} (salida ${numero}).${form.asume_costo ? ` Se descuenta ${formatoPesos(total)} en su nómina de esa quincena.` : ''}` })
       setNueva(false); setForm(FORM_VACIO())
       cargar()
@@ -147,6 +178,7 @@ export default function EntregasDotacion() {
       </div>
 
       {msg && <Alerta tipo={msg.tipo} mensaje={msg.texto} />}
+      {bodega && <RetomarBorrador prefijo="dotacion-nueva" abierto={nueva} texto={() => 'Entrega de dotación sin terminar'} onAbrir={() => { setForm(FORM_VACIO()); setMsg(null); setNueva(true) }} />}
       {!bodega && <Alerta tipo="error" mensaje="No encuentro la bodega de Administración entre tus bodegas. Pide que te la asignen en Configuración → Usuarios." />}
 
       {nueva && (
@@ -156,6 +188,7 @@ export default function EntregasDotacion() {
             <button type="button" onClick={() => setNueva(false)} className="p-1 text-feisen-gris-medio hover:text-feisen-texto"><X size={18} /></button>
           </div>
           <div className="px-5 py-4 space-y-4">
+            <AvisoBorrador borrador={borrador} />
             <div className="grid sm:grid-cols-[1fr_11rem] gap-3">
               <div>
                 <label className={E.labelForm}>Trabajador *</label>

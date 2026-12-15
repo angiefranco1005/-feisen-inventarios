@@ -4,6 +4,8 @@ import { supabase } from '../../lib/supabase'
 import { useAuth } from '../../contexts/AuthContext'
 import Spinner from '../shared/Spinner'
 import Modal from '../shared/Modal'
+import { useBorrador, esYaGuardado } from '../../hooks/useBorrador'
+import AvisoBorrador, { RetomarBorrador } from '../shared/AvisoBorrador'
 import Alerta from '../shared/Alerta'
 import { useNavigate } from 'react-router-dom'
 import { Plus, ShoppingCart, Truck, CheckCircle, Search, RefreshCw, PackageOpen, Download, Lock, ClipboardList, PackageCheck, MoreHorizontal, FileText } from '../shared/iconos'
@@ -581,14 +583,73 @@ export default function ListaPedidos() {
 
   useEffect(() => { cargar() }, [])
 
+  // ── Borradores automáticos (hooks/useBorrador.js): pedido nuevo, edición y recepción ──
+  const [claveNuevo, setClaveNuevo] = useState('pedido-nuevo')
+  const [itemsIni,   setItemsIni]   = useState([{ ...ITEM0 }]) // lo que venía puesto al abrir (no cuenta como digitado)
+  const inactivos = lista => productos.length ? lista.filter(i => i.item_id && !productos.some(p => p.id === i.item_id)) : []
+  const avisoInactivos = l => l.length ? [`Ya no están en el catálogo y se quitaron: ${l.map(i => i.descripcion).join(', ')}.`] : []
+  const borradorNuevo = useBorrador({
+    clave: modalNuevo ? claveNuevo : null, listo: !cargando,
+    datos: { items, obs, prioridad, fotoMuestra, areaNuevo },
+    hayDatos: JSON.stringify(items) !== JSON.stringify(itemsIni) || !!fotoMuestra || obs !== (claveNuevo === 'pedido-nuevo' ? '' : location.state?.obs || ''),
+    alRecuperar: d => {
+      const fuera = inactivos(d.items), quedan = d.items.filter(i => !fuera.includes(i))
+      setItems(quedan.length ? quedan : [{ ...ITEM0 }]); setObs(d.obs); setPrioridad(d.prioridad); setFotoMuestra(d.fotoMuestra); setAreaNuevo(d.areaNuevo)
+      return avisoInactivos(fuera)
+    },
+    alDescartar: () => { setItems(itemsIni); setObs(''); setPrioridad('normal'); setFotoMuestra(''); setAreaNuevo('') },
+    yaGuardado: async id => {
+      const { data, error } = await supabase.from('pedido_items').select('id').eq('pedido_id', id).limit(1)
+      if (error) throw error
+      return data.length > 0
+    },
+  })
+  const itemsDe = pedido => (pedido?.pedido_items || []).map(it => ({ descripcion: it.descripcion, cantidad: String(it.cantidad), unidad: it.unidad, item_id: it.item_id || null }))
+  const originalEdit = modalEditar && JSON.stringify([itemsDe(modalEditar), modalEditar.observaciones || '', modalEditar.prioridad || 'normal', modalEditar.area || '', modalEditar.foto_muestra_url || ''])
+  const borradorEdit = useBorrador({
+    clave: modalEditar ? `pedido-editar:${modalEditar.id}` : null, listo: !cargando, base: originalEdit,
+    datos: { itemsEdit, obsEdit, prioridadEdit, areaEdit, fotoMuestraEdit },
+    hayDatos: !!modalEditar && JSON.stringify([itemsEdit, obsEdit, prioridadEdit, areaEdit, fotoMuestraEdit]) !== originalEdit,
+    alRecuperar: d => { setItemsEdit(d.itemsEdit); setObsEdit(d.obsEdit); setPrioridadEdit(d.prioridadEdit); setAreaEdit(d.areaEdit); setFotoMuestraEdit(d.fotoMuestraEdit) },
+    alDescartar: () => ponerEdicion(modalEditar),
+  })
+  // La clave lleva lo ya recibido: si alguien registró otra entrega, ese borrador no se usa
+  const claveRecibir = p => `pedido-recibir:${p.id}:${p.estado}:${(p.pedido_items || []).map(i => i.cantidad_recibida || 0).join('-')}`
+  const pedidoRec = modalRecibido?.pedido
+  const pendienteDe = it => String(Math.max(0, it.cantidad - (it.cantidad_recibida || 0)))
+  const borradorRec = useBorrador({
+    clave: pedidoRec ? claveRecibir(pedidoRec) : null,
+    datos: { cantRec, fechaRecepcion, serialesRec },
+    hayDatos: !!pedidoRec && ((pedidoRec.pedido_items || []).some(it => (cantRec[it.id] ?? '') !== pendienteDe(it)) || Object.values(serialesRec).flat().some(s => String(s || '').trim())),
+    alRecuperar: d => { setCantRec(d.cantRec); setFechaRecepcion(d.fechaRecepcion); setSerialesRec(d.serialesRec) },
+    alDescartar: () => { setCantRec(Object.fromEntries((pedidoRec?.pedido_items || []).map(it => [it.id, pendienteDe(it)]))); setFechaRecepcion(hoyCol()); setSerialesRec({}) },
+  })
+  function textoBorrador(clave) {
+    if (clave.startsWith('pedido-nuevo')) return 'Pedido nuevo sin terminar'
+    const p = pedidos.find(x => clave.includes(x.id))
+    if (!p) return null
+    if (clave.startsWith('pedido-editar:')) return `Cambios sin guardar en ${p.numero}`
+    return clave === claveRecibir(p) && p.estado !== 'recibido' ? `Recepción de ${p.numero} a medias` : null
+  }
+  function retomarBorrador(clave) {
+    setMsg(null)
+    if (clave.startsWith('pedido-nuevo')) { abrirNuevo(clave); return }
+    const p = pedidos.find(x => clave.includes(x.id))
+    if (clave.startsWith('pedido-editar:')) abrirEditar(p); else iniciarRecibido(p, true)
+  }
+  function abrirNuevo(clave = 'pedido-nuevo', pre = [{ ...ITEM0 }], obs0 = '') {
+    setItems(pre); setItemsIni(pre); setObs(obs0); setPrioridad('normal'); setFotoMuestra(''); setAreaNuevo('')
+    setClaveNuevo(clave); setModalNuevo(true)
+  }
+
   // Abrir modal nuevo si llega con ?nuevo=1 (desde botón "Crear pedido" en alertas de stock)
   useEffect(() => {
     if (searchParams.get('nuevo') === '1') {
       // Desde «Motores para OF» llegan los motores que faltan ya puestos
       const pre = location.state?.pedirItems
-      setItems(pre?.length ? pre.map(it => ({ ...ITEM0, ...it })) : [{ ...ITEM0 }])
-      setObs(location.state?.obs || ''); setPrioridad('normal'); setFotoMuestra('')
-      setModalNuevo(true)
+      // Un pedido que llega armado tiene su propio borrador (location.key se conserva al recargar)
+      if (pre?.length) abrirNuevo(`pedido-nuevo:${location.key}`, pre.map(it => ({ ...ITEM0, ...it })), location.state?.obs || '')
+      else abrirNuevo()
     }
   }, [searchParams])
 
@@ -675,15 +736,31 @@ export default function ListaPedidos() {
     if (itemsValidos.some(i => !i.item_id)) { setMsg({ tipo: 'error', texto: 'Todos los productos deben seleccionarse del catálogo.' }); return }
     if (eligeArea && !areaNuevo) { setMsg({ tipo: 'error', texto: 'Elige el área que pide.' }); return }
 
+    const cerrarNuevo = () => {
+      borradorNuevo.borrar()
+      setModalNuevo(false)
+      setAreaNuevo('')
+      setItems([{ ...ITEM0 }])
+      setObs('')
+      setFotoMuestra('')
+      cargar()
+    }
+    if (await borradorNuevo.yaQuedo()) { cerrarNuevo(); setMsg({ tipo: 'exito', texto: 'Ese pedido ya había quedado guardado.' }); return }
+    const id = borradorNuevo.idParaGuardar()
+    // ¿Un intento anterior lo creó y faltaron los productos? Se sigue con ese
+    const { data: previo, error: errPrevio } = await supabase.from('pedidos').select('id').eq('id', id).maybeSingle()
+    if (errPrevio) { setMsg({ tipo: 'error', texto: 'Error: ' + errPrevio.message }); return }
+
     let numero
-    try { numero = await generarNumero() }
+    try { numero = previo ? null : await generarNumero() }
     catch (eNum) { setMsg({ tipo: 'error', texto: 'No se pudo generar el número del pedido: ' + (eNum.message || eNum) }); return }
-    const { data: pedido, error: err1 } = await supabase.from('pedidos').insert({
-      numero, estado: 'pendiente', observaciones: obs || null, solicitante_id: perfil.id,
+    const { data: pedido, error: err1 } = previo ? { data: previo } : await supabase.from('pedidos').insert({
+      id, numero, estado: 'pendiente', observaciones: obs || null, solicitante_id: perfil.id,
       solicitante_nombre: perfil?.nombre || null,
       prioridad, foto_muestra_url: fotoMuestra || null,
       area: miArea || areaNuevo,
     }).select().single()
+    if (esYaGuardado(err1)) return // doble toque: el primero lo está guardando
     if (err1) { setMsg({ tipo: 'error', texto: 'Error: ' + err1.message }); return }
 
     const { error: err2 } = await supabase.from('pedido_items').insert(
@@ -699,12 +776,7 @@ export default function ListaPedidos() {
 
     await registrarHistorial(pedido.id, 'creado',
       itemsValidos.map(i => `${i.descripcion} (${i.cantidad} ${i.unidad})`).join(', '))
-    setModalNuevo(false)
-    setAreaNuevo('')
-    setItems([{ ...ITEM0 }])
-    setObs('')
-    setFotoMuestra('')
-    cargar()
+    cerrarNuevo()
   }
 
   async function marcarTransito(e) {
@@ -864,6 +936,7 @@ export default function ListaPedidos() {
     }
 
     pedidoActualizado = true
+    borradorRec.borrar()
     historialPendiente = async () => {
       await registrarHistorial(pedido.id, nuevoEstado,
       (esCompleto
@@ -1034,19 +1107,14 @@ export default function ListaPedidos() {
   }
 
   // ── Edición ────────────────────────────────────────────────
-  function abrirEditar(pedido) {
-    setItemsEdit((pedido.pedido_items || []).map(it => ({
-      descripcion: it.descripcion,
-      cantidad:    String(it.cantidad),
-      unidad:      it.unidad,
-      item_id:     it.item_id || null,
-    })))
+  function ponerEdicion(pedido) {
+    setItemsEdit(itemsDe(pedido))
     setObsEdit(pedido.observaciones || '')
     setPrioridadEdit(pedido.prioridad || 'normal')
     setAreaEdit(pedido.area || '')
     setFotoMuestraEdit(pedido.foto_muestra_url || '')
-    setModalEditar(pedido)
   }
+  function abrirEditar(pedido) { ponerEdicion(pedido); setModalEditar(pedido) }
 
   async function guardarEdicion(e) {
     e.preventDefault()
@@ -1091,6 +1159,7 @@ export default function ListaPedidos() {
         ? `Productos: ${itemsDespues}`
         : `Prioridad/observaciones actualizadas`) + cambioArea
 
+      borradorEdit.borrar()
       await registrarHistorial(modalEditar.id, 'editado', detalle)
 
       // Invalidar historial cacheado para que recargue
@@ -1226,6 +1295,7 @@ export default function ListaPedidos() {
   return (
     <div className="max-w-4xl mx-auto space-y-5">
       {aviso}
+      <RetomarBorrador prefijo="pedido-" abierto={!!(modalNuevo || modalEditar || modalRecibido)} texto={textoBorrador} onAbrir={retomarBorrador} />
 
       <div className="flex items-center justify-between">
         <h1 className="text-2xl font-bold text-feisen-azul">Pedidos</h1>
@@ -1241,7 +1311,7 @@ export default function ListaPedidos() {
               <FileText size={18} /> <span className="hidden sm:inline">OC de varios pedidos</span><span className="sm:hidden">OC</span>
             </button>
           )}
-          <button onClick={() => { setMsg(null); setItems([{ ...ITEM0 }]); setObs(''); setPrioridad('normal'); setFotoMuestra(''); setAreaNuevo(''); setModalNuevo(true) }}
+          <button onClick={() => { setMsg(null); abrirNuevo() }}
             className="flex items-center gap-2 bg-feisen-azul text-white px-4 py-2 rounded-xl font-medium hover:opacity-90">
             <Plus size={18} /> Nuevo pedido
           </button>
@@ -1355,7 +1425,8 @@ export default function ListaPedidos() {
       {/* MODAL NUEVO PEDIDO */}
       {modalNuevo && (
         <Modal titulo="Nuevo pedido" onCerrar={() => { setModalNuevo(false); setPrioridad('normal') }}>
-          <FormularioPedido
+          <div className="mb-4 empty:hidden"><AvisoBorrador borrador={borradorNuevo} /></div>
+          <FormularioPedido key={borradorNuevo.recuperado?.cuando || 'nuevo'}
             items={items} setItems={setItems} itemVacio={ITEM0} productos={productos}
             prioridad={prioridad} setPrioridad={setPrioridad} obs={obs} setObs={setObs}
             foto={fotoMuestra} setFoto={setFotoMuestra} subiendoFoto={subiendoFoto}
@@ -1373,6 +1444,7 @@ export default function ListaPedidos() {
           onCerrar={() => setModalRecibido(null)}
         >
           <div className="space-y-4">
+            <AvisoBorrador borrador={borradorRec} />
             {modalRecibido.pedido.estado === 'parcialmente_recibido' && (
               <div className="bg-orange-50 border border-orange-200 rounded-xl px-3 py-2 text-xs text-orange-700">
                 Pedido incompleto. Ingresa lo que llegó <strong>en esta entrega</strong>.
@@ -1508,7 +1580,8 @@ export default function ListaPedidos() {
       {/* MODAL EDITAR PEDIDO */}
       {modalEditar && (
         <Modal titulo={`Editar ${modalEditar.numero}`} onCerrar={() => setModalEditar(null)}>
-          <FormularioPedido
+          <div className="mb-4 empty:hidden"><AvisoBorrador borrador={borradorEdit} /></div>
+          <FormularioPedido key={borradorEdit.recuperado?.cuando || 'editar'}
             items={itemsEdit} setItems={setItemsEdit} itemVacio={ITEM0} productos={productos}
             prioridad={prioridadEdit} setPrioridad={setPrioridadEdit} obs={obsEdit} setObs={setObsEdit}
             foto={fotoMuestraEdit} setFoto={setFotoMuestraEdit} subiendoFoto={subiendoFotoEdit}

@@ -9,6 +9,8 @@ import { siguienteNumero } from '../../utils/siguienteNumero'
 import { coincideBusqueda } from '../../utils/busqueda'
 import { EncabezadoPagina, PanelLateral, useAviso, useAtajoBuscar } from '../shared/ui'
 import { ClipboardList, Plus, Search, ChevronLeft, Pencil, Check, X, Printer } from '../shared/iconos'
+import { useBorrador } from '../../hooks/useBorrador'
+import AvisoBorrador, { RetomarBorrador } from '../shared/AvisoBorrador'
 import PlanillaInventario from './PlanillaInventario'
 import ConteoCiclico, { nombreMes } from './ConteoCiclico'
 import { cargarConteoCiclico, mesDe, tituloCiclico, leerTituloCiclico, INICIO_CICLICO } from '../../utils/conteoCiclico'
@@ -135,6 +137,32 @@ export default function InventarioFisico() {
   const [ciclico,  setCiclico]  = useState(null)
   const [soloKeys, setSoloKeys] = useState(null)
 
+  // Borrador automático en el equipo (hooks/useBorrador.js): lo contado que todavía no se ha guardado con
+  // "Guardar borrador". `inicial` = como estaba al abrir (o al último guardado); solo hay algo si cambió.
+  const [claveNuevo, setClaveNuevo] = useState('conteo-nuevo')
+  const [inicial, setInicial] = useState('')
+  const foto = (c, n, f) => JSON.stringify([Object.entries(c).filter(([, v]) => v !== '').sort(), n, f])
+  const claveConteo = invId ? `conteo:${invId}` : claveNuevo
+  const borrador = useBorrador({
+    clave: vista === 'editor' ? claveConteo : null,
+    datos: { conteos, notas, fecha, keys: soloKeys ? [...soloKeys] : null },
+    hayDatos: foto(conteos, notas, fecha) !== inicial,
+    base: invId ? inicial : null,
+    alRecuperar: d => {
+      const keys = d.keys ? new Set(d.keys) : null
+      if (keys && !soloKeys) setItems(p => p.filter(i => keys.has(i.key)))
+      setSoloKeys(keys); setConteos(d.conteos); setNotas(d.notas); setFecha(d.fecha)
+    },
+    alDescartar: () => { const [c, n, f] = JSON.parse(inicial); setConteos(Object.fromEntries(c)); setNotas(n); setFecha(f) },
+  })
+  // "conteo:<id>" de uno ya empezado, o uno nuevo que no alcanzó a guardarse
+  const conteoDe = clave => inventarios.find(i => `conteo:${i.id}` === clave)
+  async function retomarConteo(clave) {
+    const inv = conteoDe(clave)
+    if (inv) { await continuarBorrador(inv); return }
+    await iniciarNuevo(clave)
+  }
+
   useEffect(() => { cargarLista() }, [])
   useEffect(() => { if (esAdmin) recargarCiclico() }, [esAdmin])
   function recargarCiclico() {
@@ -156,6 +184,7 @@ export default function InventarioFisico() {
     let num
     try { num = await siguienteNumero('inventarios_fisicos', 'INV-FIS') }
     catch (e) { setMsg({ tipo: 'error', texto: 'No se pudo generar el número: ' + e.message }); setCargando(false); return }
+    setClaveNuevo(`conteo-nuevo:${tituloCiclico(b.bodega, ciclico.mes)}`)
     await cargarEditorConConteos(null, num, HOY(), tituloCiclico(b.bodega, ciclico.mes), {}, new Set(b.elegidos.map(e => e.key)))
   }
 
@@ -333,6 +362,7 @@ export default function InventarioFisico() {
     setSoloKeys(keys)
     setBodegas(bodegasData || [])
     setConteos(conteosIniciales || {})
+    setInicial(foto(conteosIniciales || {}, notas_, fecha_))
     setBusqueda('')
     setFiltroBodega('')
     setFiltroCategoria('')
@@ -347,8 +377,9 @@ export default function InventarioFisico() {
   }
 
   // ── iniciar nuevo inventario ─────────────────────────────────────────────
-  async function iniciarNuevo() {
+  async function iniciarNuevo(clave = 'conteo-nuevo') {
     setCargando(true)
+    setClaveNuevo(clave)
     let num
     try { num = await siguienteNumero('inventarios_fisicos', 'INV-FIS') }
     catch (e) { setMsg({ tipo: 'error', texto: 'No se pudo generar el número: ' + e.message }); setCargando(false); return }
@@ -461,7 +492,6 @@ export default function InventarioFisico() {
       }).select('id').single()
       if (error) { setMsg({ tipo: 'error', texto: error.message }); setGuardando(false); return }
       id = h.id
-      setInvId(id)
     } else {
       await supabase.from('inventarios_fisicos')
         .update({ notas, fecha, updated_at: new Date().toISOString() }).eq('id', id)
@@ -477,9 +507,17 @@ export default function InventarioFisico() {
       }))
 
     if (rows.length > 0) {
-      await supabase.from('inventario_fisico_items').delete().eq('inventario_id', id)
-      await supabase.from('inventario_fisico_items').insert(rows)
+      const { error: e1 } = await supabase.from('inventario_fisico_items').delete().eq('inventario_id', id)
+      const { error: e2 } = e1 ? {} : await supabase.from('inventario_fisico_items').insert(rows)
+      if (e1 || e2) { // lo contado sigue en pantalla y en el borrador del equipo
+        setInvId(id); setGuardando(false)
+        setMsg({ tipo: 'error', texto: `No se guardaron las cantidades: ${(e1 || e2).message}. Vuelve a tocar "Guardar borrador".` })
+        return
+      }
     }
+    borrador.borrar() // ya quedó en el sistema
+    setInicial(foto(conteos, notas, fecha))
+    setInvId(id)
 
     avisar(`Borrador guardado · ${rows.length} productos contados`)
     setGuardando(false)
@@ -489,6 +527,7 @@ export default function InventarioFisico() {
   async function aplicarCorrecciones() {
     if (cargandoCorte) return
     setAplicando(true)
+    borrador.idParaGuardar() // si la app se cierra a mitad de los ajustes, al volver se avisa que revise antes de repetir
     // El ajuste queda fechado el día del conteo (si es hoy, es hoy). El stock actual
     // cambia igual (el trigger aplica la diferencia sobre el stock de hoy).
     const fechaAjuste = fecha || HOY()
@@ -580,6 +619,8 @@ export default function InventarioFisico() {
       }
     }
 
+    borrador.borrar()
+    setInicial(foto(conteos, notas, fecha))
     setAplicando(false)
     setModalConfirm(false)
     if (fallos.length > 0) {
@@ -649,13 +690,21 @@ export default function InventarioFisico() {
             className="inline-flex items-center gap-1.5 border border-feisen-borde bg-white text-feisen-texto rounded-lg px-4 py-2.5 text-sm font-semibold hover:bg-feisen-fondo active:scale-[.98] transition">
             <Printer size={16} /> Planilla para imprimir
           </button>
-          <button onClick={iniciarNuevo} disabled={cargando}
+          <button onClick={() => iniciarNuevo()} disabled={cargando}
             className="inline-flex items-center gap-1.5 bg-feisen-azul text-white rounded-lg px-4 py-2.5 text-sm font-semibold hover:opacity-90 active:scale-[.98] transition disabled:opacity-60">
             <Plus size={16} /> Nuevo conteo
           </button>
         </EncabezadoPagina>
 
         {msg && <Alerta tipo={msg.tipo} mensaje={msg.texto} />}
+        {!cargando && (
+          <RetomarBorrador prefijo="conteo" abierto={vista !== 'lista'} onAbrir={retomarConteo}
+            texto={c => {
+              const inv = conteoDe(c)
+              if (c.startsWith('conteo:')) return inv && inv.estado !== 'confirmado' ? `${inv.numero}: hay cantidades sin guardar` : null
+              return c === 'conteo-nuevo' ? 'Conteo nuevo sin guardar' : `${c.slice('conteo-nuevo:'.length)} sin guardar`
+            }} />
+        )}
 
         {modalPlanilla && (
           <Modal titulo="Planilla para contar en papel" onCerrar={() => setModalPlanilla(false)}>
@@ -856,6 +905,7 @@ export default function InventarioFisico() {
         </label>
       </div>
 
+      <AvisoBorrador borrador={borrador} />
       {msg && <Alerta tipo={msg.tipo} mensaje={msg.texto} />}
       {cargandoCorte && <Alerta tipo="info" mensaje="Calculando el stock del sistema a primera hora de la fecha del conteo…" />}
       {esConteoPasado && !cargandoCorte && (

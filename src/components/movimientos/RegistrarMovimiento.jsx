@@ -11,6 +11,8 @@ import FirmaCanvas from '../shared/FirmaCanvas'
 import { coincideBusqueda } from '../../utils/busqueda'
 import { EncabezadoPagina, ChipBodega, Segmentado, Contador, useAviso, useAtajoBuscar } from '../shared/ui'
 import { esBodegaMotores, ajustarSeriales, problemaSeriales, serialesYaEnBodega, avisoSerialesYaDespachados, CamposSerial, MAX_SERIALES } from '../shared/seriales'
+import { useBorrador, esYaGuardado } from '../../hooks/useBorrador'
+import AvisoBorrador from '../shared/AvisoBorrador'
 import { useUnaVez } from '../../hooks/useUnaVez'
 
 const TIPOS     = { ADMIN: ['entrada', 'salida'], LOGISTICA: ['entrada', 'salida'], ALMACENISTA: ['entrada', 'salida'] }
@@ -116,6 +118,28 @@ export default function RegistrarMovimiento() {
     cargar()
   }, [])
 
+  // Borrador automático. Si se llega desde un pedido, ese formulario tiene el suyo aparte.
+  const serialesPorPoner = useRef(null) // seriales del borrador: se ponen cuando carga la lista de disponibles
+  const borrador = useBorrador({
+    clave: pedidoDesdeNav ? `movimiento:pedido-${pedidoDesdeNav}` : 'movimiento', listo: !cargando,
+    datos: { form, categoriaId, fechaMov, serialesElegidos: serialesDisp.filter(s => serialesElegidos.has(s.id)).map(s => s.serial), serialesTexto },
+    hayDatos: !!(form.item_id || form.referencia || form.numero_of || form.proveedor || form.foto_remision_url || (form.pedido_id && form.pedido_id !== pedidoDesdeNav)),
+    sinGuardar: [firmaDataUrl && 'la firma'],
+    alRecuperar: d => {
+      const it = items.find(i => i.id === d.form.item_id)
+      if (it) serialesPorPoner.current = { item_id: it.id, tipo: d.form.tipo, elegidos: d.serialesElegidos, texto: d.serialesTexto }
+      setForm({ ...d.form, ...(it ? {} : { item_id: '', item_nombre: '' }) })
+      setCategoriaId(d.categoriaId); setFechaMov(d.fechaMov)
+      return d.form.item_id && !it ? [`${d.form.item_nombre || 'El producto'} ya no está activo: elige otro.`] : []
+    },
+    alDescartar: () => limpiarForm(),
+    yaGuardado: async id => {
+      const { data, error } = await supabase.from('movimientos').select('id').eq('id', id).limit(1)
+      if (error) throw error
+      return data.length > 0
+    },
+  })
+
   // Búsqueda por palabras sueltas, sin tildes ni orden (igual que el resto de la app)
   useEffect(() => {
     const base = categoriaId ? items.filter(i => i.categoria_id === categoriaId) : items
@@ -145,6 +169,16 @@ export default function RegistrarMovimiento() {
       .then(({ data }) => {
         if (!vigente) return
         setSerialesDisp(data || [])
+        const b = serialesPorPoner.current
+        if (b && b.item_id === form.item_id && b.tipo === form.tipo) {
+          serialesPorPoner.current = null
+          const elegidos = (data || []).filter(s => b.elegidos.includes(s.serial))
+          setSerialesElegidos(new Set(elegidos.map(s => s.id)))
+          setSerialesTexto(b.texto)
+          const faltan = b.elegidos.filter(s => !elegidos.some(x => x.serial === s))
+          if (faltan.length) setError(`Ya no está${faltan.length > 1 ? 'n' : ''} en bodega: ${faltan.join(', ')}. Elige otro serial.`)
+          return
+        }
         // Mientras cargaba, el efecto de abajo alcanzó a crear un campo de serial vacío por la
         // cantidad (1); con lista ese campo sobra y contaba como «Sale 1» sin haber marcado nada
         // (video de compras, 11/11/2026). Con lista, la cantidad son los seriales que se toquen.
@@ -193,6 +227,8 @@ export default function RegistrarMovimiento() {
     if (modoLista && cantidad === 0) return falla('Toca el serial del motor que sale.')
     if (!cantidad || cantidad <= 0) return falla('La cantidad debe ser mayor a cero.')
     if (form.tipo === 'salida' && !form.destino) return falla('Selecciona el destino.')
+
+    if (await borrador.yaQuedo()) { yaHabiaQuedado(); return }
 
     // Motores: un serial por unidad, sin repetir; la salida va siempre a una OF
     const seriales = esMotor ? [...elegidos.map(s => s.serial), ...serialesTexto] : []
@@ -264,12 +300,16 @@ export default function RegistrarMovimiento() {
     }
 
     // Motores: una fila de 1 unidad por serial (todas con el mismo N°), para seguir cada motor
+    // La primera fila lleva el id del borrador: si se reintenta un guardado que sí quedó, la base lo rechaza
+    const id = borrador.idParaGuardar()
     const filas = esMotor
-      ? seriales.map(s => ({ ...payload, cantidad: 1, serial_motor: s.trim() }))
-      : [payload]
+      ? seriales.map((s, i) => ({ ...payload, id: i ? crypto.randomUUID() : id, cantidad: 1, serial_motor: s.trim() }))
+      : [{ ...payload, id }]
     const { error: err } = await supabase.from('movimientos').insert(filas)
     setGuardando(false)
+    if (esYaGuardado(err)) { yaHabiaQuedado(); return }
     if (err) { setError('Error: ' + err.message); return }
+    borrador.borrar()
 
     // Los seriales de motor (entrada y salida) los registra la base: trigger trg_motor_seriales_insert
 
@@ -284,6 +324,18 @@ export default function RegistrarMovimiento() {
     const delta = form.tipo === 'entrada' ? cantidad : -cantidad
     const clave = `${form.item_id}_${form.bodega_id}`
     setStockPorClave(prev => ({ ...prev, [clave]: (prev[clave] || 0) + delta }))
+    limpiarForm()
+    window.scrollTo({ top: 0, behavior: 'smooth' })
+  }
+
+  // Un intento anterior sí alcanzó a guardar (se perdió la respuesta): no se repite
+  function yaHabiaQuedado() {
+    setGuardando(false)
+    borrador.borrar(); limpiarForm()
+    avisar('Ya había quedado guardado en el intento anterior', { texto: 'Ver', alHacer: () => navigate('/movimientos') }, 8000)
+  }
+
+  function limpiarForm() {
     setForm(f => ({
       ...f, item_id: '', item_nombre: '', cantidad: '', referencia: '',
       numero_of: '', serial_motor: '', destino: '', proveedor: '', pedido_id: '', foto_remision_url: '',
@@ -292,7 +344,6 @@ export default function RegistrarMovimiento() {
     setBusqueda('')
     setFirmaDataUrl(null)
     setFechaMov(HOY_COL)
-    window.scrollTo({ top: 0, behavior: 'smooth' })
   }
 
   if (cargando) return <Spinner texto="Cargando formulario..." />
@@ -341,6 +392,7 @@ export default function RegistrarMovimiento() {
         {fechaMov !== HOY_COL && <button type="button" onClick={() => setFechaMov(HOY_COL)} className="text-feisen-azul font-medium">Hoy</button>}
       </div>
 
+      <AvisoBorrador borrador={borrador} />
       {error && <Alerta tipo="error" mensaje={error} />}
 
       <form onSubmit={unaVez(handleSubmit)} className="space-y-4">
