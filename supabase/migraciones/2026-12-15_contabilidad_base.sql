@@ -3,6 +3,9 @@
 -- cierre de mes y balance de prueba. El plan de cuentas que se carga es el que Angie decidió
 -- grupo por grupo (contabilidad/PLAN-CUENTAS-FC-REVISION.md): 22 cuentas de movimiento + sus padres.
 -- Se puede correr varias veces sin dañar nada.
+-- APLICADA el 15/12/2026 con OK de Angie (migraciones contabilidad_base y contabilidad_mensajes) y probada
+-- con un ensayo que se deshizo: partida doble, tercero obligatorio, cuenta resumen, mes cerrado, anular,
+-- consecutivo NC-0001/NC-0002 y balance de prueba por niveles. La base quedó sin comprobantes.
 --
 -- Permisos (módulo 'contabilidad' en rol_permisos, ADMIN siempre 'todo'):
 --   've'       consulta plan, comprobantes, auxiliares y balance de prueba
@@ -130,6 +133,12 @@ RETURNS boolean LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public AS
   SELECT coalesce((SELECT cerrado FROM public.conta_periodos WHERE mes = date_trunc('month', p_fecha)::date), false)
 $$;
 
+-- Pesos en formato colombiano para los mensajes: $1.234.567,50
+CREATE OR REPLACE FUNCTION public.conta_pesos(p numeric)
+RETURNS text LANGUAGE sql IMMUTABLE AS $$
+  SELECT '$' || translate(to_char(p, 'FM999,999,999,990.00'), ',.', '.,')
+$$;
+
 -- 7. Reglas del plan de cuentas ------------------------------------------------
 CREATE OR REPLACE FUNCTION public.conta_cuentas_reglas()
 RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER SET search_path = public AS $$
@@ -212,7 +221,7 @@ BEGIN
     IF NEW.estado <> 'anulado'
        OR (NEW.tipo, NEW.numero, NEW.fecha, NEW.concepto, NEW.total, NEW.tercero_id)
           IS DISTINCT FROM (OLD.tipo, OLD.numero, OLD.fecha, OLD.concepto, OLD.total, OLD.tercero_id) THEN
-      RAISE EXCEPTION 'El comprobante %-% ya está contabilizado: no se edita. Si está mal, anúlalo y haz otro.', OLD.tipo, OLD.numero;
+      RAISE EXCEPTION 'El comprobante %-% ya está contabilizado: no se edita. Si está mal, anúlalo y haz otro.', OLD.tipo, lpad(OLD.numero::text, 4, '0');
     END IF;
   END IF;
   IF public.conta_mes_cerrado(OLD.fecha) OR public.conta_mes_cerrado(NEW.fecha) THEN
@@ -278,8 +287,7 @@ BEGIN
   IF v_lineas < 2 THEN RAISE EXCEPTION 'El comprobante necesita al menos dos líneas.'; END IF;
   IF v_debitos <> v_creditos THEN
     RAISE EXCEPTION 'No cuadra: débitos % y créditos % (diferencia %).',
-      to_char(v_debitos, 'FM999G999G999G990D00'), to_char(v_creditos, 'FM999G999G999G990D00'),
-      to_char(v_debitos - v_creditos, 'FM999G999G999G990D00');
+      public.conta_pesos(v_debitos), public.conta_pesos(v_creditos), public.conta_pesos(v_debitos - v_creditos);
   END IF;
 
   SELECT string_agg(DISTINCT k.codigo || ' ' || k.nombre, ', ') INTO v_falta
