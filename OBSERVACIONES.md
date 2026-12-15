@@ -3548,6 +3548,10 @@ Pedido de Angie: lo que sale de la fundición de aluminio (poleas de la coquilla
 - **Pendiente de Angie:** crear los bancos de FC en Plan de cuentas (auxiliares de 111001); hasta entonces solo se paga en efectivo. Cuentas por pagar no trae lo que se debe en Odoo: eso es la fase 4.
 - Estos formularios no tienen borrador automático (`useBorrador`).
 
+## 2026-12-15 — Remisiones en columnas (lista fina)
+- Angie escogió entre cuatro propuestas. Descartó las dos primeras por toscas: quiere letra fina, líneas delgadas, sin etiquetas de color ni negrillas, y color solo donde avisa algo (rojo = vencido). **Tomar esta lista como modelo** si se rediseñan recibos, compras o pagos.
+- Columnas: documento, fecha, cliente, valor y por cobrar (o «Pagada» / «Anulada»). Filtros: buscador, mes y pestañas de estado con conteo. El resumen de arriba suma lo filtrado, sin anuladas. «Por cobrar» incluye las vencidas. En celular cada remisión va en dos renglones.
+
 ## 2026-12-15 — Centro de costo obligatorio en las ventas
 - Pedido de Angie. Va en cada producto de la cotización (igual que en Odoo FC: uno por línea, al 100 %), pasa a la remisión y el asiento RM deja un crédito por cuenta de ingreso y centro. Sin centro no se guarda, ni se aprueba, ni se remisiona.
 - Los cinco de Odoo están en `conta_centros_costo`: Construequipos, Repuestos, Mantenimientos, Fundición Hierro y Aluminio. **No es el centro de la OF** (`items_of.centro_costo`), que es el área que fabrica: allá «aluminio» es Poleas e incluye las de hierro. Por eso en la ventana de aprobar ahora dice «Área que lo fabrica».
