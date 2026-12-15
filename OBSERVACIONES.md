@@ -3548,6 +3548,15 @@ Pedido de Angie: lo que sale de la fundición de aluminio (poleas de la coquilla
 - **Pendiente de Angie:** crear los bancos de FC en Plan de cuentas (auxiliares de 111001); hasta entonces solo se paga en efectivo. Cuentas por pagar no trae lo que se debe en Odoo: eso es la fase 4.
 - Estos formularios no tienen borrador automático (`useBorrador`).
 
+## Cartera y Cuentas por pagar como Odoo, y estado de cuenta (15/12/2026)
+
+- Angie escogió la opción A: tabla por edades (En fecha, 1-30, 31-60, 61-90, 91-120, Antiguos), una flechita por tercero que abre sus documentos. La pieza es `contabilidad/ListaEdades.jsx`; Cartera y PorPagar solo cargan los datos.
+- La edad se cuenta desde el vencimiento. Los saldos a favor y anticipos restan, desde su fecha. La tabla va sin centavos para que quepa; el resumen y el estado de cuenta tienen el valor exacto.
+- También entran las notas contables manuales sobre 1305 y 2205 (`cargarNotas`), para que el informe cuadre con la contabilidad. No rebajan el saldo de un documento: salen como un renglón aparte.
+- `contabilidad/EstadoCuenta.jsx` (ruta `/contabilidad/cuentas/:id`) se abre en otra pestaña del navegador. Suma 1305 y 2205 del tercero: positivo nos debe, negativo le debemos. `?ver=apuntes` muestra débito y crédito. Por defecto abre el año actual con saldo anterior.
+- En el estado de cuenta, un comprobante que cruza cliente con proveedor queda en cero y no sale; en apuntes sí.
+- PDF en `utils/estadoCuentaPDF.js`. No hubo cambios en la base.
+
 ## 2026-12-15 — Paneles de detalle en el estilo fino
 - `contabilidad/DetalleFino.jsx` tiene las piezas (encabezado, datos, renglones, acciones). Las usan remisión, recibo, compra y pago. El estado va como texto junto al tipo («Remisión · Por cobrar»), en rojo solo si está vencida o anulada.
 - `Historial.jsx` también se afinó; por eso cambia igual en la cotización y en el comprobante.

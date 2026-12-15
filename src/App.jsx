@@ -89,6 +89,7 @@ import CarteraClientes          from './components/contabilidad/Cartera'
 import ComprasConta             from './components/contabilidad/Compras'
 import PagosProveedores         from './components/contabilidad/Egresos'
 import PorPagar                 from './components/contabilidad/PorPagar'
+import EstadoCuenta                 from './components/contabilidad/EstadoCuenta'
 import Cotizaciones             from './components/ventas/Cotizaciones'
 import Cotizacion               from './components/ventas/Cotizacion'
 import Remisiones               from './components/ventas/Remisiones'
@@ -157,7 +158,7 @@ function AppRoutes() {
     '/contabilidad/comprobantes': <ComprobantesConta />, '/contabilidad/comprobantes/:id': <ComprobanteConta />, '/contabilidad/plan': <PlanCuentas />,
     '/contabilidad/terceros': <TercerosConta />, '/contabilidad/auxiliar': <AuxiliarConta />, '/contabilidad/balance': <BalancePrueba />, '/contabilidad/ventas-centro': <VentasCentro />, '/contabilidad/cierre': <CierreMes />,
     '/contabilidad/recibos': <RecibosCaja />, '/contabilidad/cartera': <CarteraClientes />,
-    '/contabilidad/compras': <ComprasConta />, '/contabilidad/pagos': <PagosProveedores />, '/contabilidad/por-pagar': <PorPagar />,
+    '/contabilidad/compras': <ComprasConta />, '/contabilidad/pagos': <PagosProveedores />, '/contabilidad/por-pagar': <PorPagar />, '/contabilidad/cuentas/:id': <EstadoCuenta />,
     '/ventas/cotizaciones': <Cotizaciones />, '/ventas/cotizaciones/:id': <Cotizacion />, '/contabilidad/remisiones': <Remisiones />, '/ventas/precios': <ListaPrecios />,
     '/innovacion': <ProyectosInnovacion />, '/innovacion/:id': <FichaProyectoInnovacion />,
     '/manuales': <Manuales />,

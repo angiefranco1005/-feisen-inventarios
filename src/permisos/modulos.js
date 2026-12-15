@@ -84,7 +84,7 @@ export const MODULOS = [
   // cambia el plan de cuentas y cierra meses. Ver contabilidad/PLAN-CUENTAS-FC-REVISION.md.
   { clave: 'contabilidad',   grupo: 'Administración', nombre: 'Contabilidad', detalle: 'Ve: consulta · Registra: comprobantes, compras, pagos, recibos de caja y terceros · Todo: además plan de cuentas y cierre de mes', niveles: ['ve', 'registra', 'todo'], soloAdmin: true, rlsPorMatriz: true,
     rutasNivel: { '/contabilidad/cierre': 'todo' },
-    rutas: ['/contabilidad/comprobantes', '/contabilidad/comprobantes/:id', '/contabilidad/plan', '/contabilidad/terceros', '/contabilidad/auxiliar', '/contabilidad/balance', '/contabilidad/ventas-centro', '/contabilidad/cierre', '/contabilidad/recibos', '/contabilidad/cartera', '/contabilidad/compras', '/contabilidad/pagos', '/contabilidad/por-pagar'] },
+    rutas: ['/contabilidad/comprobantes', '/contabilidad/comprobantes/:id', '/contabilidad/plan', '/contabilidad/terceros', '/contabilidad/auxiliar', '/contabilidad/balance', '/contabilidad/ventas-centro', '/contabilidad/cierre', '/contabilidad/recibos', '/contabilidad/cartera', '/contabilidad/compras', '/contabilidad/pagos', '/contabilidad/por-pagar', '/contabilidad/cuentas/:id'] },
   // Innovación: proyectos que el jefe de Innovación y Diseño (Leonardo, JEFE_MANTENIMIENTO) llena y
   // sigue con planos y fotos. Abierto a su rol el 2026-11-20; aprobar es solo de Angie (trigger en la base).
   { clave: 'innovacion',     grupo: 'Administración', nombre: 'Proyectos de innovación', detalle: 'ficha, cronograma y seguimiento con planos · aprueba solo Angie', niveles: ['todo'], rlsPorMatriz: true,
