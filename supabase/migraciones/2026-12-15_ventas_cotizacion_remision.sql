@@ -388,7 +388,7 @@ CREATE OR REPLACE FUNCTION public.ventas_remisionar(p_cotizacion uuid, p_fecha d
 RETURNS uuid LANGUAGE plpgsql SECURITY DEFINER SET search_path = public AS $$
 DECLARE
   v_cot public.ventas_cotizaciones;
-  v_rem uuid := uuid_generate_v4();
+  v_rem uuid := gen_random_uuid();
   v_comp uuid;
   v_numero int;
   v_total numeric; v_operacional numeric; v_no_operacional numeric;
@@ -499,7 +499,7 @@ END $$;
 
 CREATE OR REPLACE FUNCTION public.ventas_registrar_recibo(p_tercero uuid, p_fecha date, p_cuenta uuid, p_valor numeric, p_aplicaciones jsonb, p_notas text DEFAULT NULL)
 RETURNS uuid LANGUAGE plpgsql SECURITY DEFINER SET search_path = public AS $$
-DECLARE v_id uuid := uuid_generate_v4(); v_comp uuid; v_numero int; v_codigo text;
+DECLARE v_id uuid := gen_random_uuid(); v_comp uuid; v_numero int; v_codigo text;
 BEGIN
   IF NOT public.conta_nivel_minimo('registra') THEN RAISE EXCEPTION 'No tienes permiso para hacer recibos de caja.'; END IF;
   IF p_valor IS NULL OR p_valor <= 0 THEN RAISE EXCEPTION 'Escribe el valor recibido.'; END IF;

@@ -83,6 +83,12 @@ import TercerosConta            from './components/contabilidad/Terceros'
 import AuxiliarConta            from './components/contabilidad/Auxiliar'
 import BalancePrueba            from './components/contabilidad/BalancePrueba'
 import CierreMes                from './components/contabilidad/CierreMes'
+import RecibosCaja              from './components/contabilidad/Recibos'
+import CarteraClientes          from './components/contabilidad/Cartera'
+import Cotizaciones             from './components/ventas/Cotizaciones'
+import Cotizacion               from './components/ventas/Cotizacion'
+import Remisiones               from './components/ventas/Remisiones'
+import ListaPrecios             from './components/ventas/ListaPrecios'
 import ProyectosInnovacion      from './components/innovacion/ProyectosInnovacion'
 import FichaProyectoInnovacion  from './components/innovacion/FichaProyecto'
 import Manuales                 from './components/manuales/Manuales'
@@ -144,6 +150,8 @@ function AppRoutes() {
     '/finanzas/posicion': <PosicionFinanzas />, '/finanzas/flujo': <FlujoCaja />, '/finanzas/eeff': <Eeff />, '/finanzas/impuestos': <Impuestos />,
     '/contabilidad/comprobantes': <ComprobantesConta />, '/contabilidad/comprobantes/:id': <ComprobanteConta />, '/contabilidad/plan': <PlanCuentas />,
     '/contabilidad/terceros': <TercerosConta />, '/contabilidad/auxiliar': <AuxiliarConta />, '/contabilidad/balance': <BalancePrueba />, '/contabilidad/cierre': <CierreMes />,
+    '/contabilidad/recibos': <RecibosCaja />, '/contabilidad/cartera': <CarteraClientes />,
+    '/ventas/cotizaciones': <Cotizaciones />, '/ventas/cotizaciones/:id': <Cotizacion />, '/ventas/remisiones': <Remisiones />, '/ventas/precios': <ListaPrecios />,
     '/innovacion': <ProyectosInnovacion />, '/innovacion/:id': <FichaProyectoInnovacion />,
     '/manuales': <Manuales />,
     '/config': <GestionConfig />,

@@ -2,7 +2,7 @@ import ErrorPantalla from './ErrorPantalla'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { useAuth } from '../../contexts/AuthContext'
 import { supabase } from '../../lib/supabase'
-import { LayoutDashboard, Package, ArrowUpDown, ShoppingCart, Settings, LogOut, Menu, X, KeyRound, RefreshCw, Sparkles, CalendarDays, Eye, Flame, Layers, Factory, FileSpreadsheet, PackageCheck, Download, Upload, ClipboardList, TrendingUp, Activity, Wrench, ShieldAlert, Boxes, FileText, Users, Warehouse, Truck, ChevronDown, ChevronRight, ClipboardCheck, Scale, HardHat, Network, CalendarClock, Wallet, Target, FilePlus, ListChecks, Building2, Calculator, Cog, History, ArrowsLeftRight, Table, CalendarCheck, Swap, MoveRight, TreeStructure, Money, ChartLine, TrayArrowDown, Invoice, BookOpenText, BookOpen, Files, CalendarDots, Tag, Engine, UsersThree, Shirt, SealCheck, Handshake, Toolbox, Bank, Percent, Storefront, Lightbulb, Disc, Hash, Receipt, ListTree, Lock } from './iconos'
+import { LayoutDashboard, Package, ArrowUpDown, ShoppingCart, Settings, LogOut, Menu, X, KeyRound, RefreshCw, Sparkles, CalendarDays, Eye, Flame, Layers, Factory, FileSpreadsheet, PackageCheck, Download, Upload, ClipboardList, TrendingUp, Activity, Wrench, ShieldAlert, Boxes, FileText, Users, Warehouse, Truck, ChevronDown, ChevronRight, ClipboardCheck, Scale, HardHat, Network, CalendarClock, Wallet, Target, FilePlus, ListChecks, Building2, Calculator, Cog, History, ArrowsLeftRight, Table, CalendarCheck, Swap, MoveRight, TreeStructure, Money, ChartLine, TrayArrowDown, Invoice, BookOpenText, BookOpen, Files, CalendarDots, Tag, Engine, UsersThree, Shirt, SealCheck, Handshake, Toolbox, Bank, Percent, Storefront, Lightbulb, Disc, Hash, Receipt, ListTree, Lock, HandCoins, UserList } from './iconos'
 import { useUpdateAvailable } from '../../hooks/useUpdateAvailable'
 import { useEffect, useState } from 'react'
 import Modal from './Modal'
@@ -55,6 +55,9 @@ const NAV_ADMIN = [
   { to: '/reportes/ventas-internas-fundicion', icon: Invoice,        label: 'Ventas internas',    modulo: 'Fundición' },
   { to: '/ensamble',                          icon: ClipboardList,   label: 'Planillas',          modulo: 'Producción y Ensamble' },
   { to: '/ensamble/seriales',                 icon: Tag,             label: 'Números de máquina', modulo: 'Producción y Ensamble' },
+  { to: '/ventas/cotizaciones',               icon: FileText,        label: 'Cotizaciones',       modulo: 'Ventas' },
+  { to: '/ventas/remisiones',                 icon: Truck,           label: 'Remisiones',         modulo: 'Ventas' },
+  { to: '/ventas/precios',                    icon: Money,           label: 'Lista de precios',   modulo: 'Ventas' },
   { to: '/of/nueva',                          icon: FilePlus,        label: 'Nueva OF',           modulo: 'Ventas' },
   { to: '/of/ordenes',                        icon: Files,   label: 'Órdenes',            modulo: 'Ventas' },
   { to: '/of/resumen',                        icon: ListChecks,      label: 'Resumen',            modulo: 'Ventas' },
@@ -78,6 +81,8 @@ const NAV_ADMIN = [
   { to: '/finanzas/flujo',                    icon: Bank,          label: 'Flujo de caja',      modulo: 'Finanzas' },
   { to: '/finanzas/impuestos',                icon: Percent,       label: 'Impuestos',          modulo: 'Finanzas' },
   { to: '/contabilidad/comprobantes',         icon: Receipt,       label: 'Comprobantes',       modulo: 'Contabilidad' },
+  { to: '/contabilidad/recibos',              icon: HandCoins,     label: 'Recibos de caja',    modulo: 'Contabilidad' },
+  { to: '/contabilidad/cartera',              icon: UserList,      label: 'Cartera de clientes', modulo: 'Contabilidad' },
   { to: '/contabilidad/auxiliar',             icon: BookOpen,      label: 'Libro auxiliar',     modulo: 'Contabilidad' },
   { to: '/contabilidad/balance',              icon: Scale,         label: 'Balance de prueba',  modulo: 'Contabilidad' },
   { to: '/contabilidad/plan',                 icon: ListTree,      label: 'Plan de cuentas',    modulo: 'Contabilidad' },

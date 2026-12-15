@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import { useNavigate, useParams } from 'react-router-dom'
+import { Link, useNavigate, useParams } from 'react-router-dom'
 import { supabase } from '../../lib/supabase'
 import Modal from '../shared/Modal'
 import { useAviso } from '../shared/ui'
@@ -9,6 +9,7 @@ import {
   formatoEntrada, leerPesos, mensajeError, numeroComprobante, pesos, textoCuenta, textoTercero, useCuentas, usePermisoConta, useTerceros,
 } from './comun'
 import { FormTercero } from './Terceros'
+import { DetalleRemision } from '../ventas/Remisiones'
 
 // Un comprobante: se arma en borrador (se puede guardar a medias), y al contabilizarlo la base
 // revisa partida doble, terceros obligatorios, cuentas resumen y mes cerrado, y le da el número.
@@ -31,6 +32,7 @@ export default function Comprobante() {
   const [trabajando, setTrabajando] = useState(false)
   const [error, setError] = useState('')
   const [anulando, setAnulando] = useState(false)
+  const [viendoRemision, setViendoRemision] = useState(false)
   const [creandoTercero, setCreandoTercero] = useState(null) // índice de línea, o 'cab'
 
   const cargar = useCallback(async () => {
@@ -92,7 +94,7 @@ export default function Comprobante() {
 
   // Guarda el borrador: encabezado + reemplaza todas sus líneas. Devuelve el id.
   const guardar = async () => {
-    if (!cab.concepto.trim()) throw new Error('Escribe el concepto del comprobante.')
+    if (!cab.concepto.trim()) throw { message: 'Escribe el concepto del comprobante.' }
     const fila = { tipo: cab.tipo, fecha: cab.fecha, concepto: cab.concepto.trim(), tercero_id: cab.tercero_id }
     let compId = comp?.id
     if (compId) {
@@ -168,7 +170,9 @@ export default function Comprobante() {
             </p>
           )}
         </div>
-        {registra && comp?.estado === 'contabilizado' && (
+        {comp?.origen === 'recibo' && <Link className={botonSecundario} to={`/contabilidad/recibos?ver=${comp.origen_id}`}>Ver recibo de caja</Link>}
+        {comp?.origen === 'remision' && <button type="button" className={botonSecundario} onClick={() => setViendoRemision(true)}>Ver remisión</button>}
+        {registra && comp?.estado === 'contabilizado' && comp.origen === 'manual' && (
           <button type="button" className={botonSecundario} onClick={() => setAnulando(true)}>Anular</button>
         )}
       </div>
@@ -271,6 +275,8 @@ export default function Comprobante() {
       )}
 
       {anulando && <ModalAnular comprobante={comp} onCerrar={() => setAnulando(false)} onAnulado={async () => { setAnulando(false); await cargar(); avisar('Comprobante anulado') }} />}
+
+      {viendoRemision && <DetalleRemision id={comp.origen_id} onCerrar={() => setViendoRemision(false)} onAnulada={async () => { setViendoRemision(false); await cargar(); avisar('Remisión anulada') }} />}
 
       {creandoTercero !== null && (
         <Modal titulo="Nuevo tercero" onCerrar={() => setCreandoTercero(null)}>

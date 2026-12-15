@@ -61,6 +61,10 @@ export const MODULOS = [
     // Sin Dashboard en el menú (2026-11-20): administración lo ve en su Inicio y la gerente de ventas en el suyo
     rutas: ['/of/nueva', '/of/ordenes', '/of/resumen', '/of/calendario', '/of/productos', '/of/clientes', '/of/consecutivos'] },
 
+  // Cotización → remisión de FC (Contabilidad fase 2, 2026-12-15). Las RLS leen rol_permisos con ventas_nivel_minimo().
+  { clave: 'cotizaciones',   grupo: 'Ventas', nombre: 'Cotizaciones y remisiones', detalle: 'Ve: consulta · Registra: clientes, cotizaciones y remisiones (se contabilizan solas) · Todo: además lista de precios y anular remisiones', niveles: ['ve', 'registra', 'todo'], rlsPorMatriz: true,
+    rutas: ['/ventas/cotizaciones', '/ventas/cotizaciones/:id', '/ventas/remisiones', '/ventas/precios'] },
+
   { clave: 'manuales',       grupo: 'Administración', nombre: 'Manuales de procedimiento', detalle: 'Ve: consulta lo aprobado · Registra: crea y ve solo sus propios documentos · Todo: ve todo, revisa y marca obsoletos (aprueba solo ADMIN)', niveles: ['ve', 'registra', 'todo'], rlsPorMatriz: true,
     rutas: ['/manuales'] },
   { clave: 'costeo',         grupo: 'Administración', nombre: 'Costeo', detalle: 'fichas de costo', niveles: ['todo'],
@@ -76,9 +80,9 @@ export const MODULOS = [
   // Contabilidad de FC dentro del ERP (fase 1, 2026-12-15). Las RLS leen rol_permisos con
   // conta_nivel_minimo(): Ve consulta · Registra hace comprobantes y terceros · Todo además
   // cambia el plan de cuentas y cierra meses. Ver contabilidad/PLAN-CUENTAS-FC-REVISION.md.
-  { clave: 'contabilidad',   grupo: 'Administración', nombre: 'Contabilidad', detalle: 'Ve: consulta · Registra: comprobantes y terceros · Todo: además plan de cuentas y cierre de mes', niveles: ['ve', 'registra', 'todo'], rlsPorMatriz: true,
+  { clave: 'contabilidad',   grupo: 'Administración', nombre: 'Contabilidad', detalle: 'Ve: consulta · Registra: comprobantes, recibos de caja y terceros · Todo: además plan de cuentas y cierre de mes', niveles: ['ve', 'registra', 'todo'], rlsPorMatriz: true,
     rutasNivel: { '/contabilidad/cierre': 'todo' },
-    rutas: ['/contabilidad/comprobantes', '/contabilidad/comprobantes/:id', '/contabilidad/plan', '/contabilidad/terceros', '/contabilidad/auxiliar', '/contabilidad/balance', '/contabilidad/cierre'] },
+    rutas: ['/contabilidad/comprobantes', '/contabilidad/comprobantes/:id', '/contabilidad/plan', '/contabilidad/terceros', '/contabilidad/auxiliar', '/contabilidad/balance', '/contabilidad/cierre', '/contabilidad/recibos', '/contabilidad/cartera'] },
   // Innovación: proyectos que el jefe de Innovación y Diseño (Leonardo, JEFE_MANTENIMIENTO) llena y
   // sigue con planos y fotos. Abierto a su rol el 2026-11-20; aprobar es solo de Angie (trigger en la base).
   { clave: 'innovacion',     grupo: 'Administración', nombre: 'Proyectos de innovación', detalle: 'ficha, cronograma y seguimiento con planos · aprueba solo Angie', niveles: ['todo'], rlsPorMatriz: true,

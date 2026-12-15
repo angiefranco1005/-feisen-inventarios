@@ -47,9 +47,9 @@ export const NIVELES_CUENTA = { 1: 'Clase', 2: 'Grupo', 3: 'Cuenta', 4: 'Subcuen
 // Mensajes de la base en español sencillo (las reglas ya traen su texto; esto cubre los genéricos)
 export function mensajeError(e) {
   const m = e?.message || String(e || '')
-  if (/row-level security|permission denied/i.test(m)) return 'Tu usuario no tiene permiso para hacer esto en Contabilidad.'
+  if (/row-level security|permission denied/i.test(m)) return 'Tu usuario no tiene permiso para hacer esto.'
   if (/duplicate key.*conta_cuentas_codigo/i.test(m)) return 'Ya existe una cuenta con ese código.'
-  if (/duplicate key.*conta_terceros_documento/i.test(m)) return 'Ya existe un tercero con ese documento.'
+  if (/duplicate key.*conta_terceros_documento/i.test(m)) return 'Ya existe un tercero con ese documento. Si no lo ves en la lista, pídele a Contabilidad que lo marque como cliente.'
   if (/violates foreign key.*conta_lineas/i.test(m)) return 'La cuenta tiene movimientos: no se puede borrar. Archívala.'
   if (/violates foreign key.*padre/i.test(m)) return 'La cuenta tiene subcuentas: no se puede borrar.'
   return m
