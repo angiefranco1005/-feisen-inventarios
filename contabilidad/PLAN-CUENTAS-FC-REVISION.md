@@ -15,7 +15,22 @@ Decisiones posibles por cuenta: **Pasa** · **Pasa con cambio** (nombre o códig
 
 ---
 
-## Clase 1 · Grupo 11 Disponible (en revisión)
+## Clase 1 · Grupo 11 Disponible: DECIDIDO (15/12/2026)
+
+| Código | Queda como | Decisión |
+|---|---|---|
+| 110500 | **Efectivo** | Pasa con cambio de nombre |
+| 111001 | **Bancos** | Pasa con cambio de nombre. Es cuenta **resumen**: no recibe movimientos directos. Debajo va una subcuenta por cada cuenta bancaria |
+| 111003 | n/a | No pasa (su saldo se resuelve en los saldos iniciales) |
+| 111004 | n/a | No pasa (su saldo se resuelve en los saldos iniciales) |
+
+**Bancos: varios y muchos.** Palabras de Angie: *"usaré muchos muchos bancos, entonces toca dejar la posibilidad de usarlos todos y resumirlos en esa cuenta"*.
+Diseño: cada cuenta bancaria es una subcuenta de 8 dígitos bajo 111001 (11100101, 11100102, …) con banco, tipo (corriente / ahorros / fiducia) y número. El balance muestra 111001 con el total y el auxiliar muestra cada banco por separado. Agregar un banco nuevo = crear una subcuenta desde la pantalla, sin tocar el resto del plan.
+**Implica para el modelo de datos:** el plan de cuentas tiene niveles (clase 1, grupo 2, cuenta 4, subcuenta 6, auxiliar 8 dígitos), cada cuenta conoce a su padre y solo las de último nivel reciben movimientos.
+
+### Detalle que se revisó
+
+FC usa hoy:
 
 FC usa hoy:
 
@@ -35,11 +50,33 @@ Preguntas para Angie:
 
 ---
 
+## Clase 1 · Grupo 13 Deudores (en revisión)
+
+FC usa hoy:
+
+| Código | Nombre en Odoo FC | Mov. total | Mov. 2026 | Último | Saldo | Propuesta |
+|---|---|---:|---:|---|---:|---|
+| 130500 | Cuentas por Cobrar a Clientes | 6.154 | 2.051 | 14/12/2026 | $69.358.666 | Pasa. Siempre con tercero (el cliente) |
+| 133003 | Cuentas por cobrar a socios Alfonso | 33 | 0 | 27/08/2024 | $0 | Pasa con cambio: en el PUC los socios van en la **1325** y no en la 1330 (anticipos). Una sola cuenta 132505 Cuentas por cobrar a socios, con el socio como tercero, en vez de una cuenta por persona |
+| 136500 | Préstamo a trabajadores | 1 | 0 | 08/05/2024 | $100.000 | Pasa (el código ya es el del PUC) con el trabajador como tercero |
+
+Feisen usa y FC podría necesitar:
+- 133000 Anticipos a proveedores (48 mov.)
+- 133001 Anticipo de nómina (44 mov.). Podría ir en la 1365 con el préstamo a trabajadores
+- 1355xx Retenciones que nos practican los clientes (retención en la fuente, ICA). Solo si los clientes de FC le retienen
+- 1390 / 1399 Deudas de difícil cobro y provisión de cartera
+- 130501 Consignaciones sin identificar: en Feisen está dentro de clientes con saldo crédito (−$19,2 M). Ahí queda mal. Si FC lo necesita, va al pasivo (2805 anticipos de clientes)
+
+Preguntas para Angie:
+1. ¿Se acepta mover las cuentas de socios a la 132505 con el socio como tercero?
+2. ¿Cuáles de las de Feisen necesita FC?
+
+---
+
 ## Pendientes por revisar (lo que FC usa hoy)
 
 | Grupo | Cuentas de FC con movimiento |
 |---|---|
-| 13 Deudores | 130500 Cuentas por Cobrar a Clientes (6.154 mov., $69,4 M) · 133003 Cuentas por cobrar a socios Alfonso (33, $0, quieta desde 2024) · 136500 Préstamo a trabajadores (1, $100.000, de 2024) |
 | 22 Proveedores | 220500 Cuentas por pagar a Proveedores (11.970 mov., −$146,3 M) |
 | 23 Cuentas por pagar | 233506 Cuentas por pagar a socios Angie (3, −$25.000, de 2024) |
 | 41 / 42 Ingresos | 412000 Ingresos operacionales (6.595 mov.) · 425502 Ingresos NO operacionales (140) |
