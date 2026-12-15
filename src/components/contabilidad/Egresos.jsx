@@ -3,15 +3,14 @@ import { Link, useSearchParams } from 'react-router-dom'
 import { supabase } from '../../lib/supabase'
 import { fetchAllPages } from '../../utils/fetchAllPages'
 import { PanelLateral, useAviso } from '../shared/ui'
-import { Plus } from '../shared/iconos'
 import { fechaCorta, mensajeError, pesos, textoCuenta, usePermisoConta } from './comun'
-import ListaFina, { botonFino } from './ListaFina'
+import ListaFina from './ListaFina'
 import { Acciones, CabezaFina, Datos, NotaAnulado, Renglon, SeccionFina, accionFina, accionPrincipal, accionRoja, enlaceFino } from './DetalleFino'
 import Historial from './Historial'
 import { numeroCE, numeroCP, redondear } from './comunCompras'
 import { sumar } from '../ventas/comun'
 import ModalMotivo from '../ventas/ModalMotivo'
-import FormEgreso from './FormEgreso'
+import { BotonRegistro, useAlVolver } from './VentanaRegistro'
 
 // ¿Qué se les ha pagado a los proveedores y de dónde salió? Lo que no pagó una compra queda como anticipo.
 const FILTROS = [
@@ -26,8 +25,6 @@ export default function Egresos() {
   const [filas, setFilas] = useState([])
   const [cargando, setCargando] = useState(true)
   const [error, setError] = useState('')
-  const [nuevo, setNuevo] = useState(false)
-  const [aplicando, setAplicando] = useState(null)
   const [anulando, setAnulando] = useState(null)
 
   const cargar = useCallback(async () => {
@@ -39,6 +36,7 @@ export default function Egresos() {
     setCargando(false)
   }, [])
   useEffect(() => { cargar() }, [cargar])
+  useAlVolver(cargar)
 
   const e = filas.find(x => x.id === params.get('ver'))
   const abrir = id => setParams(id ? { ver: id } : {}, { replace: true })
@@ -46,7 +44,7 @@ export default function Egresos() {
   return (
     <div className="space-y-4">
       <ListaFina modulo="Contabilidad › Proveedores" titulo="Pagos a proveedores" todas="Todos" filas={filas} cargando={cargando} error={error} filtros={FILTROS} placeholder="Número, proveedor o banco"
-        accion={registra && <button type="button" className={botonFino} onClick={() => setNuevo(true)}><Plus size={16} /> Nuevo pago</button>}
+        accion={registra && <BotonRegistro a="/contabilidad/pagos/nuevo">Nuevo pago</BotonRegistro>}
         buscarEn={x => `${numeroCE(x.numero)} ${x.proveedor?.nombre || ''} ${x.cuenta?.nombre || ''} ${x.notas || ''}`}
         columnas={{ persona: 'Proveedor', detalle: 'Salió de', ultima: 'Anticipo' }} abrir={x => abrir(x.id)}
         resumen={l => { const vivos = l.filter(x => x.estado === 'contabilizado'), libre = sumar(vivos, 'disponible'); return [pesos(sumar(vivos, 'valor')), ...(libre > 0 ? [`en anticipos ${pesos(libre)}`] : [])] }}
@@ -55,7 +53,7 @@ export default function Egresos() {
         sinCoincidencias="Ningún pago coincide con lo que filtraste."
         vacio="Todavía no hay pagos. Salen solos al registrar una compra pagada; también puedes hacer uno con «Nuevo pago»." />
 
-      {e && !aplicando && (
+      {e && (
         <PanelLateral etiqueta="Pago a proveedor" onCerrar={() => abrir(null)} encabezado={<CabezaFina tipo="Pago a proveedor" estado={e.estado === 'anulado' && 'Anulado'} tono="rojo" numero={numeroCE(e.numero)} valor={pesos(e.valor)} persona={e.proveedor?.nombre} />}>
           {e.estado === 'anulado' && <NotaAnulado>Anulado por {e.anulador?.nombre || '—'} el {fechaCorta(e.anulado_at)}: {e.motivo_anulacion}</NotaAnulado>}
           <Datos datos={[['Fecha', fechaCorta(e.fecha)], ['Hecho por', e.creador?.nombre || '—'], ['Salió de', textoCuenta(e.cuenta), true], e.notas && ['Notas', e.notas, true]]} />
@@ -66,12 +64,11 @@ export default function Egresos() {
           <Acciones>
             <Link className={`${accionFina} mr-auto`} to={`/contabilidad/comprobantes/${e.comprobante_id}`}>Ver asiento</Link>
             {registra && e.estado === 'contabilizado' && <button type="button" className={accionRoja} onClick={() => setAnulando(e)}>Anular</button>}
-            {registra && e.estado === 'contabilizado' && e.disponible > 0 && <button type="button" className={accionPrincipal} onClick={() => setAplicando(e)}>Aplicar anticipo</button>}
+            {registra && e.estado === 'contabilizado' && e.disponible > 0 && <Link className={accionPrincipal} target="_blank" to={`/contabilidad/pagos/nuevo?anticipo=${e.id}`}>Aplicar anticipo</Link>}
           </Acciones>
           <Historial documento="egreso" id={e.id} version={e} puedeNota={registra} />
         </PanelLateral>
       )}
-      {(nuevo || aplicando) && <FormEgreso anticipo={aplicando} onCerrar={() => { setNuevo(false); setAplicando(null) }} onListo={async t => { await cargar(); setNuevo(false); setAplicando(null); avisar(t) }} />}
       {anulando && <ModalMotivo titulo={`Anular ${numeroCE(anulando.numero)}`} boton="Anular pago" explicacion="También se anula su asiento, y las compras que pagaba vuelven a quedar por pagar."
         onAnular={motivo => supabase.rpc('conta_anular_egreso', { p_egreso: anulando.id, p_motivo: motivo })} onCerrar={() => setAnulando(null)} onListo={async () => { await cargar(); setAnulando(null); avisar('Pago anulado') }} />}
       {aviso}

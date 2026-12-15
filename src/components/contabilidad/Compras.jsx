@@ -12,7 +12,6 @@ import { TIPOS_SOPORTE, enlaceSoporte, numeroCE, numeroCP, redondear, subirSopor
 import { sumar } from '../ventas/comun'
 import ModalMotivo from '../ventas/ModalMotivo'
 import { BotonRegistro, useAlVolver } from './VentanaRegistro'
-import FormEgreso from './FormEgreso'
 
 // ¿Qué ha comprado FC, qué falta por pagar y qué compras están sin soporte?
 const CAMPOS = '*, proveedor:conta_terceros(nombre, numero_documento, dv), conta_compra_lineas(*, cuenta:conta_cuentas(codigo, nombre)), conta_egreso_aplicaciones(id, valor, egreso:conta_egresos(id, numero, fecha, estado, valor))'
@@ -71,7 +70,6 @@ export function DetalleCompra({ id, onCerrar, onCambio }) {
   const [c, setC] = useState(null)
   const [error, setError] = useState('')
   const [anulando, setAnulando] = useState(false)
-  const [pagando, setPagando] = useState(false)
   const [subiendo, setSubiendo] = useState(false)
   const archivoRef = useRef(null)
   const cargar = useCallback(async () => {
@@ -81,6 +79,7 @@ export function DetalleCompra({ id, onCerrar, onCambio }) {
     setC(conSaldo(data))
   }, [id])
   useEffect(() => { cargar() }, [cargar])
+  useAlVolver(cargar) // el pago se hace en otra ventana
   const cambio = async t => { await cargar(); onCambio(t) }
 
   const ver = async () => {
@@ -98,7 +97,6 @@ export function DetalleCompra({ id, onCerrar, onCambio }) {
   }
   // un pago que también cubre otras compras (o dejó anticipo) no se anula con esta: la base lo pide aparte
   const compartido = c?.pagos.find(a => redondear(c.pagos.filter(x => x.egreso.id === a.egreso.id).reduce((t, x) => t + Number(x.valor), 0)) !== Number(a.egreso.valor))
-  if (pagando) return <FormEgreso compra={c} onCerrar={() => setPagando(false)} onListo={async t => { await cambio(t); setPagando(false) }} />
 
   return (
     <>
@@ -129,7 +127,7 @@ export function DetalleCompra({ id, onCerrar, onCambio }) {
           <Acciones>
             <Link className={`${accionFina} mr-auto`} to={`/contabilidad/comprobantes/${c.comprobante_id}`}>Ver asiento</Link>
             {registra && c.estado === 'contabilizada' && <button type="button" className={accionRoja} onClick={() => setAnulando(true)}>Anular</button>}
-            {registra && c.saldo > 0 && <button type="button" className={accionPrincipal} onClick={() => setPagando(true)}>Pagar</button>}
+            {registra && c.saldo > 0 && <Link className={accionPrincipal} target="_blank" to={`/contabilidad/pagos/nuevo?compra=${c.id}`}>Pagar</Link>}
           </Acciones>
           <Historial documento="compra" id={c.id} version={c} puedeNota={registra} />
         </>}

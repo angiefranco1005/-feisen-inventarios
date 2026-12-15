@@ -3554,7 +3554,9 @@ Pedido de Angie: lo que sale de la fundición de aluminio (poleas de la coquilla
 - `/contabilidad/remisiones/nueva` (`ventas/NuevaRemision.jsx`): se escoge la cotización aprobada con algo por despachar. «Hacer remisión» de la cotización abre la misma página con `?cotizacion=id`; la tarjeta que tenía la cotización ya no existe. La remisión sigue saliendo siempre de una cotización aprobada (regla de la base).
 - `/contabilidad/compras/nueva` (`contabilidad/NuevaCompra.jsx`, antes `FormCompra.jsx`). Los borradores automáticos conservan su clave.
 - Las dos rutas piden nivel «registra». Al volver a la pestaña de la lista o de la cotización, se recarga sola (`useAlVolver`).
-- Recibos de caja y pagos a proveedores siguen con el panel lateral. No hubo cambios en la base.
+- Recibos (`/contabilidad/recibos/nuevo`, `NuevoRecibo.jsx`; antes `FormRecibo`) y pagos (`/contabilidad/pagos/nuevo`, `NuevoPago.jsx`; antes `FormEgreso`) también. Parámetros: `?cliente=`, `?favor=` (aplicar saldo a favor); `?proveedor=`, `?compra=`, `?anticipo=` (aplicar anticipo). Los usan las listas, Cartera, Cuentas por pagar y «Pagar» de una compra.
+- La tabla de a qué documentos se aplica un pago es `contabilidad/Reparto.jsx`, la misma para clientes y proveedores.
+- El panel lateral queda solo para ver un documento. No hubo cambios en la base.
 
 ## Cartera y Cuentas por pagar como Odoo, y estado de cuenta (15/12/2026)
 

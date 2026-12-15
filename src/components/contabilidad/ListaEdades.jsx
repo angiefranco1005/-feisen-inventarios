@@ -34,8 +34,8 @@ export async function cargarNotas(codigo, signo) {
   return { data: [...m.values()].filter(n => n.valor), error }
 }
 
-// docs: [{ id, tercero_id, numero, detalle?, fecha, vence, valor (negativo = a favor), abrir? | a?, accion?: [texto, fn] }]
-// acciones: t => [[texto, fn]], además de «Estado de cuenta» y «Apuntes contables»
+// docs: [{ id, tercero_id, numero, detalle?, fecha, vence, valor (negativo = a favor), abrir? | a?, accion?: [texto, ruta] }]
+// acciones: t => [[texto, ruta]], que se abren en otra ventana, además de «Estado de cuenta» y «Apuntes contables»
 export default function ListaEdades({ modulo, titulo, persona, personas, docs, terceros, cargando, error, acciones, vacio }) {
   const buscarRef = useRef(null)
   useAtajoBuscar(buscarRef)
@@ -63,7 +63,7 @@ export default function ListaEdades({ modulo, titulo, persona, personas, docs, t
   const Acciones = ({ f }) => <>
     {f.id && <><Link className={enlace} to={`/contabilidad/cuentas/${f.id}`} target="_blank">Estado de cuenta</Link>
       <Link className={enlace} to={`/contabilidad/cuentas/${f.id}?ver=apuntes`} target="_blank">Apuntes contables</Link>
-      {acciones(f).map(([t, fn]) => <button key={t} type="button" className={enlace} onClick={fn}>{t}</button>)}</>}
+      {acciones(f).map(([t, ruta]) => <Link key={t} className={enlace} to={ruta} target="_blank">{t}</Link>)}</>}
   </>
   const Documento = ({ d }) => {
     const c = 'text-left text-feisen-azul hover:underline underline-offset-4'
@@ -112,7 +112,7 @@ export default function ListaEdades({ modulo, titulo, persona, personas, docs, t
                           <td className="pl-[39px] pr-2 py-2 truncate" title={d.detalle || undefined}><Documento d={d} /></td>
                           <td className="px-2 py-2 text-right whitespace-nowrap">{fechaCorta(d.fecha)}</td>
                           {EDADES.map((e, k) => <td key={e} className="px-2 py-2 text-right whitespace-nowrap">{k === d.edad && <Cifra v={d.valor} />}</td>)}
-                          <td className="pl-2 pr-6 py-2 text-right">{d.accion && <button type="button" className="text-xs text-feisen-azul hover:underline underline-offset-4" onClick={d.accion[1]}>{d.accion[0]}</button>}</td>
+                          <td className="pl-2 pr-6 py-2 text-right">{d.accion && <Link className="text-xs text-feisen-azul hover:underline underline-offset-4" to={d.accion[1]} target="_blank">{d.accion[0]}</Link>}</td>
                         </tr>))}
                     </Fragment>)
                 })}</tbody>
@@ -130,7 +130,7 @@ export default function ListaEdades({ modulo, titulo, persona, personas, docs, t
                     <p className="pb-2 text-xs text-feisen-texto-2 flex flex-wrap gap-x-4 gap-y-1">{f.edades.map((v, k) => v !== 0 && <span key={k}>{EDADES[k]}: <Cifra v={v} /></span>)}</p>
                     {f.docs.map(d => <div key={d.id} className="py-2.5 border-t border-feisen-borde-suave flex justify-between gap-3"><div className="min-w-0"><Documento d={d} />
                       <p className="text-xs text-feisen-texto-2">{fechaCorta(d.fecha)}{d.edad > 0 && d.valor > 0 && ` · vencida hace ${diasVencido(d.vence)} días`}</p></div>
-                      <div className="shrink-0 text-right"><Cifra v={d.valor} />{d.accion && <button type="button" className={`${enlace} !flex ml-auto`} onClick={d.accion[1]}>{d.accion[0]}</button>}</div></div>)}
+                      <div className="shrink-0 text-right"><Cifra v={d.valor} />{d.accion && <Link className={`${enlace} !flex justify-end`} to={d.accion[1]} target="_blank">{d.accion[0]}</Link>}</div></div>)}
                   </div>}
                 </li>)
             })}<li className="px-4 py-3 flex justify-between text-sm"><span>Total</span><Cifra v={totales[6]} /></li></ul>

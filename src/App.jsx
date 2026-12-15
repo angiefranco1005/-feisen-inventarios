@@ -87,6 +87,8 @@ import CierreMes                from './components/contabilidad/CierreMes'
 import RecibosCaja              from './components/contabilidad/Recibos'
 import CarteraClientes          from './components/contabilidad/Cartera'
 import ComprasConta             from './components/contabilidad/Compras'
+import NuevoRecibo              from './components/contabilidad/NuevoRecibo'
+import NuevoPago                from './components/contabilidad/NuevoPago'
 import NuevaCompra              from './components/contabilidad/NuevaCompra'
 import PagosProveedores         from './components/contabilidad/Egresos'
 import PorPagar                 from './components/contabilidad/PorPagar'
@@ -159,8 +161,8 @@ function AppRoutes() {
     '/finanzas/posicion': <PosicionFinanzas />, '/finanzas/flujo': <FlujoCaja />, '/finanzas/eeff': <Eeff />, '/finanzas/impuestos': <Impuestos />,
     '/contabilidad/comprobantes': <ComprobantesConta />, '/contabilidad/comprobantes/:id': <ComprobanteConta />, '/contabilidad/plan': <PlanCuentas />,
     '/contabilidad/terceros': <TercerosConta />, '/contabilidad/auxiliar': <AuxiliarConta />, '/contabilidad/balance': <BalancePrueba />, '/contabilidad/ventas-centro': <VentasCentro />, '/contabilidad/cierre': <CierreMes />,
-    '/contabilidad/recibos': <RecibosCaja />, '/contabilidad/cartera': <CarteraClientes />,
-    '/contabilidad/compras': <ComprasConta />, '/contabilidad/compras/nueva': <NuevaCompra />, '/contabilidad/pagos': <PagosProveedores />, '/contabilidad/por-pagar': <PorPagar />, '/contabilidad/cuentas/:id': <EstadoCuenta />,
+    '/contabilidad/recibos': <RecibosCaja />, '/contabilidad/recibos/nuevo': <NuevoRecibo />, '/contabilidad/cartera': <CarteraClientes />,
+    '/contabilidad/compras': <ComprasConta />, '/contabilidad/compras/nueva': <NuevaCompra />, '/contabilidad/pagos': <PagosProveedores />, '/contabilidad/pagos/nuevo': <NuevoPago />, '/contabilidad/por-pagar': <PorPagar />, '/contabilidad/cuentas/:id': <EstadoCuenta />,
     '/ventas/cotizaciones': <Cotizaciones />, '/ventas/cotizaciones/:id': <Cotizacion />, '/contabilidad/remisiones': <Remisiones />, '/contabilidad/remisiones/nueva': <NuevaRemision />, '/ventas/precios': <ListaPrecios />,
     '/innovacion': <ProyectosInnovacion />, '/innovacion/:id': <FichaProyectoInnovacion />,
     '/manuales': <Manuales />,
