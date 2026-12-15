@@ -3536,3 +3536,9 @@ Pedido de Angie: lo que sale de la fundición de aluminio (poleas de la coquilla
 - Debajo salen quienes no aparecen: con evaluación pero sin Proyección (sin potencial no hay cuadrante) y sin evaluación completa.
 - La matriz de cada evaluación grupal se mantiene y usa el mismo dibujo (`MatrizTalento.jsx`).
 - Al abrir una evaluación desde Individuales o Matriz, «volver» regresa a esa pestaña (`location.state.volver`).
+
+## 2026-12-15 — Contabilidad de FC, fase 3: compras y pagos a proveedores (SQL listo, sin aplicar)
+- **Cómo se trabaja hoy en Odoo FC (2026, función `contabilidad-plan`, acción `muestra_compras`, solo lectura):** 1.797 compras, casi todas de un renglón "GENERICO" con cuenta y valor; 96 % pagadas; 3 de cada 4 pagos salen de caja; 27 % con número de factura y 20 % con adjunto; $135.894.750 por pagar en 83 compras.
+- **Decisiones de Angie:** renglones por producto (cantidad y precio) **o** "Genérico" por ahora ("eso más adelante cambiará"); separadas de las órdenes de compra; soporte opcional con aviso.
+- **Diseño:** `supabase/migraciones/2026-12-15_contabilidad_compras.sql`. Compra CP: débito costo/gasto, crédito 220500. Pago CE: débito 220500, crédito efectivo o banco. Se puede pagar al registrar. Lo pagado sin compra queda como anticipo. El proveedor del ERP se vuelve tercero contable la primera vez que se le compra. No mueve inventario.
+- La misma factura del mismo proveedor no entra dos veces. Anular una compra puede anular también los pagos que eran solo de ella.
