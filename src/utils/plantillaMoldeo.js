@@ -6,6 +6,8 @@
 //   · CANT._PIEZAS PLANEADO (antes «Por pieza»): (11/12/2026, pedido de Fundición) una fila por pieza del BOM con la cantidad
 //                     unificada de todas las máquinas que la usan; AQUÍ se asigna el moldeador, una vez
 //                     por pieza y no en cada máquina. "Por máquina" muestra lo asignado (solo lectura).
+//                     Desde el 15/12/2026 la CANTIDAD de esta hoja es la que carga la app: sale calculada
+//                     y Fundición la ajusta encima según las cajas con placa y los modelos sueltos.
 //   · Piezas sueltas: Pieza · Cantidad · Moldeador, para lo que no sale de una máquina.
 // A la derecha de "Por máquina" va el resumen: piezas y kg, piezas sin moldeador y carga por moldeador.
 // Las listas (piezas, máquinas, BOM y moldeadores) se leen AL DÍA al descargar, por eso no es un
@@ -177,16 +179,16 @@ export function construirPlantillaMoldeo({ piezas, maquinas, bom, moldeadores })
   const rpm = c => `'Por máquina'!$${c}$${FILA_ENC + 1}:$${c}$${ultimaPm}`
   const pp = hoja()
   pp.pon('A1', 'Cantidad de piezas planeado · Fundición', est.titulo)
-  pp.pon('A2', 'Cantidad de cada pieza sumando todas las máquinas que la usan (se calcula de "Por máquina").', est.normal)
-  pp.pon('A3', 'Asigne aquí el moldeador (celda amarilla), una vez por pieza. Las piezas en blanco no se van a moldear.', est.gris)
+  pp.pon('A2', 'Esta hoja es la que carga la app. La cantidad sale de "Por máquina"; si va a moldear otra (cajas con placa, modelo suelto), escríbala encima.', est.normal)
+  pp.pon('A3', 'Asigne aquí el moldeador, una vez por pieza. Las piezas sin cantidad o en 0 no se cargan. Una cantidad escrita a mano ya no cambia si cambia las máquinas.', est.gris)
   pp.pon('A4', 'Si una pieza se reparte entre dos moldeadores, asigne uno aquí y repártala en la app con "Repartir con otro moldeador".', est.gris)
-  ;['Pieza', 'Cantidad (se calcula)', 'Moldeador', 'Peso (kg)', 'Kg (se calcula)', 'Máquinas que la usan']
+  ;['Pieza', 'Cantidad a moldear', 'Moldeador', 'Peso (kg)', 'Kg (se calcula)', 'Máquinas que la usan']
     .forEach((t, c) => pp.pon(XLSX.utils.encode_cell({ r: FILA_ENC - 1, c }), t, est.encab))
   piezasBom.forEach((nombre, i) => {
     const f = ppPrimera + i
     pp.pon(`A${f}`, nombre, est.dato)
     const suma = `SUMIFS(${rpm('C')},${rpm('A')},A${f},${rpm('B')},">0")`
-    pp.formula(`B${f}`, `IF(${suma}=0,"",${suma})`, est.calculo, '#,##0')
+    pp.formula(`B${f}`, `IF(${suma}=0,"",${suma})`, derecha(est.entrada), '#,##0')
     pp.pon(`C${f}`, '', est.entrada)
     pp.formula(`D${f}`, pesoDe(`A${f}`), est.calculo, '#,##0.00')
     pp.formula(`E${f}`, `IF(B${f}="","",B${f}*D${f})`, est.calculo, '#,##0.00')
@@ -196,7 +198,11 @@ export function construirPlantillaMoldeo({ piezas, maquinas, bom, moldeadores })
   pp.ws['!cols'] = [{ wch: 40 }, { wch: 12 }, { wch: 34 }, { wch: 10 }, { wch: 12 }, { wch: 60 }]
   pp.ws['!rows'] = Object.assign([], { [FILA_ENC - 1]: { hpt: 30 } })
   pp.ws['!autofilter'] = { ref: `A${FILA_ENC}:F${ppUltima}` }
-  const validacionesPp = [piezasBom.length && validacionMoldeador(`C${ppPrimera}:C${ppUltima}`)].filter(Boolean)
+  const validacionesPp = [
+    piezasBom.length && { sqref: `B${ppPrimera}:B${ppUltima}`, tipo: 'whole', f1: 0, extra: 'operator="greaterThanOrEqual"',
+      titulo: 'Cantidad', msg: 'La cantidad es un número entero (0 o en blanco si no se va a moldear).' },
+    piezasBom.length && validacionMoldeador(`C${ppPrimera}:C${ppUltima}`),
+  ].filter(Boolean)
 
   // ── Pestaña "Piezas sueltas" ───────────────────────────────────────────────────────────
   const ps = hoja()
@@ -313,9 +319,11 @@ export async function descargarPlantillaMoldeo() {
 // ── Subir la plantilla llena ──────────────────────────────────────────────────────────────
 // Lee el Excel (ArrayBuffer) y lo convierte en lo que necesita "Nueva orden de moldeo":
 //   { fecha: 'YYYY-MM-DD', cantidades: { maquinaId: n }, lineas: [{ item_id, nombre, peso_unitario,
-//     cantidad_planeada, asignado_a, origen: 'bom'|'libre' }], avisos: [texto] }
-// La cantidad de cada pieza se calcula aquí (máquinas × por máquina), no se confía en el valor que
-// Excel guardó. Las piezas se juntan por pieza + moldeador. Lo que no se reconoce va en `avisos`;
+//     cantidad_planeada, asignado_a, origen: 'bom'|'libre' }], omitidas: [item_id], avisos: [texto] }
+// La cantidad de cada pieza es la de "CANT._PIEZAS PLANEADO" (15/12/2026, pedido de Fundición), no la de
+// "Por máquina": ahí la ajustan a lo que rinden las cajas. "Por máquina" da las máquinas de la orden y
+// sirve para comparar, y para las plantillas viejas sin esa hoja. `omitidas` = piezas de la hoja que
+// quedaron en blanco o en 0 (no se van a moldear, aunque estén en el BOM). Las piezas se juntan por pieza + moldeador. Lo que no se reconoce va en `avisos`;
 // lo que impide cargar lanza un error con el motivo.
 const normNombre = s => String(s ?? '').normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/\s+/g, ' ').trim().toUpperCase()
 const numero = v => {
@@ -333,7 +341,7 @@ const fechaDe = v => {
 }
 
 export function leerPlantillaMoldeo(buffer, { maquinas, items }) {
-  const wb = XLSX.read(new Uint8Array(buffer), { type: 'array' })
+  const wb = XLSX.read(new Uint8Array(buffer), { type: 'array', sheetStubs: true }) // sheetStubs: distingue celda borrada de fórmula sin calcular
   const pm = wb.Sheets['Por máquina'], ps = wb.Sheets['Piezas sueltas']
   if (!pm || !ps) throw new Error('El archivo no es la plantilla de planeación de moldeo (faltan las pestañas "Por máquina" y "Piezas sueltas").')
   const val = (ws, ref) => ws[ref]?.v
@@ -342,16 +350,9 @@ export function leerPlantillaMoldeo(buffer, { maquinas, items }) {
   }
 
   const avisos = []
-  // Moldeador por pieza (pestaña "Por pieza", plantillas desde el 11/12/2026). En las anteriores se
-  // asignaba en cada máquina (columna D de "Por máquina").
+  // Hoja de piezas unificadas (plantillas desde el 11/12/2026): cantidad y moldeador por pieza. En las
+  // anteriores no existe: se calcula por máquina y el moldeador va en la columna D de "Por máquina".
   const pp = wb.Sheets[HOJA_PIEZAS] || wb.Sheets['Por pieza']   // 'Por pieza': nombre de los primeros archivos (11/12/2026)
-  const moldeadorPorPieza = new Map()
-  if (pp) {
-    for (let r = FILA_ENC + 1; r <= XLSX.utils.decode_range(pp['!ref'] || 'A1:A1').e.r + 1; r++) {
-      const a = val(pp, `A${r}`)
-      if (a != null && String(a).trim() !== '') moldeadorPorPieza.set(normNombre(a), String(val(pp, `C${r}`) ?? '').trim())
-    }
-  }
   const itemPorNombre = new Map(items.map(i => [normNombre(i.nombre), i]))
   const maqPorNombre = new Map(maquinas.map(m => [normNombre(m.nombre), m]))
 
@@ -375,6 +376,7 @@ export function leerPlantillaMoldeo(buffer, { maquinas, items }) {
 
   // Por máquina: fila de máquina (B = "Máquinas a producir →", C = cuántas) y debajo sus piezas
   const cantidades = {}
+  const segunMaquinas = new Map()   // pieza → cantidad máquinas × BOM
   let cantMaquina = 0
   for (let r = FILA_ENC + 1; r <= ultimaFila(pm); r++) {
     const a = val(pm, `A${r}`), b = val(pm, `B${r}`), c = val(pm, `C${r}`), d = val(pm, `D${r}`)
@@ -391,8 +393,43 @@ export function leerPlantillaMoldeo(buffer, { maquinas, items }) {
       continue
     }
     const porMaquina = numero(b)
-    if (cantMaquina > 0 && Number.isFinite(porMaquina) && porMaquina > 0)
-      sumar(a, cantMaquina * porMaquina, pp ? (moldeadorPorPieza.get(normNombre(a)) || '') : d, 'bom')
+    if (cantMaquina > 0 && Number.isFinite(porMaquina) && porMaquina > 0) {
+      if (pp) segunMaquinas.set(normNombre(a), (segunMaquinas.get(normNombre(a)) || 0) + cantMaquina * porMaquina)
+      else sumar(a, cantMaquina * porMaquina, d, 'bom')
+    }
+  }
+
+  // CANT._PIEZAS PLANEADO: Pieza · Cantidad · Moldeador. Manda la cantidad que muestra la hoja
+  const omitidas = new Set(), quitadas = []
+  if (pp) {
+    const enHoja = new Map()   // pieza → { nombre, cant } (una pieza puede estar en dos filas)
+    const malas = []
+    for (let r = FILA_ENC + 1; r <= ultimaFila(pp); r++) {
+      const a = val(pp, `A${r}`), celda = pp[`B${r}`]
+      if (a == null || String(a).trim() === '') continue
+      const k = normNombre(a)
+      let cant
+      if (celda?.f && celda.t === 'z') cant = enHoja.has(k) ? 0 : (segunMaquinas.get(k) || 0) // el programa no calculó la fórmula
+      else if (celda?.v == null || String(celda.v).trim() === '') cant = 0
+      else cant = celda.t === 'e' ? NaN : numero(celda.v)
+      if (!Number.isFinite(cant) || cant < 0) { malas.push(`${String(a).trim()} (fila ${r})`); cant = 0 }
+      cant = Math.round(cant)
+      const e = enHoja.get(k) || { nombre: String(a).trim(), cant: 0 }
+      e.cant += cant
+      enHoja.set(k, e)
+      if (cant > 0) sumar(a, cant, val(pp, `C${r}`), segunMaquinas.has(k) ? 'bom' : 'libre')
+    }
+    const cambiadas = []
+    for (const [k, e] of enHoja) {
+      const esperado = segunMaquinas.get(k) || 0
+      if (e.cant === 0) {
+        const item = itemPorNombre.get(k)
+        if (item) omitidas.add(item.id)
+        if (esperado > 0) quitadas.push({ id: item?.id, texto: `${e.nombre} (${esperado})` })
+      } else if (e.cant !== esperado) cambiadas.push(`${e.nombre} ${esperado} → ${e.cant}`)
+    }
+    if (malas.length) avisos.push(`La cantidad no es un número válido en "${HOJA_PIEZAS}" y no se cargó: ${malas.join(', ')}.`)
+    if (cambiadas.length) avisos.push(`Cantidades distintas a las del BOM de las máquinas; se cargó la de "${HOJA_PIEZAS}": ${cambiadas.join(', ')}.`)
   }
 
   // Piezas sueltas: Pieza · Cantidad · Moldeador
@@ -403,10 +440,13 @@ export function leerPlantillaMoldeo(buffer, { maquinas, items }) {
     sumar(a, Math.round(b), c, 'libre')
   }
 
+  // Las que se pasaron a "Piezas sueltas" sí se cargaron: no se avisan
+  const noVan = quitadas.filter(q => ![...lineas.values()].some(x => x.item_id === q.id)).map(q => q.texto)
+  if (noVan.length) avisos.push(`Están en el BOM de las máquinas, pero sin cantidad en "${HOJA_PIEZAS}", y no se cargaron: ${noVan.join(', ')}.`)
   if (sinCatalogo.size) avisos.push(`No están en el catálogo de Fundición y no se cargaron: ${[...sinCatalogo].join(', ')}.`)
   const sinMoldeador = [...lineas.values()].filter(l => !l.asignado_a).length
   if (sinMoldeador) avisos.push(`${sinMoldeador} pieza${sinMoldeador !== 1 ? 's quedaron' : ' quedó'} sin moldeador: asígnelo antes de guardar si corresponde.`)
   const resultado = [...lineas.values()].sort((x, y) => x.nombre.localeCompare(y.nombre, 'es') || x.asignado_a.localeCompare(y.asignado_a, 'es'))
   if (resultado.length === 0) throw new Error('La plantilla no tiene nada para moldear: escriba cuántas máquinas producir o agregue piezas sueltas.')
-  return { fecha, cantidades, lineas: resultado, avisos }
+  return { fecha, cantidades, lineas: resultado, omitidas: [...omitidas], avisos }
 }

@@ -3564,3 +3564,12 @@ Pedido de Angie: lo que sale de la fundición de aluminio (poleas de la coquilla
 - **No se conservan:** firmas, fotos sin subir y archivos adjuntos (el aviso los nombra). El **diagnóstico** de una incapacidad tampoco, a propósito: es dato de salud y el equipo puede ser compartido.
 - **Gotcha de la transición:** los equipos que tengan abierta la versión anterior todavía traen el comportamiento viejo hasta que tomen esta; en ese paso se pueden recargar una última vez.
 - **Gotcha:** la OC en curso solo borra su borrador al terminar todo (PDF y pedidos); si falla algo después de crearla, reintentar termina esa misma y no crea otra.
+
+## 2026-12-15 · Plantilla de moldeo: la cantidad que se carga es la de «CANT._PIEZAS PLANEADO»
+- Pedido de Fundición: en esa hoja ajustan las cantidades a las cajas con placa y los modelos sueltos (más rendimiento, menos tiempo acomodando matrices). Antes la app ignoraba esa cantidad y cargaba máquinas × BOM.
+- **Lectura (`leerPlantillaMoldeo`):** manda la cantidad que muestra esa hoja, escrita a mano o calculada. «Por máquina» solo da las máquinas de la orden y sirve para comparar.
+  - En blanco o en 0: la pieza no se carga, aunque esté en el BOM, y se avisa (`omitidas`; `subirPlantilla` ya no la vuelve a agregar). Si la pieza no aparece en la hoja, se sigue agregando desde el BOM con aviso.
+  - Se avisa qué cantidades difieren del BOM («POLEA 25 → 30») y las que no son un número válido.
+  - Fórmula sin calcular (archivo que no pasó por Excel) y plantillas viejas sin esa hoja: se calcula por máquina, como antes.
+- **Plantilla nueva:** la columna quedó amarilla, «Cantidad a moldear», con validación de número entero. Las plantillas ya descargadas también sirven.
+- **Ojo:** «Recalcular BOM» y calcular desde el paso 1 reemplazan las cantidades por las del BOM; el aviso de la pantalla lo dice.

@@ -433,7 +433,8 @@ export default function CrearOrdenMoldeo() {
       // Se compara con el BOM del sistema (11/12/2026): una orden de 20 RANA GRANDE llegó sin el PLATO
       // RANA CONVENCIONAL CON HUECO y hubo que agregarlo a mano como "Adicional". Lo que el archivo no
       // trae de una máquina se agrega con la cantidad del BOM (sin moldeador) y se avisa; una pieza del
-      // BOM que venga en "Piezas sueltas" queda marcada como BOM.
+      // BOM que venga en "Piezas sueltas" queda marcada como BOM. Las que están en la hoja
+      // CANT._PIEZAS PLANEADO en blanco o en 0 (leida.omitidas) no se agregan: se decidió no moldearlas.
       const maqIds = Object.keys(leida.cantidades)
       if (maqIds.length) {
         const { data: bom, error: errBom } = await supabase.from('paquete_items')
@@ -446,7 +447,7 @@ export default function CrearOrdenMoldeo() {
         }
         const agregadas = []
         for (const [itemId, e] of Object.entries(esperado)) {
-          if (e.cant <= 0) continue
+          if (e.cant <= 0 || leida.omitidas.includes(itemId)) continue
           const suyas = leida.lineas.filter(l => l.item_id === itemId)
           if (suyas.length) { suyas.forEach(l => { l.origen = 'bom' }); continue }
           leida.lineas.push({ item_id: itemId, nombre: e.nombre, peso_unitario: e.peso, cantidad_planeada: e.cant, asignado_a: '', origen: 'bom' })
@@ -722,7 +723,7 @@ export default function CrearOrdenMoldeo() {
               ))}
             </ul>
           )}
-          <p className="text-xs text-feisen-texto-2">Si vuelve al paso 1 y recalcula, las piezas se agrupan de nuevo y cada una queda con un solo moldeador.</p>
+          <p className="text-xs text-feisen-texto-2">No toque “Recalcular BOM” ni vuelva a calcular desde el paso 1: las cantidades de la plantilla se cambiarían por las del BOM y cada pieza quedaría con un solo moldeador.</p>
         </div>
       )}
 
