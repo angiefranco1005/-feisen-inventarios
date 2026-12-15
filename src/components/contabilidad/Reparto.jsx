@@ -1,5 +1,6 @@
 // A qué documentos se aplica un pago. Lo usan el recibo de caja (remisiones) y el pago a proveedor (compras).
 import { accionFina, rotulo } from './DetalleFino'
+import { Tarjeta } from './FormatoDocumento'
 import { campo, fechaCorta, formatoEntrada, hoy, leerPesos, pesos } from './comun'
 
 const redondo = n => Math.round(n * 100) / 100
@@ -19,14 +20,14 @@ export function cuentasReparto(valor, pendientes, aplicado) {
   return { suma, sobra: redondo(valor - suma), pasada: pendientes.find(p => leerPesos(aplicado[p.id]) > Number(p.saldo) + 0.001) }
 }
 
-const COLUMNAS = 'sm:grid-cols-[minmax(0,1fr)_110px_130px_170px]'
+const COLUMNAS = 'sm:grid-cols-[minmax(0,1fr)_90px_115px_140px]'
 export default function Reparto({ titulo, numero, pendientes, aplicado, onCambiar, valor, cargando, vacio }) {
-  if (cargando) return <p className="text-[13px] text-feisen-texto-2">Buscando lo que falta por pagar…</p>
-  if (!pendientes.length) return <section><h2 className={`${rotulo} pb-2 border-b border-feisen-borde-suave`}>{titulo}</h2><p className="py-3 text-[13px] text-feisen-texto-2">{vacio}</p></section>
+  if (cargando) return <Tarjeta titulo={titulo}><p className="text-[13px] text-feisen-texto-2">Buscando lo que falta por pagar…</p></Tarjeta>
+  if (!pendientes.length) return <Tarjeta titulo={titulo}><p className="text-[13px] text-feisen-texto-2">{vacio}</p></Tarjeta>
   return (
-    <section>
+    <Tarjeta titulo={titulo}>
       <div className={`grid grid-cols-[minmax(0,1fr)_auto] ${COLUMNAS} gap-x-4 pb-2 border-b border-feisen-borde-suave`}>
-        <h2 className={rotulo}>{titulo}</h2>
+        <span className={rotulo}>Documento</span>
         <span className={`${rotulo} !hidden sm:!block`}>Vence</span><span className={`${rotulo} !hidden sm:!block text-right`}>Saldo</span><span className={`${rotulo} text-right`}>Se aplica</span>
       </div>
       <ul className="divide-y divide-feisen-borde-suave text-[13px] text-feisen-texto tabular-nums">{pendientes.map(p => {
@@ -42,8 +43,8 @@ export default function Reparto({ titulo, numero, pendientes, aplicado, onCambia
       })}</ul>
       <div className="flex items-baseline justify-between gap-4 pt-3 border-t border-feisen-borde">
         <button type="button" className={`${accionFina} !text-feisen-azul`} onClick={() => onCambiar(repartir(valor, pendientes))}>Repartir solo</button>
-        <p className="tabular-nums text-feisen-texto"><span className="text-[13px] text-feisen-texto-2 mr-3">Aplicado</span><span className="text-xl font-normal tracking-tight">{pesos(cuentasReparto(valor, pendientes, aplicado).suma)}</span></p>
+        <p className="tabular-nums text-feisen-texto"><span className="text-[13px] text-feisen-texto-2 mr-3">Aplicado</span><span className="text-sm font-semibold">{pesos(cuentasReparto(valor, pendientes, aplicado).suma)}</span></p>
       </div>
-    </section>
+    </Tarjeta>
   )
 }

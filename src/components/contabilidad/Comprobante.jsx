@@ -12,7 +12,6 @@ import {
 } from './comun'
 import Historial from './Historial'
 import { FormTercero } from './Terceros'
-import { DetalleRemision } from '../ventas/Remisiones'
 
 // Un comprobante: se arma en borrador (se puede guardar a medias), y al contabilizarlo la base
 // revisa partida doble, terceros obligatorios, cuentas resumen y mes cerrado, y le da el número.
@@ -36,7 +35,6 @@ export default function Comprobante() {
   const [trabajando, setTrabajando] = useState(false)
   const [error, setError] = useState('')
   const [anulando, setAnulando] = useState(false)
-  const [viendoRemision, setViendoRemision] = useState(false)
   const [creandoTercero, setCreandoTercero] = useState(null) // índice de línea, o 'cab'
 
   const cargar = useCallback(async () => {
@@ -189,10 +187,10 @@ export default function Comprobante() {
             </p>
           )}
         </div>
-        {comp?.origen === 'recibo' && <Link className={botonSecundario} to={`/contabilidad/recibos?ver=${comp.origen_id}`}>Ver recibo de caja</Link>}
-        {comp?.origen === 'compra' && <Link className={botonSecundario} to={`/contabilidad/compras?ver=${comp.origen_id}`}>Ver compra</Link>}
-        {comp?.origen === 'egreso' && <Link className={botonSecundario} to={`/contabilidad/pagos?ver=${comp.origen_id}`}>Ver pago</Link>}
-        {comp?.origen === 'remision' && <button type="button" className={botonSecundario} onClick={() => setViendoRemision(true)}>Ver remisión</button>}
+        {comp?.origen === 'recibo' && <Link className={botonSecundario} to={`/contabilidad/recibos/${comp.origen_id}`}>Ver recibo de caja</Link>}
+        {comp?.origen === 'compra' && <Link className={botonSecundario} to={`/contabilidad/compras/${comp.origen_id}`}>Ver compra</Link>}
+        {comp?.origen === 'egreso' && <Link className={botonSecundario} to={`/contabilidad/pagos/${comp.origen_id}`}>Ver pago</Link>}
+        {comp?.origen === 'remision' && <Link className={botonSecundario} to={`/contabilidad/remisiones/${comp.origen_id}`}>Ver remisión</Link>}
         {registra && comp?.estado === 'contabilizado' && comp.origen === 'manual' && (
           <button type="button" className={botonSecundario} onClick={() => setAnulando(true)}>Anular</button>
         )}
@@ -304,7 +302,6 @@ export default function Comprobante() {
 
       {anulando && <ModalAnular comprobante={comp} onCerrar={() => setAnulando(false)} onAnulado={async () => { setAnulando(false); await cargar(); avisar('Comprobante anulado') }} />}
 
-      {viendoRemision && <DetalleRemision id={comp.origen_id} onCerrar={() => setViendoRemision(false)} onAnulada={async () => { setViendoRemision(false); await cargar(); avisar('Remisión anulada') }} />}
 
       {creandoTercero !== null && (
         <Modal titulo="Nuevo tercero" onCerrar={() => setCreandoTercero(null)}>

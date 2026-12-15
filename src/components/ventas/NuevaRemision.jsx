@@ -1,17 +1,17 @@
 import { useCallback, useEffect, useState } from 'react'
-import { Link, useSearchParams } from 'react-router-dom'
+import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { supabase } from '../../lib/supabase'
+import { useAuth } from '../../contexts/AuthContext'
 import { useBorradorForm } from '../../hooks/useBorrador'
 import { fetchAllPages } from '../../utils/fetchAllPages'
 import AvisoBorrador from '../shared/AvisoBorrador'
-import { FileDown } from '../shared/iconos'
-import { Cargando, Error as Aviso, Selector, campo, fechaCorta, hoy, mensajeError, pesos } from '../contabilidad/comun'
-import { accionFina, accionPrincipal, rotulo } from '../contabilidad/DetalleFino'
-import VentanaRegistro, { Campo, Registrado } from '../contabilidad/VentanaRegistro'
+import { Truck } from '../shared/iconos'
+import { Cargando, Error as Aviso, Selector, campo, etiqueta, fechaCorta, hoy, mensajeError, pesos } from '../contabilidad/comun'
+import { accionFina, rotulo } from '../contabilidad/DetalleFino'
+import { Campo } from '../contabilidad/VentanaRegistro'
+import FormatoDocumento, { Persona, Resumen, Tarjeta, alRegistrar, botonAncho, useProximo } from '../contabilidad/FormatoDocumento'
 import { leerCantidad, numeroCT, numeroRM, subtotalLinea, sumarDias, textoCantidad } from './comun'
 import { esFlete, listoPorLinea } from './AprobarConOF'
-import { CAMPOS_REMISION } from './Remisiones'
-import { descargarRemision } from './descargarPDF'
 import { formatoOF } from '../of/shared/formatters'
 
 // ¿Qué sale hoy? Se escoge la cotización aprobada que tiene algo por entregar y cuánto sale de cada producto.
@@ -33,12 +33,11 @@ export default function NuevaRemision() {
   const [cots, setCots] = useState(null)
   const [orden, setOrden] = useState(undefined)     // undefined = todavía no se sabe; null = no tiene OF
   const [error, setError] = useState('')
-  const [hecha, setHecha] = useState(null)          // { id, numero }
-  const [bajando, setBajando] = useState(false)
+  const [proximo] = useProximo('RM')
 
   const cargar = useCallback(async () => {
     const { data, error } = await fetchAllPages((d, h) => supabase.from('ventas_cotizaciones')
-      .select('id, numero, fecha, cliente:conta_terceros(nombre, numero_documento), ventas_cotizacion_lineas(*, of_producto:of_productos(nombre)), ventas_remisiones(estado, ventas_remision_lineas(cotizacion_linea_id, cantidad))')
+      .select('id, numero, fecha, cliente:conta_terceros(nombre, tipo_documento, numero_documento, dv, direccion, ciudad, telefono, email), ventas_cotizacion_lineas(*, of_producto:of_productos(nombre)), ventas_remisiones(estado, ventas_remision_lineas(cotizacion_linea_id, cantidad))')
       .eq('estado', 'aprobada').is('motivo_cierre', null).order('numero', { ascending: false }).range(d, h))
     setError(error ? mensajeError(error) : '')
     setCots((data || []).map(conFaltantes).filter(c => c.lineas.some(l => l.falta > 0)))
@@ -55,41 +54,28 @@ export default function NuevaRemision() {
 
   const cot = cots?.find(c => c.id === id)
   const escoger = v => { setError(''); setParams(v ? { cotizacion: v } : {}, { replace: true }) }
-  const pdf = async () => {
-    setBajando(true); setError('')
-    try {
-      const { data, error } = await supabase.from('ventas_remisiones').select(CAMPOS_REMISION).eq('id', hecha.id).single()
-      if (error) throw error
-      await descargarRemision(data)
-    } catch (e) { setError(mensajeError(e)) }
-    setBajando(false)
-  }
+  const formato = { volver: '/contabilidad/remisiones', lista: 'Remisiones', nuevo: { tipo: 'Remisión nueva', probable: proximo && numeroRM(proximo) } }
+  const buscador = cots && <div><span className={etiqueta}>Cotización aprobada</span>
+    <Selector valor={cot ? id : null} onCambiar={escoger} placeholder="Buscar por cliente o número…" vacio="No hay una cotización aprobada con ese nombre y algo por despachar"
+      opciones={cots.map(c => ({ id: c.id, texto: `${numeroCT(c.numero)} · ${c.cliente?.nombre || '—'}`, detalle: `${fechaCorta(c.fecha)} · por despachar ${pesos(c.pendiente)}` }))} /></div>
 
+  if (cot && orden !== undefined) return <FormRemision key={id} cot={cot} orden={orden} formato={formato} buscador={buscador} aviso={error} />
   return (
-    <VentanaRegistro volver="/contabilidad/remisiones" lista="Remisiones" titulo="Nueva remisión" detalle={!hecha && 'Queda contabilizada de una vez: le suma la deuda al cliente y registra la venta.'}>
+    <FormatoDocumento {...formato} persona={cot?.cliente?.nombre} etapas={etapasDe(cot)}
+      lateral={<Resumen valor={0}><button type="button" className={botonAncho} disabled><Truck size={16} /> Hacer remisión</button></Resumen>}>
       <Aviso mensaje={error} />
-      {hecha ? (
-        <Registrado titulo={`${hecha.numero ? numeroRM(hecha.numero) : 'Remisión'} contabilizada`} detalle={hecha.detalle}>
-          <button type="button" className={accionFina} onClick={() => { setHecha(null); escoger(null); setCots(null); cargar() }}>Hacer otra</button>
-          <Link className={accionFina} to={`/contabilidad/remisiones?ver=${hecha.id}`}>Ver remisión</Link>
-          <button type="button" className={accionPrincipal} disabled={bajando} onClick={pdf}><FileDown size={16} /> {bajando ? 'Un momento…' : 'Descargar PDF'}</button>
-        </Registrado>
-      ) : !cots ? <Cargando /> : cots.length === 0 && !error ? (
-        <p className="py-10 text-center text-sm text-feisen-texto-2">No hay nada por despachar. La remisión sale de una <Link className="text-feisen-azul" to="/ventas/cotizaciones">cotización</Link> aprobada: aprueba una y vuelve aquí.</p>
-      ) : <>
-        <div className="max-w-xl"><span className={`${rotulo} mb-1`}>Cotización aprobada</span>
-          <Selector valor={cot ? id : null} onCambiar={escoger} placeholder="Buscar por cliente o número…" vacio="No hay una cotización aprobada con ese nombre y algo por despachar"
-            opciones={cots.map(c => ({ id: c.id, texto: `${numeroCT(c.numero)} · ${c.cliente?.nombre || '—'}`, detalle: `${fechaCorta(c.fecha)} · por despachar ${pesos(c.pendiente)}` }))} /></div>
-        {id && !cot && !error && <p className="text-[13px] text-amber-700">Esa cotización no tiene nada por despachar. Escoge otra.</p>}
-        {cot && (orden === undefined ? !error && <Cargando /> : <FormRemision key={id} cot={cot} orden={orden} alHacer={setHecha} />)}
-      </>}
-    </VentanaRegistro>
+      {!cots ? <Cargando /> : cots.length === 0 && !error ? (
+        <Tarjeta><p className="py-6 text-center text-sm text-feisen-texto-2">No hay nada por despachar. La remisión sale de una <Link className="text-feisen-azul" to="/ventas/cotizaciones">cotización</Link> aprobada: aprueba una y vuelve aquí.</p></Tarjeta>
+      ) : <Tarjeta>{buscador}{id && !cot && !error && <p className="mt-2 text-[13px] text-amber-700">Esa cotización no tiene nada por despachar. Escoge otra.</p>}</Tarjeta>}
+      {cot && !error && <Cargando />}
+    </FormatoDocumento>
   )
 }
+const etapasDe = cot => [['Cotizada', cot ? numeroCT(cot.numero) : 'Escoge cuál', !!cot], ['Despachada', 'Al registrar', false], ['Pagada', 'Pendiente', false]]
 
-const COLUMNAS = 'lg:grid-cols-[minmax(0,1fr)_70px_70px_70px_100px_90px_120px]'
-
-function FormRemision({ cot, orden, alHacer }) {
+function FormRemision({ cot, orden, formato, buscador, aviso }) {
+  const navigate = useNavigate()
+  const { perfil } = useAuth()
   const lineas = cot.lineas.filter(l => l.falta > 0)
   const listo = listoPorLinea(cot.lineas, orden)    // unidades hechas en la OF que no han salido; null si no hay OF
   const [fecha, setFecha] = useState(hoy())
@@ -124,46 +110,41 @@ function FormRemision({ cot, orden, alHacer }) {
     if (error) { setTrabajando(false); setError(mensajeError(error)); return }
     borrador.borrar()
     const { data } = await supabase.from('ventas_remisiones').select('numero').eq('id', id).maybeSingle()
-    alHacer({ id, numero: data?.numero, detalle: `${cot.cliente?.nombre || ''} · ${pesos(total)}. ${entrega}` })
+    navigate(`/contabilidad/remisiones/${id}`, alRegistrar(`quedó contabilizada. ${entrega}`, { probable: data && formato.nuevo.probable, otra: ['Hacer otra', '/contabilidad/remisiones/nueva'] }))
   }
 
-  const num = 'hidden lg:block text-right tabular-nums text-feisen-texto-2'
-  return <>
-    <AvisoBorrador borrador={borrador} />
-    <div className="grid grid-cols-2 sm:grid-cols-[180px_140px] gap-4">
-      <Campo titulo="Fecha"><input type="date" className={campo} value={fecha} onChange={e => setFecha(e.target.value)} /></Campo>
-      <Campo titulo="Plazo (días)" ayuda={dias ? `Vence el ${fechaCorta(vence)}` : 'De contado'}><input className={campo} inputMode="numeric" value={plazo} onFocus={e => e.target.select()} onChange={e => setPlazo(e.target.value.replace(/\D/g, '').slice(0, 3))} /></Campo>
-    </div>
+  const columnas = 'grid grid-cols-[minmax(0,1fr)_88px] sm:grid-cols-[minmax(0,1fr)_100px_120px] gap-x-4'
+  return (
+    <FormatoDocumento {...formato} persona={cot.cliente?.nombre} etapas={etapasDe(cot)} antes={<AvisoBorrador borrador={borrador} />} lateral={
+      <Resumen valor={total} datos={[['Hecha por', perfil?.nombre || '—'], ['Cotización', numeroCT(cot.numero)], orden && ['Orden', formatoOF(orden.numero)], vence && ['Vence', dias ? fechaCorta(vence) : 'De contado']]}>
+        <Aviso mensaje={error || aviso} />
+        <p className={`text-xs ${pasada ? 'text-feisen-rojo' : 'text-feisen-texto-2'}`}>{falta || entrega}</p>
+        <button type="button" className={botonAncho} disabled={trabajando || !!falta} onClick={hacer}><Truck size={16} /> {trabajando ? 'Contabilizando…' : 'Hacer remisión'}</button>
+        <p className="text-xs text-feisen-texto-2">Queda contabilizada de una vez: le suma la deuda al cliente y registra la venta.</p>
+      </Resumen>}>
+      <Tarjeta className="space-y-4">
+        <Persona titulo="Cliente" nombre={cot.cliente?.nombre} tercero={cot.cliente} />
+        {buscador}
+        <div className="grid grid-cols-2 gap-3 pt-4 border-t border-feisen-borde-suave">
+          <Campo titulo="Fecha"><input type="date" className={campo} value={fecha} onChange={e => setFecha(e.target.value)} /></Campo>
+          <Campo titulo="Plazo (días)" ayuda={dias ? `Vence el ${fechaCorta(vence)}` : 'De contado'}><input className={campo} inputMode="numeric" value={plazo} onFocus={e => e.target.select()} onChange={e => setPlazo(e.target.value.replace(/\D/g, '').slice(0, 3))} /></Campo>
+        </div>
+      </Tarjeta>
 
-    <section>
-      <div className={`grid grid-cols-[minmax(0,1fr)_auto] ${COLUMNAS} gap-x-4 items-end pb-2 border-b border-feisen-borde-suave`}>
-        <span className={rotulo}>Producto</span>
-        {['Pedido', 'Ya salió', 'Falta'].map(t => <span key={t} className={`${rotulo} !hidden lg:!block text-right`}>{t}</span>)}
-        <span className={`${rotulo} !hidden lg:!block text-right`}>{listo && 'Hechas sin salir'}</span>
-        <span className={`${rotulo} text-right`}>Sale hoy</span>
-        <span className={`${rotulo} !hidden lg:!block text-right`}>Valor</span>
-      </div>
-      <ul className="divide-y divide-feisen-borde-suave text-[13px] text-feisen-texto">{lineas.map(l => (
-        <li key={l.id} className={`grid grid-cols-[minmax(0,1fr)_88px] ${COLUMNAS} gap-x-4 items-center py-3`}>
-          <div className="min-w-0"><p className="break-words">{l.descripcion}</p>
-            <p className="lg:hidden mt-0.5 text-xs text-feisen-texto-2 tabular-nums">Faltan {textoCantidad(l.falta)} de {textoCantidad(l.cantidad)}{listo && !esFlete(l.producto) && ` · hechas sin salir: ${textoCantidad(listo[l.id])}`}</p>
-            {sinHacer(l) && <p className="mt-0.5 text-xs text-amber-700">La {formatoOF(orden.numero)} no tiene tantas hechas. Revisa antes de cobrarlas.</p>}</div>
-          <span className={num}>{textoCantidad(l.cantidad)}</span><span className={num}>{textoCantidad(l.despachado)}</span><span className={num}>{textoCantidad(l.falta)}</span>
-          <span className={num}>{listo && !esFlete(l.producto) ? textoCantidad(listo[l.id]) : ''}</span>
-          <input aria-label={`Cantidad que sale de ${l.descripcion}`} className={`${campo} text-right tabular-nums ${sale(l) > l.falta ? '!border-feisen-rojo' : ''}`} inputMode="decimal" placeholder="0" value={cant[l.id]} onFocus={e => e.target.select()} onChange={e => setCant(c => ({ ...c, [l.id]: e.target.value }))} />
-          <span className={`${num} !text-feisen-texto`}>{pesos(valor(l))}</span>
-        </li>))}</ul>
-      <div className="flex items-baseline justify-between gap-4 pt-3 border-t border-feisen-borde">
+      <Tarjeta titulo={<>Productos<span className="font-normal text-feisen-texto-2"> · {lineas.length}</span></>}>
+        <div className={`${columnas} pb-2 border-b border-feisen-borde-suave`}><span className={rotulo}>Producto</span><span className={`${rotulo} text-right`}>Sale hoy</span><span className={`${rotulo} !hidden sm:!block text-right`}>Valor</span></div>
+        <ul className="divide-y divide-feisen-borde-suave text-[13px] text-feisen-texto">{lineas.map(l => (
+          <li key={l.id} className={`${columnas} items-center py-3`}>
+            <div className="min-w-0"><p className="break-words">{l.descripcion}</p>
+              <p className="mt-0.5 text-xs text-feisen-texto-2 tabular-nums">Faltan {textoCantidad(l.falta)} de {textoCantidad(l.cantidad)}{l.despachado > 0 && ` · ya salieron ${textoCantidad(l.despachado)}`}{listo && !esFlete(l.producto) && ` · hechas sin salir: ${textoCantidad(listo[l.id])}`}</p>
+              {sinHacer(l) && <p className="mt-0.5 text-xs text-amber-700">La {formatoOF(orden.numero)} no tiene tantas hechas. Revisa antes de cobrarlas.</p>}</div>
+            <input aria-label={`Cantidad que sale de ${l.descripcion}`} className={`${campo} text-right tabular-nums ${sale(l) > l.falta ? '!border-feisen-rojo' : ''}`} inputMode="decimal" placeholder="0" value={cant[l.id]} onFocus={e => e.target.select()} onChange={e => setCant(c => ({ ...c, [l.id]: e.target.value }))} />
+            <span className="hidden sm:block text-right tabular-nums">{pesos(valor(l))}</span>
+          </li>))}</ul>
         <button type="button" className={`${accionFina} !text-feisen-azul`} onClick={() => setCant(Object.fromEntries(lineas.map(l => [l.id, textoCantidad(l.falta)])))}>Sale todo lo que falta</button>
-        <p className="tabular-nums text-feisen-texto"><span className="text-[13px] text-feisen-texto-2 mr-3">Total</span><span className="text-xl font-normal tracking-tight">{pesos(total)}</span></p>
-      </div>
-    </section>
+      </Tarjeta>
 
-    <Campo titulo="Notas"><textarea rows={2} className={campo} value={notas} placeholder="Referencias, color, orden de compra… (salen en el PDF)" onChange={e => setNotas(e.target.value)} /></Campo>
-    <Aviso mensaje={error} />
-    <div className="flex flex-wrap items-center justify-end gap-x-5 gap-y-3 pt-4 border-t border-feisen-borde-suave">
-      <p className={`mr-auto text-[13px] ${pasada ? 'text-feisen-rojo' : 'text-feisen-texto-2'}`}>{falta || entrega}</p>
-      <button type="button" className={accionPrincipal} disabled={trabajando || !!falta} onClick={hacer}>{trabajando ? 'Contabilizando…' : 'Hacer remisión'}</button>
-    </div>
-  </>
+      <Tarjeta><Campo titulo="Notas"><textarea rows={2} className={campo} value={notas} placeholder="Referencias, color, orden de compra… (salen en el PDF)" onChange={e => setNotas(e.target.value)} /></Campo></Tarjeta>
+    </FormatoDocumento>
+  )
 }

@@ -1,10 +1,8 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { supabase } from '../../lib/supabase'
 import { fetchAllPages } from '../../utils/fetchAllPages'
-import { useAviso } from '../shared/ui'
 import { mensajeError, usePermisoConta, useTerceros } from './comun'
 import { numeroRC, numeroRM } from '../ventas/comun'
-import { DetalleRemision } from '../ventas/Remisiones'
 import ListaEdades, { cargarNotas } from './ListaEdades'
 import { useAlVolver } from './VentanaRegistro'
 
@@ -13,10 +11,8 @@ import { useAlVolver } from './VentanaRegistro'
 export default function Cartera() {
   const { registra } = usePermisoConta()
   const { terceros, cargando: cargandoT } = useTerceros()
-  const [aviso, avisar] = useAviso()
   const [datos, setDatos] = useState(null)
   const [error, setError] = useState('')
-  const [remision, setRemision] = useState(null)
 
   const cargar = useCallback(async () => {
     const [r, f, n] = await Promise.all([
@@ -35,8 +31,8 @@ export default function Cartera() {
     if (!datos) return []
     const deben = new Set(datos.remisiones.map(r => r.tercero_id))
     return [
-      ...datos.remisiones.map(r => ({ ...r, numero: numeroRM(r.numero), valor: Number(r.saldo), abrir: () => setRemision(r.id) })),
-      ...datos.favores.map(f => ({ ...f, numero: numeroRC(f.numero), detalle: 'saldo a favor', vence: f.fecha, valor: -Number(f.disponible), a: `/contabilidad/recibos?ver=${f.id}`, accion: registra && deben.has(f.tercero_id) && ['Aplicar', `/contabilidad/recibos/nuevo?favor=${f.id}`] })),
+      ...datos.remisiones.map(r => ({ ...r, numero: numeroRM(r.numero), valor: Number(r.saldo), a: `/contabilidad/remisiones/${r.id}` })),
+      ...datos.favores.map(f => ({ ...f, numero: numeroRC(f.numero), detalle: 'saldo a favor', vence: f.fecha, valor: -Number(f.disponible), a: `/contabilidad/recibos/${f.id}`, accion: registra && deben.has(f.tercero_id) && ['Aplicar', `/contabilidad/recibos/nuevo?favor=${f.id}`] })),
       ...datos.notas,
     ]
   }, [datos, registra])
@@ -46,8 +42,6 @@ export default function Cartera() {
       <ListaEdades modulo="Contabilidad › Clientes" titulo="Cartera de clientes" persona="Cliente" personas="clientes" docs={docs} terceros={terceros} cargando={!datos || cargandoT} error={error}
         acciones={c => registra ? [['Registrar pago', `/contabilidad/recibos/nuevo?cliente=${c.id}`]] : []}
         vacio="Nadie debe nada: todavía no hay remisiones por cobrar hechas en el ERP. Los saldos que vienen de Odoo entran en la fase 4." />
-      {remision && <DetalleRemision id={remision} onCerrar={() => setRemision(null)} onAnulada={async () => { await cargar(); setRemision(null); avisar('Remisión anulada') }} />}
-      {aviso}
     </div>
   )
 }

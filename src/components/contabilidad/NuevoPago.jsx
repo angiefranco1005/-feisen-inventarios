@@ -1,23 +1,23 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { Link, useSearchParams } from 'react-router-dom'
+import { useNavigate, useSearchParams } from 'react-router-dom'
+import { useAuth } from '../../contexts/AuthContext'
 import { useBorradorForm } from '../../hooks/useBorrador'
 import AvisoBorrador from '../shared/AvisoBorrador'
 import { supabase } from '../../lib/supabase'
-import { Plus } from '../shared/iconos'
-import { Cargando, Error as Aviso, Selector, campo, formatoEntrada, hoy, leerPesos, mensajeError, pesos, useCuentas } from './comun'
+import { Cargando, Error as Aviso, Selector, campo, etiqueta, fechaCorta, formatoEntrada, hoy, leerPesos, mensajeError, pesos, useCuentas } from './comun'
 import { DE_DINERO, datosProveedor, idTercero, numeroCE, numeroCP, opcionesCuenta, useProveedores } from './comunCompras'
-import { accionFina, accionPrincipal, rotulo } from './DetalleFino'
 import Reparto, { cuentasReparto, repartir } from './Reparto'
-import VentanaRegistro, { Campo, Registrado } from './VentanaRegistro'
+import { Campo } from './VentanaRegistro'
+import FormatoDocumento, { Persona, Resumen, Tarjeta, alRegistrar, botonAncho, useProximo } from './FormatoDocumento'
 
 // Pago nuevo a un proveedor (?proveedor=id o ?compra=id, la que se quiere pagar), o ?anticipo=id: aplicar uno ya pagado.
 export default function NuevoPago() {
-  const [params, setParams] = useSearchParams()
+  const [params] = useSearchParams()
   const anticipoId = params.get('anticipo'), compraId = params.get('compra'), proveedorId = params.get('proveedor')
   const buscado = anticipoId || compraId
   const [doc, setDoc] = useState(null)              // el anticipo o la compra
   const [error, setError] = useState('')
-  const [hecho, setHecho] = useState(null)          // { id, titulo, detalle }
+  const [proximo] = useProximo('CE')
   useEffect(() => {
     setDoc(null)
     if (!buscado) return
@@ -29,21 +29,15 @@ export default function NuevoPago() {
   const listo = !buscado || doc?.id === buscado
   const anticipo = anticipoId ? doc : null
 
-  return (
-    <VentanaRegistro volver="/contabilidad/pagos" lista="Pagos a proveedores" titulo={anticipoId ? 'Aplicar anticipo' : 'Pagar a un proveedor'}
-      detalle={!hecho && (anticipo ? `${numeroCE(anticipo.numero)} · disponible ${pesos(anticipo.disponible)}` : !anticipoId && 'Queda contabilizado de una vez: sale el dinero y baja lo que se le debe.')}>
-      {hecho ? (
-        <Registrado titulo={hecho.titulo} detalle={hecho.detalle}>
-          <Link className={accionFina} to={`/contabilidad/pagos?ver=${hecho.id}`}>Ver pago</Link>
-          <button type="button" className={accionPrincipal} onClick={() => { setParams({}, { replace: true }); setHecho(null) }}><Plus size={16} /> Registrar otro</button>
-        </Registrado>
-      ) : !listo ? (error ? <Aviso mensaje={error} /> : <Cargando />)
-        : <Formulario key={buscado || proveedorId || ''} anticipo={anticipo} compra={compraId ? doc : null} proveedorInicial={proveedorId} alGuardar={setHecho} />}
-    </VentanaRegistro>
-  )
+  const formato = { volver: '/contabilidad/pagos', lista: 'Pagos a proveedores',
+    ...(anticipoId ? { sobre: 'Aplicar anticipo', numero: anticipo ? numeroCE(anticipo.numero) : 'Aplicar anticipo' } : { nuevo: { tipo: 'Pago nuevo', probable: proximo && numeroCE(proximo) } }) }
+  if (!listo) return <FormatoDocumento {...formato}>{error ? <Aviso mensaje={error} /> : <Cargando />}</FormatoDocumento>
+  return <Formulario key={buscado || proveedorId || ''} anticipo={anticipo} compra={compraId ? doc : null} proveedorInicial={proveedorId} formato={formato} />
 }
 
-function Formulario({ anticipo, compra, proveedorInicial, alGuardar }) {
+function Formulario({ anticipo, compra, proveedorInicial, formato }) {
+  const navigate = useNavigate()
+  const { perfil } = useAuth()
   const { cuentas } = useCuentas()
   const { opciones: proveedores, error: errorProveedores } = useProveedores()
   const fijo = anticipo?.tercero_id || compra?.tercero_id || proveedorInicial
@@ -108,27 +102,33 @@ function Formulario({ anticipo, compra, proveedorInicial, alGuardar }) {
       : await supabase.rpc('conta_registrar_egreso', { p_datos: { ...datosProveedor(proveedor), fecha, cuenta_id: cuenta, valor: sale, notas }, p_aplicaciones })
     if (error) { setTrabajando(false); setError(mensajeError(error)); return }
     borrador.borrar()
-    if (anticipo) { alGuardar({ id: anticipo.id, titulo: 'Anticipo aplicado', detalle: `${nombre} · ${pesos(suma)} de ${numeroCE(anticipo.numero)}. ${queda}` }); return }
+    if (anticipo) { navigate(`/contabilidad/pagos/${anticipo.id}`, alRegistrar(`aplicado: ${pesos(suma)}. ${queda}`)); return }
     const { data } = await supabase.from('conta_egresos').select('numero').eq('id', id).maybeSingle()
-    alGuardar({ id, titulo: `${data ? numeroCE(data.numero) : 'Pago'} contabilizado`, detalle: `${nombre} · ${pesos(sale)}. ${queda}` })
+    navigate(`/contabilidad/pagos/${id}`, alRegistrar(`quedó contabilizado. ${queda}`, { probable: data && formato.nuevo.probable, otra: ['Registrar otro', '/contabilidad/pagos/nuevo'] }))
   }
 
-  return <>
-    <AvisoBorrador borrador={borrador} />
-    {anticipo ? <p className="text-[13px] text-feisen-texto">{nombre}</p> : <div className="grid grid-cols-2 lg:grid-cols-[minmax(0,1fr)_200px_170px] gap-4">
-      <div className="col-span-2 lg:col-span-1 min-w-0"><span className={`${rotulo} mb-1`}>Proveedor</span><Selector opciones={proveedores} valor={proveedor} onCambiar={setProveedor} placeholder="Buscar por nombre o NIT…" vacio="No hay un proveedor con ese nombre" /></div>
-      <Campo titulo="Valor pagado"><input className={`${campo} text-right tabular-nums`} inputMode="decimal" placeholder="0" value={valor}
-        onChange={e => { setValor(e.target.value); setAplicado(repartir(leerPesos(e.target.value), pendientes)) }} onBlur={e => setValor(formatoEntrada(leerPesos(e.target.value)))} /></Campo>
-      <Campo titulo="Fecha"><input type="date" className={campo} value={fecha} onChange={e => setFecha(e.target.value)} /></Campo>
-      <div className="col-span-2 lg:col-span-1 min-w-0"><span className={`${rotulo} mb-1`}>Salió de</span><Selector opciones={dinero} valor={cuenta} onCambiar={setCuenta} placeholder="Efectivo o banco…" vacio="No está: créalo en Plan de cuentas" /></div>
-      <Campo titulo="Notas" className="col-span-2"><input className={campo} value={notas} placeholder="Número de transferencia, cheque…" onChange={e => setNotas(e.target.value)} /></Campo>
-    </div>}
-    {proveedor && <Reparto titulo="A qué compras se aplica" numero={numeroCP} pendientes={pendientes} aplicado={aplicado} onCambiar={setAplicado} valor={sale} cargando={buscando}
-      vacio={`No hay compras por pagar a este proveedor.${anticipo ? '' : ' El pago queda como anticipo.'}`} />}
-    <Aviso mensaje={error || errorProveedores} />
-    <div className="flex flex-wrap items-center justify-end gap-x-5 gap-y-3 pt-4 border-t border-feisen-borde-suave">
-      <p className={`mr-auto text-[13px] tabular-nums ${pasada || sobra < 0 ? 'text-feisen-rojo' : 'text-feisen-texto-2'}`}>{falta || queda}</p>
-      <button type="button" className={accionPrincipal} disabled={!!falta || trabajando} onClick={guardar}>{trabajando ? 'Un momento…' : anticipo ? 'Aplicar' : 'Registrar pago'}</button>
-    </div>
-  </>
+  const sinAplicar = Math.max(sobra, 0)
+  return (
+    <FormatoDocumento {...formato} persona={nombre} antes={<AvisoBorrador borrador={borrador} />}
+      etapas={[['Pagado', anticipo ? fechaCorta(anticipo.fecha) : 'Al registrar', !!anticipo], ['Aplicado', suma <= 0 ? 'Pendiente' : sinAplicar > 0 ? 'En parte' : 'Completo', false]]} lateral={
+        <Resumen titulo={anticipo ? 'Disponible' : 'Valor pagado'} valor={sale} datos={[!anticipo && ['Registra', perfil?.nombre || '—'], ['Se aplica', pesos(suma)], sinAplicar > 0 && ['Anticipo', pesos(sinAplicar)]]}>
+          <Aviso mensaje={error || errorProveedores} />
+          <p className={`text-xs ${pasada || sobra < 0 ? 'text-feisen-rojo' : 'text-feisen-texto-2'}`}>{falta || queda}</p>
+          <button type="button" className={botonAncho} disabled={!!falta || trabajando} onClick={guardar}>{trabajando ? 'Un momento…' : anticipo ? 'Aplicar' : 'Registrar pago'}</button>
+          {!anticipo && <p className="text-xs text-feisen-texto-2">Queda contabilizado de una vez: sale el dinero y baja lo que se le debe.</p>}
+        </Resumen>}>
+      <Tarjeta className="space-y-4">
+        <Persona titulo="Proveedor" nombre={nombre}>{!anticipo && <Selector opciones={proveedores} valor={proveedor} onCambiar={setProveedor} placeholder="Buscar por nombre o NIT…" vacio="No hay un proveedor con ese nombre" />}</Persona>
+        {!anticipo && <div className="grid grid-cols-2 gap-3 pt-4 border-t border-feisen-borde-suave">
+          <Campo titulo="Valor pagado"><input className={`${campo} text-right tabular-nums`} inputMode="decimal" placeholder="0" value={valor}
+            onChange={e => { setValor(e.target.value); setAplicado(repartir(leerPesos(e.target.value), pendientes)) }} onBlur={e => setValor(formatoEntrada(leerPesos(e.target.value)))} /></Campo>
+          <Campo titulo="Fecha"><input type="date" className={campo} value={fecha} onChange={e => setFecha(e.target.value)} /></Campo>
+          <div className="col-span-2 min-w-0"><span className={etiqueta}>Salió de</span><Selector opciones={dinero} valor={cuenta} onCambiar={setCuenta} placeholder="Efectivo o banco…" vacio="No está: créalo en Plan de cuentas" /></div>
+          <Campo titulo="Notas" className="col-span-2"><input className={campo} value={notas} placeholder="Número de transferencia, cheque…" onChange={e => setNotas(e.target.value)} /></Campo>
+        </div>}
+      </Tarjeta>
+      {proveedor && <Reparto titulo="A qué compras se aplica" numero={numeroCP} pendientes={pendientes} aplicado={aplicado} onCambiar={setAplicado} valor={sale} cargando={buscando}
+        vacio={`No hay compras por pagar a este proveedor.${anticipo ? '' : ' El pago queda como anticipo.'}`} />}
+    </FormatoDocumento>
+  )
 }

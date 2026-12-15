@@ -6,7 +6,7 @@ import Modal from '../shared/Modal'
 import { useBorrador } from '../../hooks/useBorrador'
 import AvisoBorrador from '../shared/AvisoBorrador'
 import { useAviso } from '../shared/ui'
-import { ArrowLeft, Check, FileDown, Mail, MapPin, Package, Phone, Plus, Trash2, Truck, User, UserPlus, X } from '../shared/iconos'
+import { ArrowLeft, FileDown, Mail, MapPin, Package, Phone, Plus, Trash2, Truck, User, UserPlus, X } from '../shared/iconos'
 import {
   Cargando, Error as Aviso, Selector, botonPrincipal, botonSecundario, campo, etiqueta, fechaCorta, formatoEntrada, hoy, leerPesos, mensajeError,
   SelectorCentro, pesos, useCentros, useTerceros,
@@ -23,6 +23,7 @@ import Historial, { iniciales } from '../contabilidad/Historial'
 import AprobarConOF, { diferenciasConOF, entregasSinCuadrar, esFlete } from './AprobarConOF'
 import ModalMotivo from './ModalMotivo'
 import { useAlVolver } from '../contabilidad/VentanaRegistro'
+import { Franja, tarjeta } from '../contabilidad/FormatoDocumento'
 import { estadoOF, formatoOF } from '../of/shared/formatters'
 
 // Una cotización. Abierta se edita; aprobada queda congelada y se despacha con una o varias remisiones.
@@ -42,20 +43,8 @@ export default function Cotizacion() {
   return <EditorCotizacion key={id} id={id} />
 }
 
-// En qué va la venta: cotizada → aprobada → remisionada → pagada
-function Etapas({ etapas }) {
-  return (
-    <ol className="grid grid-cols-4 gap-1.5 mt-4">
-      {etapas.map(([nombre, detalle, hecha]) => (
-        <li key={nombre} className={`border-t-[3px] pt-1.5 text-[11px] sm:text-xs leading-tight ${hecha ? 'border-white text-white' : 'border-white/30 text-white/75'}`}>
-          <span className="font-medium flex items-center gap-1">{hecha && <Check size={12} className="shrink-0 hidden sm:block" />}{nombre}</span><span>{detalle}</span>
-        </li>))}
-    </ol>
-  )
-}
 const diaDe = iso => fechaCorta(new Date(iso).toLocaleDateString('en-CA', { timeZone: 'America/Bogota' }))
 const ESTADO_OF = { pendiente: 'Por fabricar', produccion: 'En producción', listo: 'Lista para despacho', despachada: 'Despachada' }
-const tarjeta = 'bg-white border border-feisen-borde rounded-xl'
 
 function EditorCotizacion({ id }) {
   const nueva = id === 'nueva'
@@ -287,18 +276,9 @@ function EditorCotizacion({ id }) {
     <div className="space-y-4 pb-4">
       <Link to="/ventas/cotizaciones" className="text-xs text-gray-400 inline-flex items-center gap-1 hover:text-feisen-texto"><ArrowLeft size={12} /> Cotizaciones</Link>
 
-      {/* Tira azul y roja del membrete de FC + franja con el número, el cliente y en qué va */}
-      <header className="rounded-xl overflow-hidden bg-white border border-feisen-borde">
-        <div aria-hidden="true" className="flex h-1.5 mb-1"><span className="flex-[3] bg-feisen-azul" /><span className="flex-1 bg-feisen-rojo" /></div>
-        <div className="bg-feisen-azul text-white px-4 sm:px-5 py-4">
-          <div className="flex items-center justify-between gap-3">
-            <p className="text-xs text-white/75">{nueva ? (probable ? 'Cotización nueva · número probable, queda fijo al guardar' : 'Cotización nueva') : 'Cotización'}</p>
-            {cot && <EstadoCotizacion estado={aprobada ? (porDespachar ? 'despachar' : cerrada ? 'cerrada' : 'despachada') : cot.estado} />}
-          </div>
-          <h1 className="text-xl sm:text-2xl font-semibold mt-0.5 break-words">{nueva ? (probable ? numeroCT(probable) : 'Nueva cotización') : numeroCT(cot.numero)}{nombreCliente && <span className="font-medium"> · {nombreCliente}</span>}</h1>
-          {cot?.estado !== 'perdida' && <Etapas etapas={etapas} />}
-        </div>
-      </header>
+      <Franja sobre={nueva ? (probable ? 'Cotización nueva · número probable, queda fijo al guardar' : 'Cotización nueva') : 'Cotización'}
+        estado={cot && <EstadoCotizacion estado={aprobada ? (porDespachar ? 'despachar' : cerrada ? 'cerrada' : 'despachada') : cot.estado} />}
+        numero={nueva ? (probable ? numeroCT(probable) : 'Nueva cotización') : numeroCT(cot.numero)} persona={nombreCliente} etapas={cot?.estado !== 'perdida' && etapas} />
 
       <AvisoBorrador borrador={borrador} />
       <Aviso mensaje={errorPrecios || errorClientes} />
@@ -407,7 +387,7 @@ function EditorCotizacion({ id }) {
             <section className={tarjeta}>
               <h2 className="px-4 py-3 text-sm font-semibold text-feisen-texto border-b border-feisen-borde-suave">Remisiones</h2>
               <ul className="divide-y divide-feisen-borde-suave">{remisiones.map(r => (
-                <li key={r.id}><Link to={`/contabilidad/remisiones?ver=${r.id}`} className="flex items-center justify-between gap-3 px-4 py-3 text-sm hover:bg-feisen-fondo">
+                <li key={r.id}><Link to={`/contabilidad/remisiones/${r.id}`} className="flex items-center justify-between gap-3 px-4 py-3 text-sm hover:bg-feisen-fondo">
                   <span className="text-feisen-texto inline-flex items-center gap-2"><Truck size={18} className="text-feisen-azul" />{numeroRM(r.numero)} <span className="text-feisen-texto-2">· {fechaCorta(r.fecha)}</span></span>
                   <span className="flex items-center gap-3">{r.estado === 'anulada' && <Etiqueta tono="rojo">Anulada</Etiqueta>}<span className="tabular-nums font-medium">{pesos(r.total)}</span></span></Link></li>))}</ul>
             </section>

@@ -1,10 +1,8 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { supabase } from '../../lib/supabase'
 import { fetchAllPages } from '../../utils/fetchAllPages'
-import { useAviso } from '../shared/ui'
 import { mensajeError, usePermisoConta, useTerceros } from './comun'
 import { numeroCE, numeroCP } from './comunCompras'
-import { DetalleCompra } from './Compras'
 import ListaEdades, { cargarNotas } from './ListaEdades'
 import { useAlVolver } from './VentanaRegistro'
 
@@ -13,10 +11,8 @@ import { useAlVolver } from './VentanaRegistro'
 export default function PorPagar() {
   const { registra } = usePermisoConta()
   const { terceros, recargar } = useTerceros()
-  const [aviso, avisar] = useAviso()
   const [datos, setDatos] = useState(null)
   const [error, setError] = useState('')
-  const [compra, setCompra] = useState(null)
 
   const cargar = useCallback(async () => {
     const [c, a, n] = await Promise.all([
@@ -35,8 +31,8 @@ export default function PorPagar() {
     if (!datos) return []
     const deben = new Set(datos.compras.map(c => c.tercero_id))
     return [
-      ...datos.compras.map(c => ({ ...c, numero: numeroCP(c.numero), detalle: c.factura && `factura ${c.factura}`, valor: Number(c.saldo), abrir: () => setCompra(c.id) })),
-      ...datos.anticipos.map(a => ({ ...a, numero: numeroCE(a.numero), detalle: 'anticipo', vence: a.fecha, valor: -Number(a.disponible), a: `/contabilidad/pagos?ver=${a.id}`, accion: registra && deben.has(a.tercero_id) && ['Aplicar', `/contabilidad/pagos/nuevo?anticipo=${a.id}`] })),
+      ...datos.compras.map(c => ({ ...c, numero: numeroCP(c.numero), detalle: c.factura && `factura ${c.factura}`, valor: Number(c.saldo), a: `/contabilidad/compras/${c.id}` })),
+      ...datos.anticipos.map(a => ({ ...a, numero: numeroCE(a.numero), detalle: 'anticipo', vence: a.fecha, valor: -Number(a.disponible), a: `/contabilidad/pagos/${a.id}`, accion: registra && deben.has(a.tercero_id) && ['Aplicar', `/contabilidad/pagos/nuevo?anticipo=${a.id}`] })),
       ...datos.notas,
     ]
   }, [datos, registra])
@@ -46,8 +42,6 @@ export default function PorPagar() {
       <ListaEdades modulo="Contabilidad › Proveedores" titulo="Cuentas por pagar" persona="Proveedor" personas="proveedores" docs={docs} terceros={terceros} cargando={!datos} error={error}
         acciones={p => registra ? [['Registrar pago', `/contabilidad/pagos/nuevo?proveedor=${p.id}`]] : []}
         vacio="No se debe nada: todavía no hay compras por pagar hechas en el ERP. Los saldos que vienen de Odoo entran en la fase 4." />
-      {compra && <DetalleCompra id={compra} onCerrar={() => setCompra(null)} onCambio={async t => { avisar(t); await cargar() }} />}
-      {aviso}
     </div>
   )
 }

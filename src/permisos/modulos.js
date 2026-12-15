@@ -66,7 +66,7 @@ export const MODULOS = [
   // Remisiones se ve en el menú de Contabilidad › Clientes, pero su permiso sigue siendo este: la hace quien vende.
   { clave: 'cotizaciones',   grupo: 'Ventas', nombre: 'Cotizaciones y remisiones', detalle: 'Ve: consulta · Registra: clientes, cotizaciones y remisiones (se contabilizan solas) · Todo: además lista de precios y anular remisiones', niveles: ['ve', 'registra', 'todo'], soloAdmin: true, rlsPorMatriz: true,
     rutasNivel: { '/contabilidad/remisiones/nueva': 'registra' },
-    rutas: ['/ventas/cotizaciones', '/ventas/cotizaciones/:id', '/contabilidad/remisiones', '/contabilidad/remisiones/nueva', '/ventas/precios'] },
+    rutas: ['/ventas/cotizaciones', '/ventas/cotizaciones/:id', '/contabilidad/remisiones', '/contabilidad/remisiones/nueva', '/contabilidad/remisiones/:id', '/ventas/precios'] },
 
   { clave: 'manuales',       grupo: 'Administración', nombre: 'Manuales de procedimiento', detalle: 'Ve: consulta lo aprobado · Registra: crea y ve solo sus propios documentos · Todo: ve todo, revisa y marca obsoletos (aprueba solo ADMIN)', niveles: ['ve', 'registra', 'todo'], rlsPorMatriz: true,
     rutas: ['/manuales'] },
@@ -85,7 +85,7 @@ export const MODULOS = [
   // cambia el plan de cuentas y cierra meses. Ver contabilidad/PLAN-CUENTAS-FC-REVISION.md.
   { clave: 'contabilidad',   grupo: 'Administración', nombre: 'Contabilidad', detalle: 'Ve: consulta · Registra: comprobantes, compras, pagos, recibos de caja y terceros · Todo: además plan de cuentas y cierre de mes', niveles: ['ve', 'registra', 'todo'], soloAdmin: true, rlsPorMatriz: true,
     rutasNivel: { '/contabilidad/cierre': 'todo', '/contabilidad/compras/nueva': 'registra', '/contabilidad/recibos/nuevo': 'registra', '/contabilidad/pagos/nuevo': 'registra' },
-    rutas: ['/contabilidad/comprobantes', '/contabilidad/comprobantes/:id', '/contabilidad/plan', '/contabilidad/terceros', '/contabilidad/auxiliar', '/contabilidad/balance', '/contabilidad/ventas-centro', '/contabilidad/cierre', '/contabilidad/recibos', '/contabilidad/recibos/nuevo', '/contabilidad/cartera', '/contabilidad/compras', '/contabilidad/compras/nueva', '/contabilidad/pagos', '/contabilidad/pagos/nuevo', '/contabilidad/por-pagar', '/contabilidad/cuentas/:id'] },
+    rutas: ['/contabilidad/comprobantes', '/contabilidad/comprobantes/:id', '/contabilidad/plan', '/contabilidad/terceros', '/contabilidad/auxiliar', '/contabilidad/balance', '/contabilidad/ventas-centro', '/contabilidad/cierre', '/contabilidad/recibos', '/contabilidad/recibos/nuevo', '/contabilidad/recibos/:id', '/contabilidad/cartera', '/contabilidad/compras', '/contabilidad/compras/nueva', '/contabilidad/compras/:id', '/contabilidad/pagos', '/contabilidad/pagos/nuevo', '/contabilidad/pagos/:id', '/contabilidad/por-pagar', '/contabilidad/cuentas/:id'] },
   // Innovación: proyectos que el jefe de Innovación y Diseño (Leonardo, JEFE_MANTENIMIENTO) llena y
   // sigue con planos y fotos. Abierto a su rol el 2026-11-20; aprobar es solo de Angie (trigger en la base).
   { clave: 'innovacion',     grupo: 'Administración', nombre: 'Proyectos de innovación', detalle: 'ficha, cronograma y seguimiento con planos · aprueba solo Angie', niveles: ['todo'], rlsPorMatriz: true,

@@ -34,7 +34,7 @@ export async function cargarNotas(codigo, signo) {
   return { data: [...m.values()].filter(n => n.valor), error }
 }
 
-// docs: [{ id, tercero_id, numero, detalle?, fecha, vence, valor (negativo = a favor), abrir? | a?, accion?: [texto, ruta] }]
+// docs: [{ id, tercero_id, numero, detalle?, fecha, vence, valor (negativo = a favor), a?: ruta, accion?: [texto, ruta] }]
 // acciones: t => [[texto, ruta]], que se abren en otra ventana, además de «Estado de cuenta» y «Apuntes contables»
 export default function ListaEdades({ modulo, titulo, persona, personas, docs, terceros, cargando, error, acciones, vacio }) {
   const buscarRef = useRef(null)
@@ -67,7 +67,7 @@ export default function ListaEdades({ modulo, titulo, persona, personas, docs, t
   </>
   const Documento = ({ d }) => {
     const c = 'text-left text-feisen-azul hover:underline underline-offset-4'
-    return <>{d.a ? <Link className={c} to={d.a}>{d.numero}</Link> : d.abrir ? <button type="button" className={c} onClick={d.abrir}>{d.numero}</button> : d.numero}
+    return <>{d.a ? <Link className={c} to={d.a}>{d.numero}</Link> : d.numero}
       {d.detalle && <span className="text-feisen-texto-2"> · {d.detalle}</span>}</>
   }
   const Flecha = ({ abierto }) => <ChevronRight size={13} className={`shrink-0 text-gray-400 transition-transform motion-reduce:transition-none ${abierto ? 'rotate-90' : ''}`} />

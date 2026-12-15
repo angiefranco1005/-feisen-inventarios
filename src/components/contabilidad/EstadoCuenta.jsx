@@ -83,7 +83,7 @@ export default function EstadoCuenta() {
 
   const numero = l => numeroComprobante(l.comp)
   const detalle = l => NOMBRE[l.comp.origen] ? `${NOMBRE[l.comp.origen]}${l.doc?.factura ? ` · factura ${l.doc.factura}` : ''}` : l.detalle || l.comp.concepto
-  const ruta = l => !apuntes && RUTA[l.comp.origen] ? `/contabilidad/${RUTA[l.comp.origen]}?ver=${l.comp.origen_id}` : `/contabilidad/comprobantes/${l.comp.id}`
+  const ruta = l => !apuntes && RUTA[l.comp.origen] ? `/contabilidad/${RUTA[l.comp.origen]}/${l.comp.origen_id}` : `/contabilidad/comprobantes/${l.comp.id}`
   const vencida = l => l.doc && Number(l.doc.saldo) > 0 && l.doc.vence < hoy()
   const descargar = async tipo => { // 'pdf' o 'excel': llevan lo mismo que se ve
     setBajando(true); setError('')

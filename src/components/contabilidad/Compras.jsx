@@ -1,25 +1,20 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
-import { Link, useSearchParams } from 'react-router-dom'
+import { useCallback, useEffect, useState } from 'react'
 import { supabase } from '../../lib/supabase'
 import { fetchAllPages } from '../../utils/fetchAllPages'
-import { PanelLateral, useAviso } from '../shared/ui'
 import { Paperclip } from '../shared/iconos'
-import { Cargando, Error as Aviso, fechaCorta, hoy, mensajeError, pesos, textoCuenta, usePermisoConta } from './comun'
+import { hoy, mensajeError, pesos, usePermisoConta } from './comun'
 import ListaFina from './ListaFina'
-import { Acciones, CabezaFina, Datos, NotaAnulado, Renglon, SeccionFina, accionFina, accionPrincipal, accionRoja, enlaceFino } from './DetalleFino'
-import Historial from './Historial'
-import { TIPOS_SOPORTE, enlaceSoporte, numeroCE, numeroCP, redondear, subirSoporte } from './comunCompras'
+import { numeroCP, redondear } from './comunCompras'
 import { sumar } from '../ventas/comun'
-import ModalMotivo from '../ventas/ModalMotivo'
 import { BotonRegistro, useAlVolver } from './VentanaRegistro'
 
 // ¿Qué ha comprado FC, qué falta por pagar y qué compras están sin soporte?
-const CAMPOS = '*, proveedor:conta_terceros(nombre, numero_documento, dv), conta_compra_lineas(*, cuenta:conta_cuentas(codigo, nombre)), conta_egreso_aplicaciones(id, valor, egreso:conta_egresos(id, numero, fecha, estado, valor))'
-const conSaldo = c => {
+export const CAMPOS_COMPRA = '*, proveedor:conta_terceros(nombre, numero_documento, dv), conta_compra_lineas(*, cuenta:conta_cuentas(codigo, nombre)), conta_egreso_aplicaciones(id, valor, egreso:conta_egresos(id, numero, fecha, estado, valor))'
+export const conSaldo = c => {
   const pagos = c.conta_egreso_aplicaciones.filter(a => a.egreso?.estado === 'contabilizado')
   return { ...c, pagos, saldo: c.estado === 'anulada' ? 0 : redondear(Number(c.total) - pagos.reduce((s, a) => s + Number(a.valor), 0)) }
 }
-const vencida = c => c.saldo > 0 && c.vence < hoy()
+export const vencida = c => c.saldo > 0 && c.vence < hoy()
 const FILTROS = [
   ['deben', 'Por pagar', c => c.saldo > 0],
   ['vencidas', 'Vencidas', vencida],
@@ -30,112 +25,30 @@ const queFue = c => { const l = [...c.conta_compra_lineas].sort((a, b) => a.orde
 
 export default function Compras() {
   const { registra } = usePermisoConta()
-  const [params, setParams] = useSearchParams()
-  const [aviso, avisar] = useAviso()
   const [filas, setFilas] = useState([])
   const [cargando, setCargando] = useState(true)
   const [error, setError] = useState('')
 
   const cargar = useCallback(async () => {
-    const { data, error } = await fetchAllPages((d, h) => supabase.from('conta_compras').select(CAMPOS).order('numero', { ascending: false }).range(d, h))
+    const { data, error } = await fetchAllPages((d, h) => supabase.from('conta_compras').select(CAMPOS_COMPRA).order('numero', { ascending: false }).range(d, h))
     setError(error ? mensajeError(error) : '')
     setFilas((data || []).map(conSaldo)); setCargando(false)
   }, [])
   useEffect(() => { cargar() }, [cargar])
   useAlVolver(cargar)
 
-  const abrir = id => setParams(id ? { ver: id } : {}, { replace: true })
-
   return (
     <div className="space-y-4">
       <ListaFina modulo="Contabilidad › Proveedores" titulo="Compras" filas={filas} cargando={cargando} error={error} filtros={FILTROS} placeholder="Proveedor, producto o factura"
         accion={registra && <BotonRegistro a="/contabilidad/compras/nueva">Registrar compra</BotonRegistro>}
         buscarEn={c => `${numeroCP(c.numero)} ${c.proveedor?.nombre || ''} ${c.factura || ''} ${c.notas || ''} ${c.conta_compra_lineas.map(l => `${l.descripcion} ${l.cuenta?.nombre}`).join(' ')}`}
-        columnas={{ persona: 'Proveedor', detalle: 'Qué se compró', ultima: 'Por pagar' }} abrir={c => abrir(c.id)}
+        columnas={{ persona: 'Proveedor', detalle: 'Qué se compró', ultima: 'Por pagar' }} enlace={c => `/contabilidad/compras/${c.id}`}
         resumen={l => { const vivas = l.filter(c => c.estado === 'contabilizada'); return [pesos(sumar(vivas, 'total')), `por pagar ${pesos(sumar(vivas, 'saldo'))}`] }}
         fila={c => ({ numero: numeroCP(c.numero), persona: c.proveedor?.nombre, detalle: queFue(c), valor: c.total, apagada: c.estado === 'anulada',
           marca: c.soporte_path && <Paperclip size={12} className="inline ml-1.5 text-gray-400" aria-label="Con soporte" />,
           ultima: c.estado === 'anulada' ? { texto: 'Anulada' } : c.saldo > 0 ? { texto: pesos(c.saldo), movil: vencida(c) ? 'Vencida' : 'Se debe', tono: vencida(c) && 'rojo' } : { texto: 'Pagada', tono: 'gris' } })}
         sinCoincidencias="Ninguna compra coincide con lo que filtraste."
         vacio="Todavía no hay compras. Regístralas con «Registrar compra»: proveedor, cuenta, valor y cómo se pagó." />
-      {params.get('ver') && <DetalleCompra key={params.get('ver')} id={params.get('ver')} onCerrar={() => abrir(null)} onCambio={async t => { avisar(t); await cargar() }} />}
-      {aviso}
     </div>
-  )
-}
-
-// Panel de una compra. Lo usan Compras, Cuentas por pagar y el comprobante CP. `onCambio(texto)` avisa que algo cambió.
-export function DetalleCompra({ id, onCerrar, onCambio }) {
-  const { registra } = usePermisoConta()
-  const [c, setC] = useState(null)
-  const [error, setError] = useState('')
-  const [anulando, setAnulando] = useState(false)
-  const [subiendo, setSubiendo] = useState(false)
-  const archivoRef = useRef(null)
-  const cargar = useCallback(async () => {
-    const { data, error } = await supabase.from('conta_compras')
-      .select(`${CAMPOS}, creador:profiles!conta_compras_creado_por_fkey(nombre), anulador:profiles!conta_compras_anulada_por_fkey(nombre)`).eq('id', id).maybeSingle()
-    if (error || !data) { setError(error ? mensajeError(error) : 'Esta compra no existe o no la puedes ver.'); return }
-    setC(conSaldo(data))
-  }, [id])
-  useEffect(() => { cargar() }, [cargar])
-  useAlVolver(cargar) // el pago se hace en otra ventana
-  const cambio = async t => { await cargar(); onCambio(t) }
-
-  const ver = async () => {
-    const pestana = window.open('', '_blank')      // se abre ya: después del await el navegador la bloquearía
-    const { url, error } = await enlaceSoporte(c.soporte_path)
-    if (error || !url) { pestana?.close(); setError(error || 'No se pudo abrir el soporte.'); return }
-    if (pestana) pestana.location = url; else window.location.assign(url)
-  }
-  const adjuntar = async f => {
-    if (!f) return
-    setSubiendo(true); setError('')
-    const e = await subirSoporte(id, f)
-    setSubiendo(false)
-    if (e) setError(e); else cambio('Soporte guardado')
-  }
-  // un pago que también cubre otras compras (o dejó anticipo) no se anula con esta: la base lo pide aparte
-  const compartido = c?.pagos.find(a => redondear(c.pagos.filter(x => x.egreso.id === a.egreso.id).reduce((t, x) => t + Number(x.valor), 0)) !== Number(a.egreso.valor))
-
-  return (
-    <>
-      <PanelLateral etiqueta="Compra" ancho="sm:w-[560px]" onCerrar={onCerrar} encabezado={c
-        ? <CabezaFina tipo="Compra" estado={c.estado === 'anulada' ? 'Anulada' : vencida(c) ? 'Vencida' : c.saldo > 0 ? 'Por pagar' : 'Pagada'} tono={(c.estado === 'anulada' || vencida(c)) && 'rojo'} numero={numeroCP(c.numero)} valor={pesos(c.total)} persona={c.proveedor?.nombre} />
-        : <CabezaFina tipo="Compra" />}>
-        <Aviso mensaje={error} />
-        {!c ? !error && <Cargando /> : <>
-          {c.estado === 'anulada' && <NotaAnulado>Anulada por {c.anulador?.nombre || '—'} el {fechaCorta(c.anulada_at)}: {c.motivo_anulacion}</NotaAnulado>}
-          <Datos datos={[
-            ['Fecha', fechaCorta(c.fecha)], ['Factura', c.factura || 'Sin número'], ['Registrada por', c.creador?.nombre || '—'],
-            c.saldo > 0 && ['Se paga antes del', <span className={vencida(c) ? 'text-feisen-rojo' : ''}>{fechaCorta(c.vence)}</span>], c.notas && ['Notas', c.notas, true],
-          ]} />
-          <SeccionFina titulo="Qué se compró">
-            {[...c.conta_compra_lineas].sort((a, b) => a.orden - b.orden).map(l => (
-              <Renglon key={l.id} valor={pesos(l.subtotal)} detalle={`${textoCuenta(l.cuenta)}${Number(l.cantidad) !== 1 ? ` · ${Number(l.cantidad).toLocaleString('es-CO')} × ${pesos(l.precio_unitario)}` : ''}`}>{l.descripcion}</Renglon>))}
-          </SeccionFina>
-          {c.estado === 'contabilizada' && <SeccionFina titulo="Pagos">
-            {c.pagos.map(a => <Renglon key={a.id} valor={pesos(a.valor)}><Link className={enlaceFino} to={`/contabilidad/pagos?ver=${a.egreso.id}`}>{numeroCE(a.egreso.numero)}</Link> <span className="text-feisen-texto-2">· {fechaCorta(a.egreso.fecha)}</span></Renglon>)}
-            {c.saldo > 0 ? <Renglon total valor={pesos(c.saldo)}>Falta por pagar</Renglon> : <Renglon gris>No se debe nada.</Renglon>}
-          </SeccionFina>}
-          <SeccionFina titulo="Soporte">
-            <input ref={archivoRef} type="file" accept={TIPOS_SOPORTE} className="hidden" onChange={e => { const f = e.target.files[0]; e.target.value = ''; adjuntar(f) }} />
-            <div className="flex items-center justify-between gap-4 pt-1">
-              {c.soporte_path ? <button type="button" className={`${accionFina} !text-feisen-azul`} onClick={ver}><Paperclip size={14} /> Ver soporte</button> : <p className="text-[13px] text-feisen-texto-2">No tiene foto ni PDF de la factura.</p>}
-              {registra && c.estado === 'contabilizada' && <button type="button" className={`${accionFina} ${c.soporte_path ? '' : '!text-feisen-azul'}`} disabled={subiendo} onClick={() => archivoRef.current.click()}>{subiendo ? 'Subiendo…' : c.soporte_path ? 'Cambiar' : 'Adjuntar'}</button>}</div>
-          </SeccionFina>
-          <Acciones>
-            <Link className={`${accionFina} mr-auto`} to={`/contabilidad/comprobantes/${c.comprobante_id}`}>Ver asiento</Link>
-            {registra && c.estado === 'contabilizada' && <button type="button" className={accionRoja} onClick={() => setAnulando(true)}>Anular</button>}
-            {registra && c.saldo > 0 && <Link className={accionPrincipal} target="_blank" to={`/contabilidad/pagos/nuevo?compra=${c.id}`}>Pagar</Link>}
-          </Acciones>
-          <Historial documento="compra" id={c.id} version={c} puedeNota={registra} />
-        </>}
-      </PanelLateral>
-      {anulando && <ModalMotivo titulo={`Anular ${numeroCP(c.numero)}`} boton="Anular compra"
-        explicacion={compartido ? `El pago ${numeroCE(compartido.egreso.numero)} también tiene dinero de otras compras o de anticipo. Anúlalo primero en Pagos a proveedores y después anula esta compra.` : c.pagos.length ? `También se anulan su asiento y ${c.pagos.length === 1 ? 'su pago' : 'sus pagos'} (${[...new Set(c.pagos.map(a => numeroCE(a.egreso.numero)))].join(', ')}): el dinero vuelve a la caja o al banco de donde salió.` : 'También se anula su asiento.'}
-        onAnular={motivo => supabase.rpc('conta_anular_compra', { p_compra: id, p_motivo: motivo, p_anular_pagos: c.pagos.length > 0 })}
-        onCerrar={() => setAnulando(false)} onListo={async () => { setAnulando(false); await cambio('Compra anulada') }} />}
-    </>
   )
 }

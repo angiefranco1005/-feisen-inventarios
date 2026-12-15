@@ -1,24 +1,24 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { Link, useSearchParams } from 'react-router-dom'
+import { useNavigate, useSearchParams } from 'react-router-dom'
+import { useAuth } from '../../contexts/AuthContext'
 import { useBorrador } from '../../hooks/useBorrador'
 import AvisoBorrador from '../shared/AvisoBorrador'
 import { supabase } from '../../lib/supabase'
-import { Plus } from '../shared/iconos'
-import { Cargando, Error as Aviso, Selector, campo, formatoEntrada, hoy, leerPesos, mensajeError, pesos, useCuentas, useTerceros } from './comun'
+import { Cargando, Error as Aviso, Selector, campo, etiqueta, fechaCorta, formatoEntrada, hoy, leerPesos, mensajeError, pesos, useCuentas, useTerceros } from './comun'
 import { DE_DINERO, opcionesCuenta } from './comunCompras'
-import { accionFina, accionPrincipal, rotulo } from './DetalleFino'
 import Reparto, { cuentasReparto, repartir } from './Reparto'
-import VentanaRegistro, { Campo, Registrado } from './VentanaRegistro'
+import { Campo } from './VentanaRegistro'
+import FormatoDocumento, { Persona, Resumen, Tarjeta, alRegistrar, botonAncho, useProximo } from './FormatoDocumento'
 import { numeroRC, numeroRM } from '../ventas/comun'
 import { esDelErp, useClientes } from '../ventas/clientes'
 
 // Recibo de caja nuevo (?cliente=id, opcional), o ?favor=id: aplicar un saldo a favor que ya se había recibido.
 export default function NuevoRecibo() {
-  const [params, setParams] = useSearchParams()
+  const [params] = useSearchParams()
   const favorId = params.get('favor'), clienteId = params.get('cliente')
   const [favor, setFavor] = useState(null)
   const [error, setError] = useState('')
-  const [hecho, setHecho] = useState(null)          // { id, titulo, detalle }
+  const [proximo] = useProximo('RC')
   useEffect(() => {
     if (!favorId) { setFavor(null); return }
     let vivo = true
@@ -27,21 +27,15 @@ export default function NuevoRecibo() {
     return () => { vivo = false }
   }, [favorId])
 
-  return (
-    <VentanaRegistro volver="/contabilidad/recibos" lista="Recibos de caja" titulo={favorId ? 'Aplicar saldo a favor' : 'Nuevo recibo de caja'}
-      detalle={!hecho && (favor ? `${numeroRC(favor.numero)} · disponible ${pesos(favor.disponible)}` : !favorId && 'Queda contabilizado de una vez: entra el dinero y baja lo que debe el cliente.')}>
-      {hecho ? (
-        <Registrado titulo={hecho.titulo} detalle={hecho.detalle}>
-          <Link className={accionFina} to={`/contabilidad/recibos?ver=${hecho.id}`}>Ver recibo</Link>
-          <button type="button" className={accionPrincipal} onClick={() => { setParams({}, { replace: true }); setHecho(null) }}><Plus size={16} /> Registrar otro</button>
-        </Registrado>
-      ) : favorId && !favor ? (error ? <Aviso mensaje={error} /> : <Cargando />)
-        : <Formulario key={favorId || clienteId || ''} favor={favor} clienteInicial={clienteId} alGuardar={setHecho} />}
-    </VentanaRegistro>
-  )
+  const formato = { volver: '/contabilidad/recibos', lista: 'Recibos de caja',
+    ...(favorId ? { sobre: 'Aplicar saldo a favor', numero: favor ? numeroRC(favor.numero) : 'Aplicar saldo a favor' } : { nuevo: { tipo: 'Recibo de caja nuevo', probable: proximo && numeroRC(proximo) } }) }
+  if (favorId && !favor) return <FormatoDocumento {...formato}>{error ? <Aviso mensaje={error} /> : <Cargando />}</FormatoDocumento>
+  return <Formulario key={favorId || clienteId || ''} favor={favor} clienteInicial={clienteId} formato={formato} />
 }
 
-function Formulario({ favor, clienteInicial, alGuardar }) {
+function Formulario({ favor, clienteInicial, formato }) {
+  const navigate = useNavigate()
+  const { perfil } = useAuth()
   const { cuentas } = useCuentas()
   const { terceros, error: errorTerceros } = useTerceros()
   const [tercero, setTercero] = useState(favor?.tercero_id || clienteInicial)
@@ -91,7 +85,8 @@ function Formulario({ favor, clienteInicial, alGuardar }) {
   const { opciones: clientes, asegurar, cargando: cargandoClientes, error: errorClientes } = useClientes(terceros, tercero)
   const entra = valorActual.current
   const { suma, sobra, pasada } = cuentasReparto(entra, pendientes, aplicado)
-  const nombre = clientes.find(c => c.id === tercero)?.texto || terceros.find(t => t.id === tercero)?.nombre || ''
+  const ficha = terceros.find(t => t.id === tercero)
+  const nombre = ficha?.nombre || clientes.find(c => c.id === tercero)?.texto || ''
   const falta = !tercero ? 'Escoge el cliente.' : entra <= 0 ? 'Escribe cuánto se recibió.' : buscando ? 'Un momento…' : pasada ? `A la ${numeroRM(pasada.numero)} le pusiste más de lo que debe.` : sobra < 0 ? `Estás aplicando ${pesos(-sobra)} de más.`
     : favor ? (suma > 0 ? '' : 'Escribe a qué remisión se aplica.') : !fecha ? 'Escribe la fecha.' : !cuenta ? 'Escoge a dónde entró el dinero.' : ''
   const queda = sobra > 0 ? `Quedan ${pesos(sobra)} como saldo a favor.` : 'Se aplica completo.'
@@ -107,27 +102,33 @@ function Formulario({ favor, clienteInicial, alGuardar }) {
       : await supabase.rpc('ventas_registrar_recibo', { p_tercero, p_fecha: fecha, p_cuenta: cuenta, p_valor: entra, p_aplicaciones, p_notas: notas })
     if (error) { setTrabajando(false); setError(mensajeError(error)); return }
     borrador.borrar()
-    if (favor) { alGuardar({ id: favor.id, titulo: 'Saldo a favor aplicado', detalle: `${nombre} · ${pesos(suma)} de ${numeroRC(favor.numero)}. ${queda}` }); return }
+    if (favor) { navigate(`/contabilidad/recibos/${favor.id}`, alRegistrar(`aplicado: ${pesos(suma)}. ${queda}`)); return }
     const { data } = await supabase.from('ventas_recibos').select('numero').eq('id', id).maybeSingle()
-    alGuardar({ id, titulo: `${data ? numeroRC(data.numero) : 'Recibo de caja'} contabilizado`, detalle: `${nombre} · ${pesos(entra)}. ${queda}` })
+    navigate(`/contabilidad/recibos/${id}`, alRegistrar(`quedó contabilizado. ${queda}`, { probable: data && formato.nuevo.probable, otra: ['Registrar otro', '/contabilidad/recibos/nuevo'] }))
   }
 
-  return <>
-    <AvisoBorrador borrador={borrador} />
-    {favor ? <p className="text-[13px] text-feisen-texto">{nombre}</p> : <div className="grid grid-cols-2 lg:grid-cols-[minmax(0,1fr)_200px_170px] gap-4">
-      <div className="col-span-2 lg:col-span-1 min-w-0"><span className={`${rotulo} mb-1`}>Cliente</span><Selector opciones={clientes} valor={tercero} onCambiar={setTercero} placeholder="Buscar por nombre o NIT…" vacio={cargandoClientes ? 'Cargando clientes…' : 'No hay un cliente con ese nombre'} /></div>
-      <Campo titulo="Valor recibido"><input className={`${campo} text-right tabular-nums`} inputMode="decimal" placeholder="0" value={valor}
-        onChange={e => { setValor(e.target.value); setAplicado(repartir(leerPesos(e.target.value), pendientes)) }} onBlur={e => setValor(formatoEntrada(leerPesos(e.target.value)))} /></Campo>
-      <Campo titulo="Fecha"><input type="date" className={campo} value={fecha} onChange={e => setFecha(e.target.value)} /></Campo>
-      <div className="col-span-2 lg:col-span-1 min-w-0"><span className={`${rotulo} mb-1`}>Entró a</span><Selector opciones={dinero} valor={cuenta} onCambiar={setCuenta} placeholder="Efectivo o banco…" vacio="No está: créalo en Plan de cuentas" /></div>
-      <Campo titulo="Notas" className="col-span-2"><input className={campo} value={notas} placeholder="Número de consignación, cheque…" onChange={e => setNotas(e.target.value)} /></Campo>
-    </div>}
-    {tercero && <Reparto titulo="A qué remisiones se aplica" numero={numeroRM} pendientes={pendientes} aplicado={aplicado} onCambiar={setAplicado} valor={entra} cargando={buscando}
-      vacio={`El cliente no debe ninguna remisión.${favor ? '' : ' El pago queda como saldo a favor.'}`} />}
-    <Aviso mensaje={error || errorTerceros || errorClientes} />
-    <div className="flex flex-wrap items-center justify-end gap-x-5 gap-y-3 pt-4 border-t border-feisen-borde-suave">
-      <p className={`mr-auto text-[13px] tabular-nums ${pasada || sobra < 0 ? 'text-feisen-rojo' : 'text-feisen-texto-2'}`}>{falta || queda}</p>
-      <button type="button" className={accionPrincipal} disabled={!!falta || trabajando} onClick={guardar}>{trabajando ? 'Un momento…' : favor ? 'Aplicar' : 'Registrar recibo'}</button>
-    </div>
-  </>
+  const sinAplicar = Math.max(sobra, 0)
+  return (
+    <FormatoDocumento {...formato} persona={nombre} antes={<AvisoBorrador borrador={borrador} />}
+      etapas={[['Recibido', favor ? fechaCorta(favor.fecha) : 'Al registrar', !!favor], ['Aplicado', suma <= 0 ? 'Pendiente' : sinAplicar > 0 ? 'En parte' : 'Completo', false]]} lateral={
+        <Resumen titulo={favor ? 'Disponible' : 'Valor recibido'} valor={entra} datos={[!favor && ['Registra', perfil?.nombre || '—'], ['Se aplica', pesos(suma)], sinAplicar > 0 && ['Saldo a favor', pesos(sinAplicar)]]}>
+          <Aviso mensaje={error || errorTerceros || errorClientes} />
+          <p className={`text-xs ${pasada || sobra < 0 ? 'text-feisen-rojo' : 'text-feisen-texto-2'}`}>{falta || queda}</p>
+          <button type="button" className={botonAncho} disabled={!!falta || trabajando} onClick={guardar}>{trabajando ? 'Un momento…' : favor ? 'Aplicar' : 'Registrar recibo'}</button>
+          {!favor && <p className="text-xs text-feisen-texto-2">Queda contabilizado de una vez: entra el dinero y baja lo que debe el cliente.</p>}
+        </Resumen>}>
+      <Tarjeta className="space-y-4">
+        <Persona titulo="Cliente" nombre={nombre} tercero={ficha}>{!favor && <Selector opciones={clientes} valor={tercero} onCambiar={setTercero} placeholder="Buscar por nombre o NIT…" vacio={cargandoClientes ? 'Cargando clientes…' : 'No hay un cliente con ese nombre'} />}</Persona>
+        {!favor && <div className="grid grid-cols-2 gap-3 pt-4 border-t border-feisen-borde-suave">
+          <Campo titulo="Valor recibido"><input className={`${campo} text-right tabular-nums`} inputMode="decimal" placeholder="0" value={valor}
+            onChange={e => { setValor(e.target.value); setAplicado(repartir(leerPesos(e.target.value), pendientes)) }} onBlur={e => setValor(formatoEntrada(leerPesos(e.target.value)))} /></Campo>
+          <Campo titulo="Fecha"><input type="date" className={campo} value={fecha} onChange={e => setFecha(e.target.value)} /></Campo>
+          <div className="col-span-2 min-w-0"><span className={etiqueta}>Entró a</span><Selector opciones={dinero} valor={cuenta} onCambiar={setCuenta} placeholder="Efectivo o banco…" vacio="No está: créalo en Plan de cuentas" /></div>
+          <Campo titulo="Notas" className="col-span-2"><input className={campo} value={notas} placeholder="Número de consignación, cheque…" onChange={e => setNotas(e.target.value)} /></Campo>
+        </div>}
+      </Tarjeta>
+      {tercero && <Reparto titulo="A qué remisiones se aplica" numero={numeroRM} pendientes={pendientes} aplicado={aplicado} onCambiar={setAplicado} valor={entra} cargando={buscando}
+        vacio={`El cliente no debe ninguna remisión.${favor ? '' : ' El pago queda como saldo a favor.'}`} />}
+    </FormatoDocumento>
+  )
 }
