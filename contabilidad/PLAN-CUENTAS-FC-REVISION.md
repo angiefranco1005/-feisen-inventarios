@@ -50,26 +50,33 @@ Preguntas para Angie:
 
 ---
 
-## Clase 1 · Grupo 13 Deudores (en revisión)
+## Clase 1 · Grupo 13 Deudores: DECIDIDO (15/12/2026)
+
+| Código | Queda como | Decisión |
+|---|---|---|
+| 130500 | Cuentas por Cobrar a Clientes | Pasa. Siempre con el cliente como tercero |
+| 133003 | n/a | **No pasa.** Angie: *"eso es algo informativo para Odoo Feisen, acá no aplica"* |
+| 136500 | Préstamo a trabajadores | Pasa, con el trabajador como tercero |
+
+Las cuentas que usa Feisen y se ofrecieron para FC (anticipos a proveedores, anticipo de nómina, retenciones que nos practican, cartera de difícil cobro, consignaciones sin identificar) **no se crean por ahora**: solo pasa lo que se usa. Si hacen falta, se crean después desde la pantalla.
+
+---
+
+## Clase 2 · Grupos 21 a 28 Pasivo (en revisión)
 
 FC usa hoy:
 
 | Código | Nombre en Odoo FC | Mov. total | Mov. 2026 | Último | Saldo | Propuesta |
 |---|---|---:|---:|---|---:|---|
-| 130500 | Cuentas por Cobrar a Clientes | 6.154 | 2.051 | 14/12/2026 | $69.358.666 | Pasa. Siempre con tercero (el cliente) |
-| 133003 | Cuentas por cobrar a socios Alfonso | 33 | 0 | 27/08/2024 | $0 | Pasa con cambio: en el PUC los socios van en la **1325** y no en la 1330 (anticipos). Una sola cuenta 132505 Cuentas por cobrar a socios, con el socio como tercero, en vez de una cuenta por persona |
-| 136500 | Préstamo a trabajadores | 1 | 0 | 08/05/2024 | $100.000 | Pasa (el código ya es el del PUC) con el trabajador como tercero |
+| 220500 | Cuentas por pagar a Proveedores | 11.970 | 3.626 | 14/12/2026 | −$146.290.300 | Pasa. Siempre con el proveedor como tercero |
+| 233506 | Cuentas por pagar a socios Angie | 3 | 0 | 13/05/2024 | −$25.000 | No pasa: es lo mismo que la 133003 (socios), que tampoco pasó |
 
-Feisen usa y FC podría necesitar:
-- 133000 Anticipos a proveedores (48 mov.)
-- 133001 Anticipo de nómina (44 mov.). Podría ir en la 1365 con el préstamo a trabajadores
-- 1355xx Retenciones que nos practican los clientes (retención en la fuente, ICA). Solo si los clientes de FC le retienen
-- 1390 / 1399 Deudas de difícil cobro y provisión de cartera
-- 130501 Consignaciones sin identificar: en Feisen está dentro de clientes con saldo crédito (−$19,2 M). Ahí queda mal. Si FC lo necesita, va al pasivo (2805 anticipos de clientes)
+FC no usa ninguna cuenta de obligaciones financieras (21), retenciones por pagar (2365), aportes de nómina (237x, 238x) ni obligaciones laborales (25). La nómina de FC se causa entera en 510500 Sueldos, sin provisiones.
 
 Preguntas para Angie:
-1. ¿Se acepta mover las cuentas de socios a la 132505 con el socio como tercero?
-2. ¿Cuáles de las de Feisen necesita FC?
+1. ¿FC tiene o va a tener créditos, tarjetas o leasing? Si sí, 2105 Obligaciones financieras como cuenta resumen, con una subcuenta por crédito (igual que los bancos).
+2. ¿FC practica retenciones al pagarles a sus proveedores?
+3. ¿La nómina de FC se va a llevar completa en el ERP (aportes, cesantías, prima, vacaciones) o sigue toda en Sueldos?
 
 ---
 
@@ -77,8 +84,6 @@ Preguntas para Angie:
 
 | Grupo | Cuentas de FC con movimiento |
 |---|---|
-| 22 Proveedores | 220500 Cuentas por pagar a Proveedores (11.970 mov., −$146,3 M) |
-| 23 Cuentas por pagar | 233506 Cuentas por pagar a socios Angie (3, −$25.000, de 2024) |
 | 41 / 42 Ingresos | 412000 Ingresos operacionales (6.595 mov.) · 425502 Ingresos NO operacionales (140) |
 | 51 Gastos de administración | 510500 Sueldos (444) · 510510 Dotación (1) · 513504 Transporte (2) · 513505 Servicios técnicos (4) · 519506 Otros gastos (1.033) |
 | 52 Gastos de ventas | 523500 Transportes (1.366) · 523501 Publicidad (23) · 525500 Gastos de viajes (12) · 529500 Comisiones (278) |
