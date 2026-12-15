@@ -16,6 +16,9 @@ const MATERIAL_ITEMS = {
   caliza:      '8dac18cd-3909-4ea5-ace5-316a2cf6a894', // CALIZA
   ferromolido: '8a13934b-6d19-4ef1-975f-8b36f3429abd', // FERROMOLIDO
   exlac:       '55974f24-8892-475f-8658-eb57f5f496cc', // EXLAC (slax)
+  // Desde el 15/12/2026 (pedido de Angie). El vaceadero antes solo se anotaba, sin descontar.
+  pesoVaceadero: 'afc4f062-48c1-47cc-92c2-c9e4536bfff5', // VACEADERO
+  ladrillos:     'fc0e96f2-c547-42d3-926f-64c2e0b2bdc5', // LADRILLO (unidades)
 }
 
 // Hierro colado por conteo (Angie, 04/12/2026): el hierro que llega se registra como entrada; después
@@ -38,6 +41,8 @@ const MATERIAL_LABELS = {
   caliza:      'Caliza',
   ferromolido: 'Ferromolido',
   exlac:       'Exlac (slax)',
+  pesoVaceadero: 'Vaceadero',
+  ladrillos:     'Ladrillos',
 }
 
 async function generarNumSalida(perfil) {
@@ -206,11 +211,12 @@ function ListaPersonas({ label, singular, valores, onChange, storageKey, placeho
 }
 
 const MATERIALES = [
-  { key: 'pesoVaceadero',     dbKey: 'peso_vaceadero',            label: 'Peso vaceadero',             unit: 'kg' },
+  { key: 'pesoVaceadero',     dbKey: 'peso_vaceadero',            label: 'Vaceadero consumido',        unit: 'kg' },
   { key: 'carbon',            dbKey: 'carbon',                    label: 'Carbón coke',                unit: 'kg' },
   { key: 'caliza',            dbKey: 'caliza',                    label: 'Caliza',                     unit: 'kg' },
   { key: 'ferromolido',       dbKey: 'ferromolido',               label: 'Ferromolido',                unit: 'kg' },
   { key: 'exlac',             dbKey: 'exlac',                     label: 'Exlac',                      unit: 'kg' },
+  { key: 'ladrillos',         dbKey: 'ladrillos',                 label: 'Ladrillos',                  unit: 'und' },
   { key: 'temperatura',       dbKey: 'temperatura',               label: 'Temperatura aprox.',         unit: '°C' },
 ]
 
@@ -370,9 +376,10 @@ export default function RegistrarFundida() {
             .maybeSingle()
           const disponible = Number(stockRow?.cantidad_actual ?? 0)
           const solicitado = parseFloat(materiales[key])
+          const unidad = MATERIALES.find(m => m.key === key)?.unit || 'kg'
           if (disponible < solicitado) {
             faltantes.push(
-              `• ${MATERIAL_LABELS[key]}: necesitas ${solicitado} kg, hay ${disponible.toFixed(2)} kg`
+              `• ${MATERIAL_LABELS[key]}: necesitas ${kgCO(solicitado)} ${unidad}, hay ${kgCO(disponible)} ${unidad}`
             )
           }
         }
@@ -603,7 +610,7 @@ export default function RegistrarFundida() {
           <div className="grid grid-cols-2 gap-3">
             {MAT_CONSUMO.map(m => <CampoMaterial key={m.key} m={m} valor={materiales[m.key]} onCambiar={setMat} />)}
           </div>
-          <p className="text-xs text-feisen-texto-2">Antes de guardar se revisa que haya existencias suficientes. Deja en blanco lo que no se usó.</p>
+          <p className="text-xs text-feisen-texto-2">Antes de guardar se revisa que haya existencias suficientes. Deja en blanco lo que no se usó. Vaceadero consumido es el que se cargó al horno; el que sale de esta fundida se pesa en la Recogida.</p>
         </Bloque>
 
         {/* ── COLADA (solo se anota) ── */}

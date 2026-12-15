@@ -3546,3 +3546,10 @@ Pedido de Angie: lo que sale de la fundición de aluminio (poleas de la coquilla
 ## 2026-12-15 — PED-0388 recibido sin entrada y aviso de compras dobles
 - PED-0388 (Mecanizados, 22 referencias, 439 und, ~$8,6 M) se recibió "sin entrada". Con OK de Angie se creó la entrada MOV-WA-0041 (`supabase/migraciones/2026-12-15_entrada_pedido_0388.sql`) y se corrigió el historial.
 - Causa muy probable: el aviso del 14/12 desmarcaba "Crear entrada" para TODO el pedido con una sola coincidencia (REC-WA-0196, 6 pasadores de 18). Ahora solo la desmarca si lo entrado a mano cubre todo lo pendiente; si cubre una parte, avisa y la deja marcada.
+
+## 2026-12-15 · Fundida: ladrillos y vaceadero consumido descuentan inventario
+- Pedido de Angie. En Registrar fundida, "Peso vaceadero" (solo se anotaba) pasó a **"Vaceadero consumido"** dentro de "Consumo del horno", y se agregó **"Ladrillos"** (unidades). Los dos revisan existencias y salen de Fundición con la referencia `FUN-xxxx`, junto con los demás materiales.
+- Columna nueva `fundidas.ladrillos`; el vaceadero sigue en `peso_vaceadero`. SQL en `supabase/migraciones/2026-12-15_fundidas_ladrillos_y_vaceadero.sql`, aplicado con OK de Angie.
+- La **FUN-0006** (04/12) anotó 1.415,35 kg de vaceadero que no salieron del stock. Angie decidió no descontarlos (15/12).
+- El vaceadero que SALE de la fundida se sigue pesando en la Recogida (entrada).
+- **Ojo:** la merma (Inicio, Analítica, Recogida, Balance de hierro) se calcula solo con el hierro colado; no cuenta el vaceadero que se cargó al horno.

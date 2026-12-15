@@ -27,13 +27,14 @@ function fmtNum(v, unit) {
 }
 
 const MATERIALES = [
-  { key: 'peso_vaceadero',            label: 'Peso vaceadero',            unit: 'kg' },
+  { key: 'peso_vaceadero',            label: 'Vaceadero consumido',       unit: 'kg' },
   { key: 'hierro_colado',             label: 'Hierro colado',             unit: 'kg' },
   { key: 'hierro_colado_contaminado', label: 'Hierro colado contaminado', unit: 'kg' },
   { key: 'carbon',                    label: 'Carbón coke',               unit: 'kg' },
   { key: 'caliza',                    label: 'Caliza',                    unit: 'kg' },
   { key: 'ferromolido',               label: 'Ferromolido',               unit: 'kg' },
   { key: 'exlac',                     label: 'Exlac',                     unit: 'kg' },
+  { key: 'ladrillos',                 label: 'Ladrillos',                 unit: 'und' },
 ]
 
 // ── Ayudas de presentación (solo visual) ────────────────────────────────────
@@ -157,7 +158,7 @@ export default function ListaFundidas() {
           </div>
           <p className="font-semibold text-feisen-texto">Aún no hay fundidas registradas</p>
           <p className="text-sm text-feisen-texto-2 mt-1 max-w-sm mx-auto">
-            Al terminar cada colada, registra el personal y los materiales. Carbón, caliza, ferromolido y exlac se descuentan solos de la bodega de Fundición.
+            Al terminar cada colada, registra el personal y los materiales. Hierro, vaceadero, carbón, caliza, ferromolido, exlac y ladrillos se descuentan solos de la bodega de Fundición.
           </p>
           <button type="button" onClick={() => navigate('/fundidas/nueva')}
             className="mt-4 inline-flex items-center gap-1.5 text-feisen-azul font-semibold text-sm min-h-[44px] px-3">
