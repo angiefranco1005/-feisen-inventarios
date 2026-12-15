@@ -3530,3 +3530,9 @@ Pedido de Angie: lo que sale de la fundición de aluminio (poleas de la coquilla
 - **Excel:** se sube el mismo archivo que se descarga (la columna "ID ERP" identifica la fila; sin ID = producto nuevo). Muestra qué cambia antes de guardar. Un precio vacío borra el precio de ese nivel.
 - **Probado el 15/12/2026:** reglas, asientos y permisos en la base con una transacción que se deshizo; las pantallas, con las respuestas de guardado simuladas en el navegador para no dejar remisiones contabilizadas. Falta la primera cotización real de punta a punta. La base quedó sin cotizaciones, remisiones ni recibos; CT, RM y RC empiezan en 1.
 - **Pendiente:** formato para imprimir o enviar la cotización y la remisión.
+
+## 2026-12-15 · Desempeño: pestañas Grupales, Individuales y Matriz de talento
+- La matriz general (`MatrizGeneral.jsx`, cálculo en `matrizGeneral` de `desempenoCalculo.js`) muestra a todas las personas no retiradas con su **última evaluación completa con resultado**, sea grupal, de jefes o individual. «Última» = fecha de la evaluación y, si no tiene, fin del periodo.
+- Debajo salen quienes no aparecen: con evaluación pero sin Proyección (sin potencial no hay cuadrante) y sin evaluación completa.
+- La matriz de cada evaluación grupal se mantiene y usa el mismo dibujo (`MatrizTalento.jsx`).
+- Al abrir una evaluación desde Individuales o Matriz, «volver» regresa a esa pestaña (`location.state.volver`).

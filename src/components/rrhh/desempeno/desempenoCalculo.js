@@ -147,6 +147,30 @@ export const COLOR_CUADRANTE = {
   bajo:  { bajo: 'bg-red-50',    medio: 'bg-orange-50',  alto: 'bg-sky-50' },
 }
 
+// Fecha con la que se ordena una evaluación: la suya o, si no tiene, el fin del periodo evaluado
+export const fechaEvaluacion = (ev) => ev?.fecha_evaluacion || ev?.ciclo?.fecha_fin || ''
+
+// Matriz general: cada persona activa con su última evaluación completa (grupal o individual).
+// evals: evaluaciones con su `ciclo`. Quien no tiene Proyección o evaluación completa va en listas aparte.
+export function matrizGeneral(evals, empleados) {
+  const ultima = new Map()
+  for (const ev of evals || []) {
+    if (ev.estado !== 'completa' || resultadoFinal(ev) === null) continue
+    const otra = ultima.get(ev.empleado_id)
+    const clave = (x) => `${fechaEvaluacion(x)}|${x.completada_en || ''}`
+    if (!otra || clave(ev) > clave(otra)) ultima.set(ev.empleado_id, ev)
+  }
+  const ubicadas = [], sinProyeccion = [], sinEvaluar = []
+  for (const emp of empleados || []) {
+    if (emp.estado === 'retirado') continue
+    const ev = ultima.get(emp.id)
+    if (!ev) { sinEvaluar.push(emp); continue }
+    const fila = { ...ev, emp, final: resultadoFinal(ev), escala: ev.ciclo?.escala, fecha: fechaEvaluacion(ev) }
+    ;(ev.potencial ? ubicadas : sinProyeccion).push(fila)
+  }
+  return { ubicadas, sinProyeccion, sinEvaluar }
+}
+
 // ── Evaluación de jefes de área (plan anual de KPIs + competencias comunes) ──
 // Trimestres: con encuesta (junio y diciembre) pesan las 4 competencias; sin encuesta
 // (marzo y septiembre) solo las que tienen peso_sin_encuesta.

@@ -1,16 +1,24 @@
 import { useState, useEffect } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { useNavigate, useSearchParams } from 'react-router-dom'
 import { supabase } from '../../../lib/supabase'
 import { useAuth } from '../../../contexts/AuthContext'
 import { fetchAllPages } from '../../../utils/fetchAllPages'
 import Spinner from '../../shared/Spinner'
 import Modal from '../../shared/Modal'
 import Alerta from '../../shared/Alerta'
-import { Plus, ChevronRight, Target, Lock, Briefcase } from '../../shared/iconos'
+import { Plus, ChevronRight, Target, Lock, Briefcase, Users, User, LayoutGrid } from '../../shared/iconos'
 import * as E from '../estilos'
-import { AREAS, formatoFecha, nombreCompleto } from '../catalogosRRHH'
-import { ESCALA_DEFECTO, itemsParaEmpleado, TRIMESTRES } from './desempenoCalculo'
+import { AREAS, formatoFecha, nombreCompleto, urlsFirmadas } from '../catalogosRRHH'
+import { ESCALA_DEFECTO, ESTADOS_EVAL, itemsParaEmpleado, TRIMESTRES, resultadoFinal, etiquetaDe, fechaEvaluacion } from './desempenoCalculo'
 import { aniosPlan, cargarPlan, itemsJefeEnPlan } from './datosPlanJefes'
+import MatrizGeneral from './MatrizGeneral'
+import { AvatarPersona } from './MatrizTalento'
+
+const PESTANAS = [
+  { id: 'grupales', icon: Users, label: 'Grupales' },
+  { id: 'individuales', icon: User, label: 'Individuales' },
+  { id: 'matriz', icon: LayoutGrid, label: 'Matriz de talento' },
+]
 
 const hoy = new Date()
 const FORM_VACIO = () => ({
@@ -34,7 +42,7 @@ const datosTrimestre = (anio, t) => {
   return { nombre: `Evaluación de jefes · T${tr.t} ${anio}`, fecha_inicio: `${anio}-${tr.desde}`, fecha_fin: `${anio}-${tr.hasta}`, con_encuesta: tr.conEncuesta }
 }
 
-// Evaluación de desempeño: ciclos de evaluación y creación de uno nuevo
+// Evaluación de desempeño: evaluaciones grupales (ciclos), individuales y matriz de talento con todas las personas
 export default function Desempeno() {
   const navigate = useNavigate()
   const { perfil } = useAuth()
@@ -46,15 +54,22 @@ export default function Desempeno() {
   const [creando,   setCreando]   = useState(false)
   const [msg,       setMsg]       = useState(null)
   const [anios,     setAnios]     = useState([])
+  const [evals,     setEvals]     = useState([])   // todas, con su ciclo
+  const [empleados, setEmpleados] = useState([])
+  const [fotos,     setFotos]     = useState({})
+  const [params, setParams] = useSearchParams()
+  const pestana = PESTANAS.some(p => p.id === params.get('vista')) ? params.get('vista') : 'grupales'
 
   useEffect(() => { cargar(); aniosPlan().then(setAnios).catch(() => {}) }, [])
 
   async function cargar() {
     setCargando(true)
-    const [{ data: cs, error }, { data: evs }] = await Promise.all([
+    const [{ data: cs, error: e1 }, { data: evs, error: e2 }, { data: emps, error: e3 }] = await Promise.all([
       supabase.from('desempeno_ciclos').select('*').order('fecha_inicio', { ascending: false }),
-      fetchAllPages((d, h) => supabase.from('desempeno_evaluaciones').select('ciclo_id, estado').range(d, h)),
+      fetchAllPages((d, h) => supabase.from('desempeno_evaluaciones').select('id, ciclo_id, empleado_id, cargo_nombre, area, evaluador, estado, fecha_evaluacion, completada_en, resultado, resultado_calibrado, potencial').order('id').range(d, h)),
+      supabase.from('empleados').select('id, nombres, apellidos, cargo, area, estado, foto_path').order('nombres'),
     ])
+    const error = e1 || e2 || e3
     if (error) setMsg({ tipo: 'error', texto: error.message })
     const a = {}
     for (const e of evs || []) {
@@ -62,7 +77,11 @@ export default function Desempeno() {
       a[e.ciclo_id].total++
       if (e.estado === 'completa') a[e.ciclo_id].completas++
     }
-    // Las evaluaciones individuales (creadas desde la ficha) no son ciclos de grupo: se ven en la ficha de cada persona
+    const cicloPorId = new Map((cs || []).map(c => [c.id, c]))
+    setEvals((evs || []).map(ev => ({ ...ev, ciclo: cicloPorId.get(ev.ciclo_id) })))
+    setEmpleados(emps || [])
+    urlsFirmadas((emps || []).map(x => x.foto_path)).then(setFotos).catch(() => {})
+    // Las individuales (tipo 'individual', creadas desde la ficha) van en su propia pestaña
     setCiclos((cs || []).filter(c => c.tipo !== 'individual')); setAvance(a); setCargando(false)
   }
 
@@ -115,6 +134,11 @@ export default function Desempeno() {
     }
   }
 
+  const abrirEval = (ev) => navigate(`/rrhh/desempeno/${ev.ciclo_id}/${ev.id}`, { state: { volver: `/rrhh/desempeno?vista=${pestana}` } })
+  const empPorId = new Map(empleados.map(x => [x.id, x]))
+  const individuales = evals.filter(ev => ev.ciclo?.tipo === 'individual')
+    .sort((a, b) => fechaEvaluacion(b).localeCompare(fechaEvaluacion(a)))
+
   const set = (k) => (v) => setForm(f => ({ ...f, [k]: v }))
 
   return (
@@ -122,7 +146,7 @@ export default function Desempeno() {
       <div className="flex items-end justify-between gap-3 flex-wrap">
         <div>
           <h1 className={E.tituloPagina}>Desempeño</h1>
-          <p className={E.subtituloPagina}>Evaluaciones grupales con el formato de cada cargo</p>
+          <p className={E.subtituloPagina}>Evaluaciones con el formato de cada cargo y matriz de talento</p>
         </div>
         <div className="flex gap-2">
           <button onClick={() => navigate('/rrhh/desempeno/plan-jefes')} className={E.btnSecundario}>
@@ -136,7 +160,50 @@ export default function Desempeno() {
 
       {!modal && msg && <Alerta tipo={msg.tipo} mensaje={msg.texto} />}
 
-      {cargando ? <Spinner /> : ciclos.length === 0 ? (
+      <div className="flex border border-feisen-borde rounded-lg p-0.5 bg-white w-fit max-w-full">
+        {PESTANAS.map(p => (
+          <button key={p.id} onClick={() => setParams(p.id === 'grupales' ? {} : { vista: p.id }, { replace: true })} aria-pressed={pestana === p.id}
+            className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-md text-sm transition-colors ${pestana === p.id ? 'bg-feisen-azul-suave text-feisen-azul font-medium' : 'text-feisen-texto-2 hover:text-feisen-texto'}`}>
+            <p.icon size={15} strokeWidth={1.8} className="hidden sm:block" /> {p.label}
+          </button>
+        ))}
+      </div>
+
+      {cargando ? <Spinner /> : pestana === 'matriz' ? (
+        <MatrizGeneral evals={evals} empleados={empleados} fotos={fotos} onAbrir={abrirEval}
+          onFicha={emp => navigate(`/rrhh/empleados/${emp.id}?seccion=desempeno`)} />
+      ) : pestana === 'individuales' ? (
+        individuales.length === 0 ? (
+          <div className={`${E.tarjeta} py-14 text-center`}>
+            <User size={28} strokeWidth={1.5} className="mx-auto text-feisen-gris-medio mb-2" />
+            <p className="text-sm text-feisen-texto-2 max-w-md mx-auto px-4">
+              Aún no hay evaluaciones individuales. Se crean en la ficha de la persona: Personas → Desempeño → Nueva evaluación.
+            </p>
+          </div>
+        ) : (
+          <div className={`${E.tarjeta} divide-y divide-feisen-borde-suave overflow-hidden`}>
+            {individuales.map(ev => {
+              const emp = empPorId.get(ev.empleado_id)
+              const final = resultadoFinal(ev)
+              const est = ESTADOS_EVAL[ev.estado]
+              return (
+                <button key={ev.id} onClick={() => abrirEval(ev)} className="w-full flex items-center gap-3 px-5 py-2.5 hover:bg-feisen-fondo text-left">
+                  <AvatarPersona e={emp} fotos={fotos} />
+                  <div className="flex-1 min-w-0">
+                    <p className="text-sm font-medium text-feisen-texto truncate">{nombreCompleto(emp)}</p>
+                    <p className="text-xs text-feisen-gris-medio truncate">{formatoFecha(fechaEvaluacion(ev))} · {ev.cargo_nombre || 'Sin cargo'}{ev.evaluador && ` · evaluó ${ev.evaluador}`}</p>
+                  </div>
+                  <span className="hidden sm:inline-flex items-center gap-1.5 text-xs text-feisen-texto-2"><span className={`w-1.5 h-1.5 rounded-full ${est?.punto}`} /> {est?.label}</span>
+                  <span className="w-28 text-sm text-right">
+                    {final !== null ? <><span className="font-medium text-feisen-texto">{Number(final).toLocaleString('es-CO', { minimumFractionDigits: 1, maximumFractionDigits: 2 })}</span><span className="block text-[11px] text-feisen-gris-medio truncate">{etiquetaDe(final, ev.ciclo?.escala)}</span></> : <span className="text-feisen-gris-medio">—</span>}
+                  </span>
+                  <ChevronRight size={16} strokeWidth={1.8} className="text-feisen-gris-medio" />
+                </button>
+              )
+            })}
+          </div>
+        )
+      ) : ciclos.length === 0 ? (
         <div className={`${E.tarjeta} py-14 text-center`}>
           <Target size={28} strokeWidth={1.5} className="mx-auto text-feisen-gris-medio mb-2" />
           <p className="text-sm text-feisen-texto-2 max-w-md mx-auto">

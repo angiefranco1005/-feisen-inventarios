@@ -6,12 +6,13 @@ import Spinner from '../../shared/Spinner'
 import Alerta from '../../shared/Alerta'
 import { ArrowLeft, Download, Lock, Unlock, ChevronRight, LayoutGrid, List, UserPlus, Trash2 } from '../../shared/iconos'
 import * as E from '../estilos'
-import { nombreCompleto, iniciales, formatoFecha, urlsFirmadas, AREAS } from '../catalogosRRHH'
+import { nombreCompleto, formatoFecha, urlsFirmadas, AREAS } from '../catalogosRRHH'
 import {
-  ESTADOS_EVAL, POTENCIALES, CUADRANTES, COLOR_CUADRANTE, itemsParaEmpleado,
+  ESTADOS_EVAL, POTENCIALES, CUADRANTES, itemsParaEmpleado,
   resultadoFinal, porcentaje, etiquetaDe, nivelDesempeno,
 } from './desempenoCalculo'
 import { cargarPlan, itemsJefeEnPlan } from './datosPlanJefes'
+import MatrizTalento, { AvatarPersona } from './MatrizTalento'
 
 const fmt = (v) => (v === null || v === undefined ? '—' : Number(v).toLocaleString('es-CO', { minimumFractionDigits: 1, maximumFractionDigits: 2 }))
 
@@ -127,10 +128,6 @@ export default function CicloDesempeno() {
     exportarDesempeno(ciclo, datos, items)
   }
 
-  const Avatar = ({ e, tam = 'w-8 h-8 text-xs' }) => e && fotos[e.foto_path]
-    ? <img src={fotos[e.foto_path]} alt="" title={nombreCompleto(e)} className={`${tam} rounded-full object-cover flex-shrink-0`} />
-    : <span title={nombreCompleto(e)} className={`${tam} rounded-full bg-feisen-fondo border border-feisen-borde-suave flex items-center justify-center font-semibold text-feisen-texto-2 flex-shrink-0`}>{e ? iniciales(e) : '?'}</span>
-
   const columnas = 'md:grid-cols-[minmax(0,1.6fr)_minmax(0,1.2fr)_6.5rem_7rem_6rem_1rem]'
 
   return (
@@ -231,7 +228,7 @@ export default function CicloDesempeno() {
                   <button key={ev.id} onClick={() => navigate(`/rrhh/desempeno/${cicloId}/${ev.id}`)}
                     className={`w-full grid grid-cols-[minmax(0,1fr)_auto] ${columnas} gap-x-4 items-center px-5 py-2.5 hover:bg-feisen-fondo text-left`}>
                     <div className="flex items-center gap-3 min-w-0">
-                      <Avatar e={ev.emp} />
+                      <AvatarPersona e={ev.emp} fotos={fotos} />
                       <div className="min-w-0">
                         <p className="text-sm font-medium text-feisen-texto truncate">{nombreCompleto(ev.emp)}</p>
                         <p className="text-xs text-feisen-gris-medio truncate">{ev.cargo_nombre || 'Sin cargo'}{ev.area && ` · ${ev.area}`}</p>
@@ -253,31 +250,7 @@ export default function CicloDesempeno() {
       ) : (
         <div className={`${E.tarjeta} p-5`}>
           <p className="text-xs text-feisen-gris-medio mb-3">Desempeño (resultado final) contra potencial. Solo aparecen las evaluaciones con resultado y potencial.</p>
-          <div className="flex gap-2">
-            <div className="flex flex-col justify-around text-[11px] text-feisen-gris-medio w-14 text-right pr-1">
-              <span>Potencial alto</span><span>Medio</span><span>Bajo</span>
-            </div>
-            <div className="flex-1 grid grid-cols-3 gap-1.5">
-              {['alto', 'medio', 'bajo'].map(pot => ['bajo', 'medio', 'alto'].map(des => {
-                const personas = filas.filter(ev => ev.potencial === pot && nivelDesempeno(ev.final, escala) === des)
-                return (
-                  <div key={pot + des} className={`${COLOR_CUADRANTE[pot][des]} rounded-lg p-2.5 min-h-[7rem]`}>
-                    <p className="text-xs font-semibold text-feisen-texto">{CUADRANTES[pot][des]} <span className="font-normal text-feisen-gris-medio">({personas.length})</span></p>
-                    <div className="flex flex-wrap gap-1 mt-2">
-                      {personas.map(ev => (
-                        <button key={ev.id} onClick={() => navigate(`/rrhh/desempeno/${cicloId}/${ev.id}`)} className="rounded-full ring-2 ring-white hover:ring-feisen-azul">
-                          <Avatar e={ev.emp} tam="w-7 h-7 text-[10px]" />
-                        </button>
-                      ))}
-                    </div>
-                  </div>
-                )
-              }))}
-            </div>
-          </div>
-          <div className="grid grid-cols-3 gap-1.5 ml-16 mt-1.5 text-[11px] text-feisen-gris-medio text-center">
-            <span>Desempeño bajo</span><span>Medio</span><span>Alto</span>
-          </div>
+          <MatrizTalento filas={filas.map(f => ({ ...f, escala }))} fotos={fotos} onAbrir={f => navigate(`/rrhh/desempeno/${cicloId}/${f.id}`)} />
         </div>
       )}
 

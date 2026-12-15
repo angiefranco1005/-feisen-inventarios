@@ -1,5 +1,5 @@
 import { useState, useEffect, useMemo } from 'react'
-import { useParams, useNavigate } from 'react-router-dom'
+import { useParams, useNavigate, useLocation } from 'react-router-dom'
 import { supabase } from '../../../lib/supabase'
 import Spinner from '../../shared/Spinner'
 import Alerta from '../../shared/Alerta'
@@ -70,6 +70,7 @@ function Calificacion({ valor, escala, onChange, disabled, tenue }) {
 export default function EvaluacionPersona() {
   const { cicloId, evalId } = useParams()
   const navigate = useNavigate()
+  const location = useLocation()
   const [ciclo,     setCiclo]     = useState(null)
   const [ev,        setEv]        = useState(null)
   const [emp,       setEmp]       = useState(null)
@@ -120,7 +121,8 @@ export default function EvaluacionPersona() {
   const esJefes = ciclo.tipo === 'jefes'
   // Evaluación individual (creada desde la ficha): se vuelve a la ficha del trabajador
   const esIndividual = ciclo.tipo === 'individual'
-  const volverA = esIndividual ? `/rrhh/empleados/${ev.empleado_id}?seccion=desempeno` : `/rrhh/desempeno/${cicloId}`
+  // Si se abrió desde una pestaña de Desempeño (individuales o matriz), se vuelve a ella
+  const volverA = location.state?.volver ? location.state.volver : esIndividual ? `/rrhh/empleados/${ev.empleado_id}?seccion=desempeno` : `/rrhh/desempeno/${cicloId}`
   const objetivos = ev.items.map((it, i) => ({ ...it, i })).filter(it => it.tipo === 'objetivo')
   const competencias = ev.items.map((it, i) => ({ ...it, i })).filter(it => it.tipo === 'competencia')
   // Formato del cargo: los KPI's de un mismo criterio van juntos debajo del criterio
@@ -266,7 +268,7 @@ export default function EvaluacionPersona() {
   return (
     <div className="max-w-6xl mx-auto space-y-4">
       <div className="flex items-center justify-between gap-2">
-        <button onClick={() => ir(volverA)} className={`${E.btnTexto} -ml-2.5`}><ArrowLeft {...E.ICONO} /> {esIndividual ? 'Ficha del colaborador' : ciclo.nombre}</button>
+        <button onClick={() => ir(volverA)} className={`${E.btnTexto} -ml-2.5`}><ArrowLeft {...E.ICONO} /> {location.state?.volver ? 'Desempeño' : esIndividual ? 'Ficha del colaborador' : ciclo.nombre}</button>
         {!esIndividual && <div className="flex items-center gap-1">
           <button disabled={!anterior} onClick={() => ir(`/rrhh/desempeno/${cicloId}/${anterior}`)} className="p-1.5 rounded-lg text-feisen-texto-2 hover:bg-white disabled:opacity-30"><ChevronLeft size={16} strokeWidth={1.8} /></button>
           <span className="text-xs text-feisen-gris-medio">{pos + 1} de {orden.length}</span>
