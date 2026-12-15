@@ -121,6 +121,20 @@ export function nivelDesempeno(valor, escala) {
   return p < 0.6 ? 'bajo' : p < 0.8 ? 'medio' : 'alto'
 }
 
+// Proyección (reemplaza al «potencial» a ojo, pedido de Angie 2026-12-15): tres preguntas de sí/no
+// que responde el jefe. 0–1 «sí» → potencial bajo, 2 → medio, 3 → alto. Sin las tres respuestas, sin potencial.
+export const PREGUNTAS_PROYECCION = [
+  { k: 'responsabilidades', texto: '¿Puede asumir más responsabilidades de las que tiene hoy?' },
+  { k: 'ensenar',           texto: '¿Puede enseñarle a otros o cubrir otro puesto?' },
+  { k: 'ascenso',           texto: '¿Lo recomendaría para un ascenso o un aumento?' },
+]
+export function potencialDeProyeccion(p) {
+  const r = PREGUNTAS_PROYECCION.map(q => p?.[q.k])
+  if (r.some(x => x !== true && x !== false)) return null
+  const si = r.filter(Boolean).length
+  return si <= 1 ? 'bajo' : si === 2 ? 'medio' : 'alto'
+}
+
 // Matriz de talento 9-box: [potencial][desempeño]
 export const CUADRANTES = {
   alto:  { bajo: 'Diamante en bruto', medio: 'Futura estrella', alto: 'Estrella' },

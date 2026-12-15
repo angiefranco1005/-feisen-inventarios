@@ -3,10 +3,10 @@ import { useParams, useNavigate } from 'react-router-dom'
 import { supabase } from '../../../lib/supabase'
 import Spinner from '../../shared/Spinner'
 import Alerta from '../../shared/Alerta'
-import { ArrowLeft, ChevronLeft, ChevronRight, Target, Sparkles, Scale, MessageSquare, ListChecks, Plus, X, CheckCircle2, Trash2 } from '../../shared/iconos'
+import { ArrowLeft, ChevronLeft, ChevronRight, Target, Sparkles, TrendingUp, MessageSquare, ListChecks, Plus, X, CheckCircle2, Trash2 } from '../../shared/iconos'
 import * as E from '../estilos'
 import { nombreCompleto, formatoFecha, hoyISO } from '../catalogosRRHH'
-import { calcularResultado, resultadoFinal, porcentaje, etiquetaDe, nivelDesempeno, POTENCIALES, CUADRANTES, ESTADOS_EVAL, notaDePorcentaje } from './desempenoCalculo'
+import { calcularResultado, resultadoFinal, porcentaje, etiquetaDe, nivelDesempeno, POTENCIALES, CUADRANTES, ESTADOS_EVAL, notaDePorcentaje, PREGUNTAS_PROYECCION, potencialDeProyeccion } from './desempenoCalculo'
 
 const fmt = (v) => (v === null || v === undefined ? '—' : Number(v).toLocaleString('es-CO', { minimumFractionDigits: 1, maximumFractionDigits: 2 }))
 
@@ -143,7 +143,7 @@ export default function EvaluacionPersona() {
     const campos = {
       items: ev.items, ...resultado,
       resultado_calibrado: calibrado, justificacion_calibracion: ev.justificacion_calibracion?.trim() || null,
-      potencial: ev.potencial || null, evaluador: ev.evaluador?.trim() || null, falta_grave: !!ev.falta_grave,
+      potencial: ev.potencial || null, proyeccion: ev.proyeccion || {}, evaluador: ev.evaluador?.trim() || null, falta_grave: !!ev.falta_grave,
       fortalezas: ev.fortalezas?.trim() || null, oportunidades: ev.oportunidades?.trim() || null,
       observaciones: ev.observaciones?.trim() || null, recomendaciones: ev.recomendaciones?.trim() || null,
       comentario_colaborador: ev.comentario_colaborador?.trim() || null,
@@ -325,32 +325,34 @@ export default function EvaluacionPersona() {
               : <div className="divide-y divide-feisen-borde-suave">{competencias.map(fila)}</div>}
           </Tarjeta>}
 
-          <Tarjeta titulo="Calibración y potencial" icon={Scale}>
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              <div>
-                <label className={E.labelForm}>Resultado calibrado (opcional)</label>
-                <input type="number" step="0.1" min={escala[0]?.valor ?? 1} max={escala[escala.length - 1]?.valor ?? 5} value={ev.resultado_calibrado}
-                  disabled={bloqueada} placeholder={resultado.resultado !== null ? `Calculado: ${fmt(resultado.resultado)}` : ''}
-                  onChange={e => set('resultado_calibrado', e.target.value)} className={`${E.input} disabled:bg-feisen-fondo`} />
-              </div>
-              <div>
-                <label className={E.labelForm}>Potencial</label>
-                <div className="flex border border-feisen-borde rounded-lg p-0.5 bg-white">
-                  {POTENCIALES.map(p => (
-                    <button key={p.value} type="button" disabled={bloqueada} onClick={() => set('potencial', ev.potencial === p.value ? null : p.value)}
-                      className={`flex-1 px-2.5 py-1.5 rounded-md text-sm transition-colors ${ev.potencial === p.value ? 'bg-feisen-azul-suave text-feisen-azul font-medium' : 'text-feisen-texto-2 hover:text-feisen-texto'}`}>
-                      {p.label}
-                    </button>
-                  ))}
-                </div>
-              </div>
-              {calibrado !== null && (
-                <div className="sm:col-span-2">
-                  <label className={E.labelForm}>Justificación de la calibración</label>
-                  <textarea rows={2} value={ev.justificacion_calibracion || ''} disabled={bloqueada} onChange={e => set('justificacion_calibracion', e.target.value)} className={`${E.input} disabled:bg-feisen-fondo`} />
-                </div>
-              )}
+          <Tarjeta titulo="Proyección" icon={TrendingUp}>
+            <p className="text-[11px] text-feisen-gris-medio -mt-1 mb-3">La responde el jefe. Con las tres respuestas se calcula el potencial (0 o 1 «sí»: bajo · 2: medio · 3: alto) y la ubicación en la matriz de talento.</p>
+            <div className="divide-y divide-feisen-borde-suave">
+              {PREGUNTAS_PROYECCION.map(q => {
+                const v = ev.proyeccion?.[q.k]
+                return (
+                  <div key={q.k} className="flex items-center justify-between gap-3 py-2 first:pt-0 last:pb-0">
+                    <p className="text-sm text-feisen-texto">{q.texto}</p>
+                    <div className="flex border border-feisen-borde rounded-lg p-0.5 bg-white flex-shrink-0">
+                      {[{ v: true, l: 'Sí' }, { v: false, l: 'No' }].map(o => (
+                        <button key={o.l} type="button" disabled={bloqueada}
+                          onClick={() => {
+                            const proyeccion = { ...(ev.proyeccion || {}), [q.k]: v === o.v ? null : o.v }
+                            setEv(x => ({ ...x, proyeccion, potencial: potencialDeProyeccion(proyeccion) })); setCambios(true)
+                          }}
+                          className={`w-12 py-1 rounded-md text-sm transition-colors ${v === o.v ? 'bg-feisen-azul-suave text-feisen-azul font-medium' : 'text-feisen-texto-2 hover:text-feisen-texto'}`}>
+                          {o.l}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                )
+              })}
             </div>
+            <p className="text-xs text-feisen-texto-2 mt-3">
+              Potencial: <span className="text-feisen-texto font-medium">{ev.potencial ? POTENCIALES.find(p => p.value === ev.potencial)?.label : 'falta responder'}</span>
+              {nivel && ev.potencial && <> · Matriz de talento: <span className="text-feisen-texto font-medium">{CUADRANTES[ev.potencial][nivel]}</span></>}
+            </p>
           </Tarjeta>
 
           <Tarjeta titulo="Retroalimentación" icon={MessageSquare}>

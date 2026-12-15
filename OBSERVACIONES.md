@@ -3505,3 +3505,8 @@ Pedido de Angie: lo que sale de la fundición de aluminio (poleas de la coquilla
 ## 2026-12-15 · Desempeño: notas con decimales
 - Angie: a veces la nota no es entera (p. ej. 4,5). Junto a los botones 1–5 de cada ítem hay una casilla para escribir la nota con decimales (coma o punto, entre el mínimo y el máximo de la escala; fuera de rango se pone roja y no cuenta). Botones y casilla están sincronizados. Aplica también a la autoevaluación y a los ciclos de jefes.
 - `etiquetaDe`: en empate (4,5) gana la etiqueta de arriba («Excepcional»).
+
+## 2026-12-15 · Desempeño: «Proyección» en vez de calibración y potencial
+- Angie no sabría marcar el potencial a ojo y no considera necesaria la calibración por ahora. La tarjeta «Calibración y potencial» se reemplazó por «Proyección»: 3 preguntas de sí/no que responde el jefe (`PREGUNTAS_PROYECCION`: más responsabilidades, enseñar o cubrir otro puesto, recomendaría ascenso/aumento).
+- `potencialDeProyeccion`: 0–1 «sí» → bajo, 2 → medio, 3 → alto (sin las tres respuestas, sin potencial). Se sigue guardando en `potencial`, así que la matriz de talento y el Excel del ciclo no cambian. Respuestas en `desempeno_evaluaciones.proyeccion` (JSONB; migración `2026-12-15_rrhh_proyeccion.sql`, aplicada con OK de Angie).
+- La calibración solo se ocultó: el código aún usa `resultado_calibrado` si existiera (nadie lo ha usado), por si se quiere volver a mostrar.
