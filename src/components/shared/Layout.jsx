@@ -96,6 +96,7 @@ const NAV_ADMIN = [
   { to: '/innovacion',                       icon: Lightbulb,     label: 'Proyectos',          modulo: 'Innovación' },
   // Suelto (sin módulo): sale arriba en el menú, pero al final para no cambiar la barra inferior del celular
   { to: '/manuales',                          icon: BookOpen,        label: 'Manuales' },
+  { to: '/reuniones',                         icon: UsersThree,      label: 'Reuniones' },
   { to: '/config',                            icon: Settings,        label: 'Configuración',      abajo: true },
 ]
 

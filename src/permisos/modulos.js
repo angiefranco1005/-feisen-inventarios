@@ -89,6 +89,10 @@ export const MODULOS = [
   // sigue con planos y fotos. Abierto a su rol el 2026-11-20; aprobar es solo de Angie (trigger en la base).
   { clave: 'innovacion',     grupo: 'Administración', nombre: 'Proyectos de innovación', detalle: 'ficha, cronograma y seguimiento con planos · aprueba solo Angie', niveles: ['todo'], rlsPorMatriz: true,
     rutas: ['/innovacion', '/innovacion/:id'] },
+  // Reuniones de jefes: acta, aprobación y tareas. Por ahora solo Angie (2026-12-15), ni siquiera otro ADMIN:
+  // `soloUsuario` = id de la única persona que lo ve. La base lo cuida igual en reuniones_puede_ver().
+  { clave: 'reuniones',      grupo: 'Administración', nombre: 'Reuniones', detalle: 'actas y tareas de la reunión de jefes · solo Angie', niveles: [], soloAdmin: true, soloUsuario: 'ef361cdc-5333-4e22-a93e-89d50d2a2e1e',
+    rutas: ['/reuniones', '/reuniones/:id'] },
   { clave: 'config',         grupo: 'Administración', nombre: 'Configuración', detalle: 'usuarios, bodegas, roles y permisos', niveles: [], soloAdmin: true,
     rutas: ['/config'] },
 ]

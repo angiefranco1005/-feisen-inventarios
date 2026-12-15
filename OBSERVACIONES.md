@@ -3615,3 +3615,14 @@ Pedido de Angie: lo que sale de la fundición de aluminio (poleas de la coquilla
   - Fórmula sin calcular (archivo que no pasó por Excel) y plantillas viejas sin esa hoja: se calcula por máquina, como antes.
 - **Plantilla nueva:** la columna quedó amarilla, «Cantidad a moldear», con validación de número entero. Las plantillas ya descargadas también sirven.
 - **Ojo:** «Recalcular BOM» y calcular desde el paso 1 reemplazan las cantidades por las del BOM; el aviso de la pantalla lo dice.
+
+## 2026-12-15 · Módulo Reuniones de jefes (etapa 1: acta, aprobación y tareas, solo Angie)
+- Pedido de Angie: registrar las reuniones de jefes (todas presenciales), sacar el acta y que cada jefe quede con tareas claras. Ruta `/reuniones`, componentes en `src/components/reuniones/`, PDF en `utils/actaReunionPDF.js`, migración `2026-12-15_reuniones.sql` (**pendiente de aplicar**; no publicar la pantalla antes).
+- **Acceso: solo Angie**, ni siquiera otro ADMIN. En la app, `soloAdmin` + `soloUsuario` (marca nueva en `modulos.js`, la revisa `AuthContext`); en la base, `reuniones_puede_ver()` con su id. Si cambia el id, cambiarlo en los dos lados.
+- **Para abrirlo a los jefes:** agregar RLS por asistente (`profile_id = auth.uid()`), que cada uno apruebe lo suyo y vea sus tareas, y quitar las dos marcas. Ojo: `profiles` solo deja ver el propio perfil; por eso el nombre y el cargo se copian en asistentes y tareas. Mientras tanto Angie anota la respuesta de cada uno (`registrado_por`).
+- **Flujo:** borrador → en aprobación → cerrada, solo con `reunion_accion(id, 'enviar'|'cerrar'|'reabrir')`. Se cierra cuando todos los que asistieron aprobaron, o a las 48 h (quien falte queda «No respondió»). El cierre no es automático: hay que darle al botón. Corregir un acta enviada sube la versión y todos aprueban de nuevo.
+- **Copia fija:** al cerrar queda `acta_final` (jsonb) y el PDF sale de ahí; las versiones anteriores, en `versiones`. Las notas o transcripción no van en el PDF.
+- **Tareas:** un responsable y una fecha obligatorios para enviar. `vence_inicial` guarda lo acordado si después se corre la fecha. Lo abierto aparece solo en las reuniones siguientes; no se copia.
+- **Sin IA dentro del ERP:** «Copiar para Claude» arma el pedido con el formato y «Pegar acta redactada» lo lee (`FORMATO_ACTA` y `leerActa` en `comun.js`: si cambia uno, cambia el otro). Si un nombre sirve para dos personas («William»), queda por confirmar.
+- **Pendiente:** redactar con IA desde el ERP, subir el audio y transcribirlo, recordatorios por correo, acceso de los jefes.
+- **Probado** con la migración en una base local desechable: candados, 48 h, versiones, y que un jefe u otro ADMIN no ven nada.

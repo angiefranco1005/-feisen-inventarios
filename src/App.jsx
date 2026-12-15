@@ -95,6 +95,8 @@ import ListaPrecios             from './components/ventas/ListaPrecios'
 import ProyectosInnovacion      from './components/innovacion/ProyectosInnovacion'
 import FichaProyectoInnovacion  from './components/innovacion/FichaProyecto'
 import Manuales                 from './components/manuales/Manuales'
+import Reuniones                from './components/reuniones/Reuniones'
+import Reunion                  from './components/reuniones/Reunion'
 import { MODULOS }              from './permisos/modulos'
 
 // Al pasar de "Editar OF" (/of/nueva?editar=...) a "Nueva OF" React reutilizaba el formulario
@@ -158,6 +160,7 @@ function AppRoutes() {
     '/ventas/cotizaciones': <Cotizaciones />, '/ventas/cotizaciones/:id': <Cotizacion />, '/contabilidad/remisiones': <Remisiones />, '/ventas/precios': <ListaPrecios />,
     '/innovacion': <ProyectosInnovacion />, '/innovacion/:id': <FichaProyectoInnovacion />,
     '/manuales': <Manuales />,
+    '/reuniones': <Reuniones />, '/reuniones/:id': <Reunion />,
     '/config': <GestionConfig />,
   }
   const permitidos = MODULOS.filter(m => puede(m.clave))

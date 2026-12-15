@@ -1,6 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react'
 import { supabase } from '../lib/supabase'
-import { PERMISOS_INICIALES, nivelDe, moduloDeRuta, nivelAbreRuta, rolAbreRuta } from '../permisos/modulos'
+import { PERMISOS_INICIALES, MODULO_POR_CLAVE, nivelDe, moduloDeRuta, nivelAbreRuta, rolAbreRuta } from '../permisos/modulos'
 
 const AuthContext = createContext(null)
 
@@ -93,7 +93,8 @@ export function AuthProvider({ children }) {
   const esJefeEnsamble     = rolEfectivo === 'JEFE_ENSAMBLE'
   const esRRHH             = rolEfectivo === 'RRHH'
   // Nivel del rol efectivo en un módulo: 'no' | 've' | 'registra' | 'todo'
-  const nivel              = modulo => nivelDe(permisos, rolEfectivo, modulo)
+  const esDeOtro           = modulo => { const u = MODULO_POR_CLAVE[modulo]?.soloUsuario; return !!u && u !== perfil?.id } // módulo de una sola persona
+  const nivel              = modulo => esDeOtro(modulo) ? 'no' : nivelDe(permisos, rolEfectivo, modulo)
   const puede              = modulo => nivel(modulo) !== 'no'
   const puedeRuta          = ruta => { const m = moduloDeRuta(ruta); return !!m && nivelAbreRuta(m, ruta, nivel(m)) && rolAbreRuta(m, ruta, rolEfectivo) }
   // Órdenes de fabricación: quien tiene el módulo (Registra o Todo) usa la vista comercial y ve
