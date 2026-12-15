@@ -2,7 +2,7 @@ import ErrorPantalla from './ErrorPantalla'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { useAuth } from '../../contexts/AuthContext'
 import { supabase } from '../../lib/supabase'
-import { LayoutDashboard, Package, ArrowUpDown, ShoppingCart, Settings, LogOut, Menu, X, KeyRound, RefreshCw, Sparkles, CalendarDays, Eye, Flame, Layers, Factory, FileSpreadsheet, PackageCheck, Download, Upload, ClipboardList, TrendingUp, Activity, Wrench, ShieldAlert, Boxes, FileText, Users, Warehouse, Truck, ChevronDown, ChevronRight, ClipboardCheck, Scale, HardHat, Network, CalendarClock, Wallet, Target, FilePlus, ListChecks, Building2, Calculator, Cog, History, ArrowsLeftRight, Table, CalendarCheck, Swap, MoveRight, TreeStructure, Money, ChartLine, TrayArrowDown, Invoice, BookOpenText, BookOpen, Files, CalendarDots, Tag, Engine, UsersThree, Shirt, SealCheck, Handshake, Toolbox, Bank, Percent, Storefront, Lightbulb, Disc, Hash } from './iconos'
+import { LayoutDashboard, Package, ArrowUpDown, ShoppingCart, Settings, LogOut, Menu, X, KeyRound, RefreshCw, Sparkles, CalendarDays, Eye, Flame, Layers, Factory, FileSpreadsheet, PackageCheck, Download, Upload, ClipboardList, TrendingUp, Activity, Wrench, ShieldAlert, Boxes, FileText, Users, Warehouse, Truck, ChevronDown, ChevronRight, ClipboardCheck, Scale, HardHat, Network, CalendarClock, Wallet, Target, FilePlus, ListChecks, Building2, Calculator, Cog, History, ArrowsLeftRight, Table, CalendarCheck, Swap, MoveRight, TreeStructure, Money, ChartLine, TrayArrowDown, Invoice, BookOpenText, BookOpen, Files, CalendarDots, Tag, Engine, UsersThree, Shirt, SealCheck, Handshake, Toolbox, Bank, Percent, Storefront, Lightbulb, Disc, Hash, Receipt, ListTree, Lock } from './iconos'
 import { useUpdateAvailable } from '../../hooks/useUpdateAvailable'
 import { useEffect, useState } from 'react'
 import Modal from './Modal'
@@ -23,6 +23,7 @@ const MODULOS = {
   'Calidad':          SealCheck,
   'Mantenimiento':    Toolbox,
   'Finanzas':         Bank,
+  'Contabilidad':     BookOpenText,
   'Innovación':       Lightbulb,
 }
 
@@ -76,6 +77,12 @@ const NAV_ADMIN = [
   { to: '/finanzas/posicion',                 icon: Scale,         label: 'Cartera y pagos',    modulo: 'Finanzas' },
   { to: '/finanzas/flujo',                    icon: Bank,          label: 'Flujo de caja',      modulo: 'Finanzas' },
   { to: '/finanzas/impuestos',                icon: Percent,       label: 'Impuestos',          modulo: 'Finanzas' },
+  { to: '/contabilidad/comprobantes',         icon: Receipt,       label: 'Comprobantes',       modulo: 'Contabilidad' },
+  { to: '/contabilidad/auxiliar',             icon: BookOpen,      label: 'Libro auxiliar',     modulo: 'Contabilidad' },
+  { to: '/contabilidad/balance',              icon: Scale,         label: 'Balance de prueba',  modulo: 'Contabilidad' },
+  { to: '/contabilidad/plan',                 icon: ListTree,      label: 'Plan de cuentas',    modulo: 'Contabilidad' },
+  { to: '/contabilidad/terceros',             icon: UsersThree,    label: 'Terceros',           modulo: 'Contabilidad' },
+  { to: '/contabilidad/cierre',               icon: Lock,          label: 'Cierre de mes',      modulo: 'Contabilidad' },
   { to: '/innovacion',                       icon: Lightbulb,     label: 'Proyectos',          modulo: 'Innovación' },
   // Suelto (sin módulo): sale arriba en el menú, pero al final para no cambiar la barra inferior del celular
   { to: '/manuales',                          icon: BookOpen,        label: 'Manuales' },

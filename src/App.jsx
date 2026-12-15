@@ -76,6 +76,13 @@ import PosicionFinanzas         from './components/finanzas/Posicion'
 import FlujoCaja                from './components/finanzas/FlujoCaja'
 import Eeff                     from './components/finanzas/Eeff'
 import Impuestos                from './components/finanzas/Impuestos'
+import ComprobantesConta        from './components/contabilidad/Comprobantes'
+import ComprobanteConta         from './components/contabilidad/Comprobante'
+import PlanCuentas              from './components/contabilidad/PlanCuentas'
+import TercerosConta            from './components/contabilidad/Terceros'
+import AuxiliarConta            from './components/contabilidad/Auxiliar'
+import BalancePrueba            from './components/contabilidad/BalancePrueba'
+import CierreMes                from './components/contabilidad/CierreMes'
 import ProyectosInnovacion      from './components/innovacion/ProyectosInnovacion'
 import FichaProyectoInnovacion  from './components/innovacion/FichaProyecto'
 import Manuales                 from './components/manuales/Manuales'
@@ -135,6 +142,8 @@ function AppRoutes() {
     '/rrhh/nomina/:periodoId': <PeriodoNomina />, '/rrhh/nomina/:periodoId/:liqId': <LiquidacionPersona />,
     '/rrhh/desempeno': <Desempeno />, '/rrhh/desempeno/plan-jefes': <PlanJefes />, '/rrhh/desempeno/:cicloId': <CicloDesempeno />, '/rrhh/desempeno/:cicloId/:evalId': <EvaluacionPersona />, '/rrhh/dotacion': <EntregasDotacion />,
     '/finanzas/posicion': <PosicionFinanzas />, '/finanzas/flujo': <FlujoCaja />, '/finanzas/eeff': <Eeff />, '/finanzas/impuestos': <Impuestos />,
+    '/contabilidad/comprobantes': <ComprobantesConta />, '/contabilidad/comprobantes/:id': <ComprobanteConta />, '/contabilidad/plan': <PlanCuentas />,
+    '/contabilidad/terceros': <TercerosConta />, '/contabilidad/auxiliar': <AuxiliarConta />, '/contabilidad/balance': <BalancePrueba />, '/contabilidad/cierre': <CierreMes />,
     '/innovacion': <ProyectosInnovacion />, '/innovacion/:id': <FichaProyectoInnovacion />,
     '/manuales': <Manuales />,
     '/config': <GestionConfig />,

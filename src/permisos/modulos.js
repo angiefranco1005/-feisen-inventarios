@@ -73,6 +73,12 @@ export const MODULOS = [
       '/rrhh/desempeno', '/rrhh/desempeno/plan-jefes', '/rrhh/desempeno/:cicloId', '/rrhh/desempeno/:cicloId/:evalId', '/rrhh/dotacion'] },
   { clave: 'finanzas',       grupo: 'Administración', nombre: 'Finanzas', detalle: 'EEFF, cartera y pagos, flujo de caja e impuestos (Odoo)', niveles: [], soloAdmin: true,
     rutas: ['/finanzas/eeff', '/finanzas/posicion', '/finanzas/flujo', '/finanzas/impuestos'] },
+  // Contabilidad de FC dentro del ERP (fase 1, 2026-12-15). Las RLS leen rol_permisos con
+  // conta_nivel_minimo(): Ve consulta · Registra hace comprobantes y terceros · Todo además
+  // cambia el plan de cuentas y cierra meses. Ver contabilidad/PLAN-CUENTAS-FC-REVISION.md.
+  { clave: 'contabilidad',   grupo: 'Administración', nombre: 'Contabilidad', detalle: 'Ve: consulta · Registra: comprobantes y terceros · Todo: además plan de cuentas y cierre de mes', niveles: ['ve', 'registra', 'todo'], rlsPorMatriz: true,
+    rutasNivel: { '/contabilidad/cierre': 'todo' },
+    rutas: ['/contabilidad/comprobantes', '/contabilidad/comprobantes/:id', '/contabilidad/plan', '/contabilidad/terceros', '/contabilidad/auxiliar', '/contabilidad/balance', '/contabilidad/cierre'] },
   // Innovación: proyectos que el jefe de Innovación y Diseño (Leonardo, JEFE_MANTENIMIENTO) llena y
   // sigue con planos y fotos. Abierto a su rol el 2026-11-20; aprobar es solo de Angie (trigger en la base).
   { clave: 'innovacion',     grupo: 'Administración', nombre: 'Proyectos de innovación', detalle: 'ficha, cronograma y seguimiento con planos · aprueba solo Angie', niveles: ['todo'], rlsPorMatriz: true,
