@@ -3548,6 +3548,14 @@ Pedido de Angie: lo que sale de la fundición de aluminio (poleas de la coquilla
 - **Pendiente de Angie:** crear los bancos de FC en Plan de cuentas (auxiliares de 111001); hasta entonces solo se paga en efectivo. Cuentas por pagar no trae lo que se debe en Odoo: eso es la fase 4.
 - Estos formularios no tienen borrador automático (`useBorrador`).
 
+## Balance general y PyG de FC en Contabilidad (15/12/2026)
+- Pedido de Angie: verlos como en Odoo y filtrar por centro de costo, en vez de «Ventas por centro». Ese informe se quitó; `/contabilidad/ventas-centro` lleva al PyG con columnas por centro. La función `conta_ventas_por_centro` sigue en la base, sin uso. No hubo cambios en la base.
+- `Informes.jsx` (pantallas) y `calculoInformes.js` (cálculo). Solo cuenta lo contabilizado en el ERP. **No es Finanzas › EEFF**, que junta Feisen y FC con otros criterios.
+- PyG (`/contabilidad/resultados`): 41 − clases 6 y 7 = utilidad bruta; − clase 5 operacional = operacional; + 42 − 53 = neta. La 54 (impuesto de renta) sale aparte solo si tiene movimiento. Filtro por centro (incluye «Sin centro») y columnas por centro o por mes. Cada cuenta abre el auxiliar, que ahora también filtra por centro.
+- Balance (`/contabilidad/balance-general`): a una fecha. El resultado del año se calcula de las clases 4 a 7 sin esperar el cierre, y lo de años anteriores sin cerrar va en su propio renglón. Las clases 8 y 9 salen aparte como transitorias.
+- **El balance no tiene filtro por centro:** caja, clientes y proveedores no llevan centro en los asientos, así que filtrado no cuadraría. Muestra el resultado del año abierto por centro.
+- Pendiente: compras y gastos no piden centro. Mientras tanto la utilidad por centro sale inflada; el PyG lo avisa con el monto.
+
 ## Remisiones y compras se registran en otra ventana (15/12/2026)
 
 - Angie pidió que crear un documento no abra una tarjeta al lado: ahora es una página completa en otra pestaña del navegador. La base común es `contabilidad/VentanaRegistro.jsx` (`BotonRegistro`, `Campo`, `useAlVolver`).

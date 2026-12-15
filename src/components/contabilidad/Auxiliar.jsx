@@ -14,10 +14,11 @@ import {
 export default function Auxiliar() {
   const [params, setParams] = useSearchParams()
   const { cuentas } = useCuentas()
-  const { nombreCentro } = useCentros()
+  const { centros, nombreCentro } = useCentros()
   const { terceros } = useTerceros()
   const cuentaId = params.get('cuenta') || null
   const terceroId = params.get('tercero') || null
+  const centro = params.get('centro') || ''               // código, o 'sin' = las líneas que no tienen
   const desde = params.get('desde') || primerDiaMes(hoy())
   const hasta = params.get('hasta') || ultimoDiaMes(hoy())
   const [lineas, setLineas] = useState([])
@@ -44,7 +45,8 @@ export default function Auxiliar() {
           .eq('comp.estado', 'contabilizado').lte('comp.fecha', hasta)
         if (ids) q = q.in('cuenta_id', ids)
         if (terceroId) q = q.eq('tercero_id', terceroId)
-        return q.range(d, h)
+        if (centro) q = centro === 'sin' ? q.is('centro_costo', null) : q.eq('centro_costo', centro)
+        return q.order('id').range(d, h)
       })
       if (!vigente) return
       setError(error ? mensajeError(error) : '')
@@ -52,7 +54,7 @@ export default function Auxiliar() {
       setCargando(false)
     })()
     return () => { vigente = false }
-  }, [cuentaId, terceroId, hasta, cuentas, cuentaPorId])
+  }, [cuentaId, terceroId, centro, hasta, cuentas, cuentaPorId])
 
   const anteriores = lineas.filter(l => l.comp.fecha < desde)
   const delPeriodo = lineas.filter(l => l.comp.fecha >= desde)
@@ -68,11 +70,13 @@ export default function Auxiliar() {
       <EncabezadoPagina modulo="Contabilidad › Reportes" titulo="Libro auxiliar"
         subtitulo="Los movimientos de una cuenta o de un tercero, con el saldo línea por línea." />
 
-      <div className="bg-white border border-feisen-borde rounded-xl p-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-[1.6fr_1.4fr_160px_160px]">
+      <div className="bg-white border border-feisen-borde rounded-xl p-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-[1.5fr_1.3fr_150px_150px_150px]">
         <div><span className={etiqueta}>Cuenta</span>
           <Selector opciones={opcionesCuenta} valor={cuentaId} onCambiar={v => fijar('cuenta', v)} placeholder="Todas las cuentas" /></div>
         <div><span className={etiqueta}>Tercero</span>
           <Selector opciones={opcionesTercero} valor={terceroId} onCambiar={v => fijar('tercero', v)} placeholder="Todos los terceros" /></div>
+        <label className="block"><span className={etiqueta}>Centro de costo</span>
+          <select className={campo} value={centro} onChange={e => fijar('centro', e.target.value)}><option value="">Todos</option>{centros.map(c => <option key={c.codigo} value={c.codigo}>{c.nombre}</option>)}<option value="sin">Sin centro</option></select></label>
         <label className="block"><span className={etiqueta}>Desde</span>
           <input type="date" className={campo} value={desde} onChange={e => e.target.value && fijar('desde', e.target.value)} /></label>
         <label className="block"><span className={etiqueta}>Hasta</span>

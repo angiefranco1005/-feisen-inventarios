@@ -81,7 +81,7 @@ import ComprobanteConta         from './components/contabilidad/Comprobante'
 import PlanCuentas              from './components/contabilidad/PlanCuentas'
 import TercerosConta            from './components/contabilidad/Terceros'
 import AuxiliarConta            from './components/contabilidad/Auxiliar'
-import VentasCentro             from './components/contabilidad/VentasCentro'
+import { BalanceGeneral, EstadoResultados } from './components/contabilidad/Informes'
 import BalancePrueba            from './components/contabilidad/BalancePrueba'
 import CierreMes                from './components/contabilidad/CierreMes'
 import RecibosCaja              from './components/contabilidad/Recibos'
@@ -164,7 +164,7 @@ function AppRoutes() {
     '/rrhh/desempeno': <Desempeno />, '/rrhh/desempeno/plan-jefes': <PlanJefes />, '/rrhh/desempeno/:cicloId': <CicloDesempeno />, '/rrhh/desempeno/:cicloId/:evalId': <EvaluacionPersona />, '/rrhh/dotacion': <EntregasDotacion />,
     '/finanzas/posicion': <PosicionFinanzas />, '/finanzas/flujo': <FlujoCaja />, '/finanzas/eeff': <Eeff />, '/finanzas/impuestos': <Impuestos />,
     '/contabilidad/comprobantes': <ComprobantesConta />, '/contabilidad/comprobantes/:id': <ComprobanteConta />, '/contabilidad/plan': <PlanCuentas />,
-    '/contabilidad/terceros': <TercerosConta />, '/contabilidad/auxiliar': <AuxiliarConta />, '/contabilidad/balance': <BalancePrueba />, '/contabilidad/ventas-centro': <VentasCentro />, '/contabilidad/cierre': <CierreMes />,
+    '/contabilidad/terceros': <TercerosConta />, '/contabilidad/auxiliar': <AuxiliarConta />, '/contabilidad/balance': <BalancePrueba />, '/contabilidad/balance-general': <BalanceGeneral />, '/contabilidad/resultados': <EstadoResultados />, '/contabilidad/cierre': <CierreMes />,
     '/contabilidad/recibos': <RecibosCaja />, '/contabilidad/recibos/nuevo': <NuevoRecibo />, '/contabilidad/recibos/:id': <Recibo />, '/contabilidad/cartera': <CarteraClientes />,
     '/contabilidad/compras': <ComprasConta />, '/contabilidad/compras/nueva': <NuevaCompra />, '/contabilidad/compras/:id': <Compra />, '/contabilidad/pagos': <PagosProveedores />, '/contabilidad/pagos/nuevo': <NuevoPago />, '/contabilidad/pagos/:id': <Pago />, '/contabilidad/por-pagar': <PorPagar />, '/contabilidad/cuentas/:id': <EstadoCuenta />,
     '/ventas/cotizaciones': <Cotizaciones />, '/ventas/cotizaciones/:id': <Cotizacion />, '/contabilidad/remisiones': <Remisiones />, '/contabilidad/remisiones/nueva': <NuevaRemision />, '/contabilidad/remisiones/:id': <Remision />, '/ventas/precios': <ListaPrecios />,
@@ -196,6 +196,7 @@ function AppRoutes() {
       {/* Analítica quedó dentro del Inicio de gerencia (2026-10-28) */}
       <Route path="/analitica" element={<Navigate to="/dashboard" replace />} />
       <Route path="/ventas/remisiones" element={<Navigate to="/contabilidad/remisiones" replace />} />
+      <Route path="/contabilidad/ventas-centro" element={<Navigate to="/contabilidad/resultados?columnas=centro" replace />} />
       {rutasPermitidas.map(ruta => PANTALLAS[ruta] &&
         <Route key={ruta} path={ruta} element={<Layout>{PANTALLAS[ruta]}</Layout>} />)}
       <Route path="*" element={<Navigate to="/dashboard" replace />} />
