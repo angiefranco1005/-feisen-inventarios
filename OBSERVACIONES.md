@@ -3551,7 +3551,7 @@ Pedido de Angie: lo que sale de la fundición de aluminio (poleas de la coquilla
 ## 2026-12-15 — Cotización rediseñada e historial por documento
 - Angie escogió entre 3 modelos: el tablero con resumen (franja con etapas Cotizada → Aprobada → Remisionada → Pagada, total y acciones a la derecha) con la tira azul y roja del membrete.
 - Historial (`contabilidad/Historial.jsx`) en cotización, remisión, recibo, compra, pago a proveedor y comprobante: quién, cuándo, qué cambió y notas a mano. Lo anota la base comparando una «foto» del documento al final de cada guardado.
-- **PENDIENTE:** `supabase/migraciones/2026-12-15_historial_documentos.sql` está ensayada pero NO se ha corrido en la base real (espera el OK de Angie). Mientras tanto el panel no aparece.
+- `supabase/migraciones/2026-12-15_historial_documentos.sql` corrida el 15/12/2026 con el OK de Angie. La CT-0001 arrancó con su creación; lo anterior a esa fecha no quedó registrado.
 
 ## 2026-12-15 — Cotización: número probable y asesor a la vista
 - Pedido de Angie. La cotización nueva muestra el número que le tocaría (última + 1, se actualiza al volver a la pantalla) y el asesor. No se reserva: el definitivo lo pone la base **al guardar** y ya no cambia al aprobar. Al guardar se avisa con cuál quedó, también si no fue el probable.
