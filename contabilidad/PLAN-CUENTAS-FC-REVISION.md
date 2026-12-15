@@ -73,17 +73,31 @@ No se crean por ahora cuentas de obligaciones financieras, retenciones por pagar
 
 ---
 
-## Clase 4 · Ingresos (en revisión)
+## Clase 4 · Ingresos: DECIDIDO (15/12/2026)
 
-| Código | Nombre en Odoo FC | Mov. total | Mov. 2026 | Último | Saldo | Propuesta |
-|---|---|---:|---:|---|---:|---|
-| 412000 | Ingresos operacionales | 6.595 | 2.011 | 14/12/2026 | −$7.730.191.886 | Pasa. La 4120 es la de industrias manufactureras en el PUC y es la que le corresponde a FC. Es la cuenta de las remisiones |
-| 425502 | Ingresos NO operacionales | 140 | 47 | 02/12/2026 | −$89.373.000 | Pasa con cambio. Ver abajo |
+| Código | Queda como | Decisión |
+|---|---|---|
+| 412000 | Ingresos operacionales | Pasa tal cual. Es la cuenta de las remisiones |
+| 425502 | Ingresos no operacionales | Pasa tal cual, **sin separar**. Angie: *"no vamos a separar los no operacionales"* |
 
-**Qué tiene la 425502** (leído con `finanzas-cuenta`): casi todo es **venta de chatarra y viruta a ORLANDO HIERRO**, $71,9 M de los $89,4 M, en facturas con concepto "CHATARRA" o "VIRUTA". El resto son ventas sueltas (Agroequipos del Llano, Maquitierra, Julián Jiménez…) y un ajuste AC-0527 de $5,78 M sin tercero (9/3/2026).
-El código está mal ubicado: la 4255 es la de indemnizaciones en el PUC. Propuesta:
-- **429505 Venta de chatarra y viruta**, para lo de Orlando Hierro y similares
-- **429595 Otros ingresos no operacionales**, para lo demás
+Se propuso dividir la 425502 en chatarra y otros (casi todo es venta de chatarra y viruta a Orlando Hierro, $71,9 M de $89,4 M) y moverla de código porque la 4255 es de indemnizaciones en el PUC. Angie prefirió dejarla como está.
+
+---
+
+## Clase 5 · Gastos (en revisión)
+
+| Código | Nombre en Odoo FC | Mov. total | Mov. 2026 | Saldo | Qué tiene | Propuesta |
+|---|---|---:|---:|---:|---|---|
+| 510500 | Sueldos | 444 | 149 | $2.290.320.195 | $1.901 M sin tercero; el resto Angie Franco, Alfonso Franco, Aportes en Línea y trabajadores | Pasa, con tercero obligatorio de aquí en adelante. **Pregunta:** si aquí va la nómina de la planta, en el PUC es costo (7205) y no gasto de administración |
+| 510510 | Dotación y suministro a trabajadores | 1 | 1 | $27.500 | Ferredepósito La Grandeza | No pasa: la dotación ya tiene la 720511 (47 mov.) |
+| 513504 | Transporte fletes y acarreos | 2 | 2 | $2.401.500 | Erika Robayo, José Over Loto | No pasa: los transportes ya van en la 523500 (1.366 mov.) |
+| 513505 | Servicios Técnicos | 4 | 1 | $590.000 | Buenaventura Pinzón, Fabriequipos Manizales | Pasa |
+| 519506 | Otros gastos | 1.033 | 280 | $204.095.923 | Hidaly Sánchez, María Tienda, Valentina Hoyos, Luis Casas, supermercado, Dotaesmart, AC Sistemas… | Pasa |
+| 523500 | Transportes fletes y acarreos | 1.366 | 486 | $138.659.693 | | Pasa |
+| 523501 | Publicidad propaganda y promoción | 23 | 6 | $4.178.002 | | Pasa |
+| 525500 | Gastos de Viajes | 12 | 5 | $8.375.459 | | Pasa |
+| 529500 | Comisiones | 278 | 53 | $111.267.327 | | Pasa |
+| 539500 | Ajuste al peso | 1 | 1 | $220 | | Pasa: hace falta para los redondeos |
 
 ---
 
@@ -91,9 +105,6 @@ El código está mal ubicado: la 4255 es la de indemnizaciones en el PUC. Propue
 
 | Grupo | Cuentas de FC con movimiento |
 |---|---|
-| 51 Gastos de administración | 510500 Sueldos (444) · 510510 Dotación (1) · 513504 Transporte (2) · 513505 Servicios técnicos (4) · 519506 Otros gastos (1.033) |
-| 52 Gastos de ventas | 523500 Transportes (1.366) · 523501 Publicidad (23) · 525500 Gastos de viajes (12) · 529500 Comisiones (278) |
-| 53 No operacionales | 539500 Ajuste al peso (1) |
 | 61 Costo de ventas | 613500 Materia prima (2.035) |
 | 72 / 73 Costos de producción | 720511 Dotación (47) · 734500 Mantenimiento de equipos (547) · 737001 Insumos de producción gravados (446) |
 | 99 Transitorias | 999997 Movimientos transitorios (157 mov., $527,7 M) · 999999 Saldos iniciales (39, $47,7 M) |
