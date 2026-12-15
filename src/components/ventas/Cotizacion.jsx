@@ -17,6 +17,7 @@ import {
 } from './comun'
 import { EstadoCotizacion } from './Cotizaciones'
 import { descargarCotizacion } from './descargarPDF'
+import { useClientes } from './clientes'
 
 // Una cotización. Abierta se edita; aprobada queda congelada y se despacha con una o varias remisiones.
 // Una máquina se cotiza como producto + motor: el precio es estructura + motor, igual que en la OF.
@@ -33,7 +34,7 @@ function EditorCotizacion({ id }) {
   const navigate = useNavigate()
   const [aviso, avisar] = useAviso()
   const { registra } = usePermisoVentas()
-  const { terceros, recargar: recargarTerceros } = useTerceros()
+  const { terceros, cargando: cargandoTerceros, recargar: recargarTerceros } = useTerceros()
   const { precios, cargando: cargandoPrecios, error: errorPrecios } = usePrecios()
   const { productos } = useProductosErp()
   const [cot, setCot] = useState(null)
@@ -44,6 +45,7 @@ function EditorCotizacion({ id }) {
   const [trabajando, setTrabajando] = useState(false)
   const [error, setError] = useState('')
   const [creandoCliente, setCreandoCliente] = useState(false)
+  const [completando, setCompletando] = useState(null) // cliente al que se le completan los datos
   const [remisionando, setRemisionando] = useState(false)
 
   const cargar = useCallback(async () => {
@@ -67,7 +69,7 @@ function EditorCotizacion({ id }) {
   const precioPorProducto = useMapa(precios, 'of_producto_id')
   const precioPorId = useMapa(precios)
   const productoPorId = useMapa(productos)
-  const opcionesCliente = useMemo(() => terceros.filter(t => t.es_cliente && (t.activo || t.id === cab.tercero_id)).map(t => ({ id: t.id, texto: textoTercero(t) })), [terceros, cab.tercero_id])
+  const { opciones: opcionesCliente, asegurar: asegurarCliente, cargando: cargandoClientes, error: errorClientes } = useClientes(terceros, cab.tercero_id)
   const opcionesProducto = useMemo(() => productos.map(p => {
     const pr = precioPorProducto[p.id]
     const valor = nivel && pr?.activo ? pr[`precio_${nivel}`] : null
@@ -134,9 +136,16 @@ function EditorCotizacion({ id }) {
   })
 
   const textoLinea = l => [productoPorId[l.of_producto_id]?.nombre || l.descripcion, l.conMotor && precioPorId[l.motor_id] ? `CON ${precioPorId[l.motor_id].descripcion}` : ''].filter(Boolean).join(' ')
+  // El cliente que viene de la lista del ERP se vuelve tercero contable aquí
+  const fijarCliente = async () => {
+    const t = await asegurarCliente(cab.tercero_id)
+    if (t.id !== cab.tercero_id) { await recargarTerceros(); setCab(c => ({ ...c, tercero_id: t.id })) }
+    return t
+  }
   const guardar = async () => {
+    const { id: tercero_id } = await fijarCliente()
     const { data, error } = await supabase.rpc('ventas_guardar_cotizacion', {
-      p_id: cot?.id || null, p_datos: cab,
+      p_id: cot?.id || null, p_datos: { ...cab, tercero_id },
       p_lineas: usadas.map(l => ({
         of_producto_id: l.of_producto_id, motor_id: l.motor_id, descripcion: textoLinea(l), cantidad: leerCantidad(l.cantidad), precio_lista: l.precio_lista,
         precio_unitario: leerPesos(l.precio), descuento: leerCantidad(l.descuento), no_operacional: l.no_operacional,
@@ -200,10 +209,12 @@ function EditorCotizacion({ id }) {
           <span className={etiqueta}>Cliente</span>
           {editable ? (
             <div className="flex gap-2">
-              <Selector opciones={opcionesCliente} valor={cab.tercero_id} onCambiar={v => editar(() => setCab(c => ({ ...c, tercero_id: v })))} placeholder="Buscar cliente…" vacio="No existe: créalo con el botón de al lado" />
+              <Selector opciones={opcionesCliente} valor={cab.tercero_id} onCambiar={v => editar(() => setCab(c => ({ ...c, tercero_id: v })))} placeholder="Buscar cliente…" vacio={cargandoClientes || cargandoTerceros ? 'Cargando clientes…' : 'No existe: créalo con el botón de al lado'} />
               <button type="button" title="Crear cliente" aria-label="Crear cliente" className={botonSecundario} onClick={() => setCreandoCliente(true)}><UserPlus size={16} /></button>
             </div>
           ) : <p className="text-sm text-feisen-texto py-2">{textoTercero(cliente) || '—'}</p>}
+          {registra && cab.tercero_id && !cargandoTerceros && !cliente?.numero_documento && (
+            <p className="text-xs text-amber-700">No tiene NIT ni cédula. <button type="button" className="py-2 font-medium text-feisen-azul" disabled={trabajando} onClick={() => accion(async () => setCompletando(await fijarCliente()))}>Completar datos</button></p>)}
         </div>
         <label className="block"><span className={etiqueta}>Nivel de precio</span>
           {editable
@@ -214,7 +225,7 @@ function EditorCotizacion({ id }) {
         <label className="block"><span className={etiqueta}>Válida hasta</span>
           <input type="date" className={campo} value={cab.valida_hasta} disabled={!editable} onChange={e => editar(() => setCab(c => ({ ...c, valida_hasta: e.target.value })))} /></label>
       </div>
-      <Aviso mensaje={errorPrecios} />
+      <Aviso mensaje={errorPrecios || errorClientes} />
 
       <div className="bg-white border border-feisen-borde rounded-xl">
         <div className="hidden lg:grid grid-cols-[minmax(0,1fr)_90px_140px_80px_140px_36px] gap-2 px-4 py-2 text-xs font-medium uppercase tracking-wide text-feisen-texto-2 border-b border-feisen-borde-suave">
@@ -292,6 +303,8 @@ function EditorCotizacion({ id }) {
 
       {creandoCliente && <Modal titulo="Nuevo cliente" onCerrar={() => setCreandoCliente(false)}>
         <FormTercero inicial={{ es_cliente: true }} onGuardado={async t => { await recargarTerceros(); editar(() => setCab(c => ({ ...c, tercero_id: t.id }))); setCreandoCliente(false); avisar(`Cliente ${t.nombre} creado`) }} /></Modal>}
+      {completando && <Modal titulo="Datos del cliente" onCerrar={() => setCompletando(null)}>
+        <FormTercero tercero={completando} onGuardado={async t => { await recargarTerceros(); setCompletando(null); avisar(`Datos de ${t.nombre} guardados`) }} /></Modal>}
       {remisionando && <ModalRemision cotizacion={cot} lineas={lineas.map(l => ({ ...l, falta: falta(l) })).filter(l => l.falta > 0)} onCerrar={() => setRemisionando(false)}
         onListo={async () => { setRemisionando(false); await cargar(); avisar('Remisión hecha y contabilizada') }} />}
       {aviso}

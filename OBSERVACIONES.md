@@ -3548,6 +3548,12 @@ Pedido de Angie: lo que sale de la fundición de aluminio (poleas de la coquilla
 - **Pendiente de Angie:** crear los bancos de FC en Plan de cuentas (auxiliares de 111001); hasta entonces solo se paga en efectivo. Cuentas por pagar no trae lo que se debe en Odoo: eso es la fase 4.
 - Estos formularios no tienen borrador automático (`useBorrador`).
 
+## 2026-12-15 — Cotización y recibos: buscan en los clientes que ya tenía el ERP
+- Pedido de Angie. La cotización solo miraba `conta_terceros` (vacía). Ahora suma los clientes de Órdenes de fabricación (`of_clientes`, 344, solo nombre) con `src/components/ventas/clientes.js`. Lo mismo en Recibos de caja.
+- El cliente de esa lista se vuelve tercero contable al guardar (o al tocar "Completar datos"), ligado por `of_cliente_id`; no se duplica al reintentar. Nombres iguales salvo tildes, puntos o espacios salen una sola vez.
+- `of_clientes` no tiene NIT: la cotización avisa y deja completarlo ahí mismo. No bloquea.
+- **Ojo:** `of_clientes` trae nombres repetidos y a medio escribir (p. ej. "DAYCA I", "DAYCA I, CARLOS PEREZ"). Se corrigen en Órdenes de fabricación › Clientes.
+
 ## 2026-12-15 — PED-0388 recibido sin entrada y aviso de compras dobles
 - PED-0388 (Mecanizados, 22 referencias, 439 und, ~$8,6 M) se recibió "sin entrada". Con OK de Angie se creó la entrada MOV-WA-0041 (`supabase/migraciones/2026-12-15_entrada_pedido_0388.sql`) y se corrigió el historial.
 - Causa muy probable: el aviso del 14/12 desmarcaba "Crear entrada" para TODO el pedido con una sola coincidencia (REC-WA-0196, 6 pasadores de 18). Ahora solo la desmarca si lo entrado a mano cubre todo lo pendiente; si cubre una parte, avisa y la deja marcada.

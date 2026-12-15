@@ -1,8 +1,9 @@
 import { useEffect, useMemo, useState } from 'react'
 import { supabase } from '../../lib/supabase'
 import { PanelLateral } from '../shared/ui'
-import { Error as Aviso, Selector, botonPrincipal, campo, etiqueta, fechaCorta, formatoEntrada, hoy, leerPesos, mensajeError, pesos, textoCuenta, textoTercero, useCuentas } from './comun'
+import { Error as Aviso, Selector, botonPrincipal, campo, etiqueta, fechaCorta, formatoEntrada, hoy, leerPesos, mensajeError, pesos, textoCuenta, useCuentas } from './comun'
 import { numeroRC, numeroRM } from '../ventas/comun'
+import { esDelErp, useClientes } from '../ventas/clientes'
 
 // Reparte un valor entre las remisiones pendientes, de la más vieja a la más nueva
 const repartir = (valor, pendientes) => {
@@ -31,7 +32,7 @@ export default function FormRecibo({ terceros, terceroInicial = null, favor = nu
 
   useEffect(() => {
     setPendientes([]); setAplicado({})
-    if (!tercero) return
+    if (!tercero || esDelErp(tercero)) return // el que viene de la lista del ERP todavía no tiene remisiones
     let vivo = true
     supabase.from('ventas_cartera').select('*').eq('tercero_id', tercero).gt('saldo', 0).order('vence').order('numero').then(({ data, error }) => {
       if (!vivo) return
@@ -45,7 +46,7 @@ export default function FormRecibo({ terceros, terceroInicial = null, favor = nu
 
   const bancos = useMemo(() => cuentas.filter(c => c.codigo.startsWith('11') && c.acepta_movimiento && c.activa)
     .map(c => ({ id: c.id, texto: textoCuenta(c), detalle: [c.banco, c.numero_cuenta_banco].filter(Boolean).join(' · ') || undefined })), [cuentas])
-  const clientes = useMemo(() => terceros.filter(t => t.es_cliente && t.activo).map(t => ({ id: t.id, texto: textoTercero(t) })), [terceros])
+  const { opciones: clientes, asegurar, cargando: cargandoClientes, error: errorClientes } = useClientes(terceros, tercero)
   const entra = favor ? Number(favor.disponible) : leerPesos(valor)
   const suma = Math.round(pendientes.reduce((s, p) => s + leerPesos(aplicado[p.id]), 0) * 100) / 100
   const sobra = Math.round((entra - suma) * 100) / 100
@@ -55,9 +56,11 @@ export default function FormRecibo({ terceros, terceroInicial = null, favor = nu
   const guardar = async () => {
     setTrabajando(true); setError('')
     const p_aplicaciones = pendientes.map(p => ({ remision_id: p.id, valor: leerPesos(aplicado[p.id]) })).filter(a => a.valor > 0)
+    let p_tercero
+    try { p_tercero = (await asegurar(tercero)).id } catch (e) { setTrabajando(false); setError(mensajeError(e)); return }
     const { error } = favor
       ? await supabase.rpc('ventas_aplicar_recibo', { p_recibo: favor.id, p_aplicaciones })
-      : await supabase.rpc('ventas_registrar_recibo', { p_tercero: tercero, p_fecha: fecha, p_cuenta: cuenta, p_valor: entra, p_aplicaciones, p_notas: notas })
+      : await supabase.rpc('ventas_registrar_recibo', { p_tercero, p_fecha: fecha, p_cuenta: cuenta, p_valor: entra, p_aplicaciones, p_notas: notas })
     setTrabajando(false)
     if (error) { setError(mensajeError(error)); return }
     onListo(favor ? 'Saldo a favor aplicado' : 'Recibo de caja contabilizado')
@@ -69,7 +72,7 @@ export default function FormRecibo({ terceros, terceroInicial = null, favor = nu
       {favor && <p className="text-sm text-feisen-texto-2">{numeroRC(favor.numero)} · {terceros.find(t => t.id === favor.tercero_id)?.nombre} · disponible {pesos(favor.disponible)}</p>}
     </>}>
       {!favor && <div className="space-y-3">
-        <div><span className={etiqueta}>Cliente</span><Selector opciones={clientes} valor={tercero} onCambiar={setTercero} placeholder="Buscar cliente…" vacio="No hay un cliente con ese nombre" /></div>
+        <div><span className={etiqueta}>Cliente</span><Selector opciones={clientes} valor={tercero} onCambiar={setTercero} placeholder="Buscar cliente…" vacio={cargandoClientes ? 'Cargando clientes…' : 'No hay un cliente con ese nombre'} /></div>
         <div className="grid grid-cols-2 gap-3">
           <label className="block"><span className={etiqueta}>Valor recibido</span><input className={`${campo} text-right tabular-nums`} inputMode="decimal" value={valor}
             onChange={e => { setValor(e.target.value); setAplicado(repartir(leerPesos(e.target.value), pendientes)) }} onBlur={e => setValor(formatoEntrada(leerPesos(e.target.value)))} /></label>
@@ -90,7 +93,7 @@ export default function FormRecibo({ terceros, terceroInicial = null, favor = nu
             </li>))}</ul>)}
         {entra > 0 && <p className={`text-sm pt-2 ${sobra < 0 ? 'text-feisen-rojo' : 'text-feisen-texto-2'}`}>{sobra < 0 ? `Estás aplicando ${pesos(-sobra)} de más.` : sobra > 0 ? `Quedan ${pesos(sobra)} como saldo a favor.` : 'Se aplica completo.'}</p>}
       </section>}
-      <Aviso mensaje={error} />
+      <Aviso mensaje={error || errorClientes} />
       <div className="flex justify-end"><button type="button" className={botonPrincipal} disabled={!listo || trabajando} onClick={guardar}>{trabajando ? 'Un momento…' : favor ? 'Aplicar' : 'Registrar recibo'}</button></div>
     </PanelLateral>
   )

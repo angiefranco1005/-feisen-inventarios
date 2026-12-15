@@ -19,7 +19,7 @@ const FILTROS = [
 
 export default function Recibos() {
   const { registra } = usePermisoConta()
-  const { terceros } = useTerceros()
+  const { terceros, recargar } = useTerceros()
   const [params, setParams] = useSearchParams()
   const [aviso, avisar] = useAviso()
   const buscarRef = useRef(null)
@@ -95,7 +95,7 @@ export default function Recibos() {
           </div>
         </PanelLateral>
       )}
-      {(nuevo || aplicando) && <FormRecibo terceros={terceros} favor={aplicando} onCerrar={() => { setNuevo(false); setAplicando(null) }} onListo={async t => { await cargar(); setNuevo(false); setAplicando(null); avisar(t) }} />}
+      {(nuevo || aplicando) && <FormRecibo terceros={terceros} favor={aplicando} onCerrar={() => { setNuevo(false); setAplicando(null) }} onListo={async t => { await Promise.all([cargar(), recargar()]); setNuevo(false); setAplicando(null); avisar(t) }} />}
       {anulando && <ModalMotivo titulo={`Anular ${numeroRC(anulando.numero)}`} boton="Anular recibo" explicacion="También se anula su asiento, y las remisiones que pagaba vuelven a quedar por cobrar."
         onAnular={motivo => supabase.rpc('ventas_anular_recibo', { p_recibo: anulando.id, p_motivo: motivo })} onCerrar={() => setAnulando(null)} onListo={async () => { await cargar(); setAnulando(null); avisar('Recibo anulado') }} />}
       {aviso}

@@ -16,7 +16,7 @@ const suma = (filas, k) => filas.reduce((s, f) => s + Number(f[k]), 0)
 
 export default function Cartera() {
   const { registra } = usePermisoConta()
-  const { terceros, cargando: cargandoT } = useTerceros()
+  const { terceros, cargando: cargandoT, recargar } = useTerceros()
   const [aviso, avisar] = useAviso()
   const buscarRef = useRef(null)
   useAtajoBuscar(buscarRef)
@@ -93,7 +93,7 @@ export default function Cartera() {
           {registra && <div className="flex justify-end"><button type="button" className={botonPrincipal} onClick={() => setRecibo({ tercero: abierto.id })}>Registrar pago</button></div>}
         </PanelLateral>
       )}
-      {recibo && <FormRecibo terceros={terceros} terceroInicial={recibo.tercero} favor={recibo.favor} onCerrar={() => setRecibo(null)} onListo={async t => { await cargar(); setRecibo(null); avisar(t) }} />}
+      {recibo && <FormRecibo terceros={terceros} terceroInicial={recibo.tercero} favor={recibo.favor} onCerrar={() => setRecibo(null)} onListo={async t => { await Promise.all([cargar(), recargar()]); setRecibo(null); avisar(t) }} />}
       {remision && <DetalleRemision id={remision} onCerrar={() => setRemision(null)} onAnulada={async () => { await cargar(); setRemision(null); avisar('Remisión anulada') }} />}
       {aviso}
     </div>
