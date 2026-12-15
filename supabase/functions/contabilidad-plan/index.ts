@@ -121,6 +121,47 @@ async function muestraVentas(quien: string, n: number) {
   }
 }
 
+// Acción 'muestra_compras' (15/12/2026, fase 3): cómo registra FC sus compras y pagos en 2026. Solo lee.
+async function muestraCompras(quien: string, n: number) {
+  const cfg = ODOO[quien]
+  const clave = Deno.env.get(cfg.secreto)
+  if (!clave) throw new Error(`Falta la clave API de Odoo de ${quien}.`)
+  const q = (modelo: string, metodo: string, cuerpo: unknown) => odoo(cfg, clave, modelo, metodo, cuerpo).catch((e: Error) => ({ error: e.message }))
+  const ANO = ['date', '>=', '2026-01-01'], PUB = ['state', '=', 'posted'], FC = ['move_type', '=', 'in_invoice']
+  const contar = (modelo: string, domain: unknown[]) => q(modelo, 'search_count', { domain })
+  const grupo = (modelo: string, domain: unknown[], groupby: string[], aggregates: string[]) => q(modelo, 'formatted_read_group', { domain, groupby, aggregates })
+  const GASTO = ['|', '|', ['account_id.code', '=like', '5%'], ['account_id.code', '=like', '6%'], ['account_id.code', '=like', '7%']]
+  const nombres = ['compras', 'comprasBorrador', 'notasCredito', 'conNumeroProveedor', 'conAdjunto', 'ordenesCompra', 'porEstadoPago', 'porQuien', 'porPlazo', 'cuentasEnCompras', 'lineasConProducto', 'lineasConImpuesto', 'gastoPorTipo', 'gastoSinCompra', 'pagosPorDiario', 'porPagar', 'diarios', 'ultimas', 'ultimosPagos']
+  const r = await Promise.all([
+    contar('account.move', [FC, PUB, ANO]),
+    contar('account.move', [FC, ['state', '=', 'draft']]),
+    contar('account.move', [['move_type', '=', 'in_refund'], PUB, ANO]),
+    contar('account.move', [FC, PUB, ANO, ['ref', '!=', false]]),
+    contar('account.move', [FC, PUB, ANO, ['message_main_attachment_id', '!=', false]]),
+    contar('purchase.order', []),
+    grupo('account.move', [FC, PUB, ANO], ['payment_state'], ['__count', 'amount_total:sum', 'amount_residual:sum']),
+    grupo('account.move', [FC, PUB, ANO], ['create_uid'], ['__count']),
+    grupo('account.move', [FC, PUB, ANO], ['invoice_payment_term_id'], ['__count']),
+    grupo('account.move.line', [['move_id.move_type', '=', 'in_invoice'], ['parent_state', '=', 'posted'], ANO, ['display_type', '=', 'product']], ['account_id'], ['__count', 'balance:sum']),
+    contar('account.move.line', [['move_id.move_type', '=', 'in_invoice'], ['parent_state', '=', 'posted'], ANO, ['display_type', '=', 'product'], ['product_id', '!=', false]]),
+    contar('account.move.line', [['move_id.move_type', '=', 'in_invoice'], ['parent_state', '=', 'posted'], ANO, ['display_type', '=', 'product'], ['tax_ids', '!=', false]]),
+    grupo('account.move.line', [['parent_state', '=', 'posted'], ANO, ...GASTO], ['move_type'], ['__count', 'balance:sum']),
+    grupo('account.move.line', [['parent_state', '=', 'posted'], ANO, ['move_type', '=', 'entry'], ...GASTO], ['account_id', 'journal_id'], ['__count', 'balance:sum']),
+    grupo('account.payment', [['payment_type', '=', 'outbound'], ANO], ['journal_id', 'partner_type'], ['__count', 'amount:sum']),
+    grupo('account.move', [FC, PUB, ['amount_residual', '>', 0]], ['payment_state'], ['__count', 'amount_residual:sum', 'invoice_date:min']),
+    q('account.journal', 'search_read', { domain: [], fields: ['name', 'code', 'type'] }),
+    q('account.move', 'search_read', { domain: [FC, PUB], order: 'id desc', limit: n, fields: ['name', 'ref', 'invoice_date', 'invoice_date_due', 'date', 'partner_id', 'journal_id', 'amount_total', 'amount_tax', 'payment_state', 'narration', 'invoice_line_ids'] }),
+    q('account.payment', 'search_read', { domain: [['payment_type', '=', 'outbound']], order: 'id desc', limit: n, fields: ['name', 'date', 'partner_id', 'amount', 'journal_id', 'memo', 'state', 'reconciled_bill_ids'] }),
+  ])
+  const out: Record<string, any> = Object.fromEntries(nombres.map((k, i) => [k, r[i]]))
+  if (Array.isArray(out.ultimas)) {
+    const ids = out.ultimas.flatMap((f: any) => f.invoice_line_ids || [])
+    const lineas = ids.length ? await q('account.move.line', 'read', { ids, fields: ['move_id', 'name', 'product_id', 'quantity', 'price_unit', 'account_id', 'tax_ids', 'price_subtotal'] }) : []
+    out.ultimas = out.ultimas.map((f: any) => ({ ...f, invoice_line_ids: undefined, lineas: Array.isArray(lineas) ? lineas.filter((l: any) => l.move_id?.[0] === f.id) : lineas }))
+  }
+  return out
+}
+
 serve(async (req) => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: cors })
   try {
@@ -133,6 +174,7 @@ serve(async (req) => {
     const { empresa, accion, n } = await req.json()
     if (!ODOO[empresa]) return responder({ error: 'Empresa inválida.' }, 400)
     if (accion === 'muestra_ventas') return responder(await muestraVentas(empresa, Math.min(Number(n) || 8, 30)))
+    if (accion === 'muestra_compras') return responder(await muestraCompras(empresa, Math.min(Number(n) || 8, 30)))
     return responder({ empresa, cuentas: await plan(empresa) })
   } catch (e) {
     return responder({ error: (e as Error).message || 'No se pudo consultar Odoo.' }, 502)
