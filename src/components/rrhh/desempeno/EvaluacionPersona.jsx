@@ -3,8 +3,9 @@ import { useParams, useNavigate } from 'react-router-dom'
 import { supabase } from '../../../lib/supabase'
 import Spinner from '../../shared/Spinner'
 import Alerta from '../../shared/Alerta'
-import { ArrowLeft, ChevronLeft, ChevronRight, Target, Sparkles, TrendingUp, MessageSquare, ListChecks, Plus, X, CheckCircle2, Trash2 } from '../../shared/iconos'
+import { ArrowLeft, ChevronLeft, ChevronRight, Target, Sparkles, TrendingUp, MessageSquare, ListChecks, Plus, X, CheckCircle2, Trash2, FileText } from '../../shared/iconos'
 import * as E from '../estilos'
+import { descargarPDFEvaluacion } from '../../../utils/evaluacionDesempenoPDF'
 import { nombreCompleto, formatoFecha, hoyISO } from '../catalogosRRHH'
 import { calcularResultado, resultadoFinal, porcentaje, etiquetaDe, nivelDesempeno, POTENCIALES, CUADRANTES, ESTADOS_EVAL, notaDePorcentaje, PREGUNTAS_PROYECCION, potencialDeProyeccion } from './desempenoCalculo'
 
@@ -412,6 +413,14 @@ export default function EvaluacionPersona() {
               </div>
               {sinNota > 0 && <p className="text-xs text-amber-600">Faltan {sinNota} {sinNota === 1 ? 'calificación' : 'calificaciones'}.</p>}
             </div>
+            {/* Terminada la evaluación: PDF para que firmen evaluado, jefe inmediato y RRHH */}
+            {ev.estado === 'completa' && (
+              <div className="px-5 pb-2">
+                <button onClick={() => descargarPDFEvaluacion({ ev: { ...ev, ...resultado, resultado_calibrado: calibrado }, emp, ciclo })} disabled={cambios}
+                  className={`${E.btnPrimario} w-full`}><FileText {...E.ICONO} /> PDF para firmar</button>
+                {cambios && <p className="text-[11px] text-feisen-gris-medio mt-1">Guarda los cambios para descargarlo.</p>}
+              </div>
+            )}
             {!bloqueada && (
               <div className="px-5 pb-4 space-y-2">
                 <button onClick={() => guardar(false)} disabled={guardando || !cambios} className={`${E.btnSecundario} w-full`}>{guardando ? 'Guardando…' : cambios ? 'Guardar borrador' : 'Guardado'}</button>

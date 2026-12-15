@@ -3510,3 +3510,8 @@ Pedido de Angie: lo que sale de la fundición de aluminio (poleas de la coquilla
 - Angie no sabría marcar el potencial a ojo y no considera necesaria la calibración por ahora. La tarjeta «Calibración y potencial» se reemplazó por «Proyección»: 3 preguntas de sí/no que responde el jefe (`PREGUNTAS_PROYECCION`: más responsabilidades, enseñar o cubrir otro puesto, recomendaría ascenso/aumento).
 - `potencialDeProyeccion`: 0–1 «sí» → bajo, 2 → medio, 3 → alto (sin las tres respuestas, sin potencial). Se sigue guardando en `potencial`, así que la matriz de talento y el Excel del ciclo no cambian. Respuestas en `desempeno_evaluaciones.proyeccion` (JSONB; migración `2026-12-15_rrhh_proyeccion.sql`, aplicada con OK de Angie).
 - La calibración solo se ocultó: el código aún usa `resultado_calibrado` si existiera (nadie lo ha usado), por si se quiere volver a mostrar.
+
+## 2026-12-15 · Desempeño: PDF de la evaluación para firmar
+- Al completar una evaluación sale el botón «PDF para firmar» (`src/utils/evaluacionDesempenoPDF.js`, jsPDF). Firman siempre tres: evaluado, jefe inmediato (el evaluador) y representante de RRHH (nombre en blanco, se llena a mano). El bloque de firmas nunca se parte entre dos hojas.
+- Trae criterios y KPI's con peso, nota y comentario, resultado final, observaciones, recomendaciones, fortalezas, oportunidades, comentario del colaborador (solo lo que se llenó) y compromisos. La «Proyección» no se imprime: es opinión interna del jefe sobre ascenso/aumento.
+- Con cambios sin guardar el botón se desactiva, para que lo firmado coincida con lo guardado. La letra del PDF no trae ≥ ni ≤: se imprimen como >= y <=.
