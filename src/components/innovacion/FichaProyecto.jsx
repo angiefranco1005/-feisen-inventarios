@@ -3,6 +3,8 @@ import { Link, useParams, useSearchParams } from 'react-router-dom'
 import { supabase } from '../../lib/supabase'
 import { useAuth } from '../../contexts/AuthContext'
 import { formatCOP, formatFecha } from '../../utils/formatters'
+import { useBorradorForm, esYaGuardado } from '../../hooks/useBorrador'
+import AvisoBorrador, { RetomarBorrador } from '../shared/AvisoBorrador'
 import Spinner from '../shared/Spinner'
 import Alerta from '../shared/Alerta'
 import { useAviso } from '../shared/ui'
@@ -54,6 +56,12 @@ export default function FichaProyecto() {
     setAvances(av || [])
     setInterrupciones(it || [])
   }
+  // El estado y la firma de aprobación siempre se toman de lo guardado, no del borrador
+  const { estado: _e, decidido_por: _p, decidido_at: _a, monto_aprobado: _m, ...escrito } = p || {}
+  const borrador = useBorradorForm({
+    clave: p && params.get('ver') === 'ficha' ? `innovacion-ficha:${p.id}` : null, editando: true, form: escrito, setForm: d => setP(x => x && ({ ...x, ...d })),
+  })
+
   useEffect(() => { cargar() }, [id])
 
   if (p === undefined) return <Spinner texto="Cargando proyecto..." />
@@ -92,6 +100,7 @@ export default function FichaProyecto() {
     const { error: e } = await supabase.from('innovacion_proyectos').update(fila).eq('id', id)
     setGuardando(false)
     if (e) { setError('No se pudo guardar: ' + e.message); return false }
+    borrador.borrar()
     const nuevo = { ...p, ...cambios }
     setP(nuevo); setOriginal(JSON.stringify(nuevo))
     return true
@@ -133,7 +142,7 @@ export default function FichaProyecto() {
   const listas = secciones.filter(x => !x.faltan.length).length
   const irA = m => {
     if (m === 'seguimiento' && cambiado && !confirm('Hay cambios sin guardar en la ficha. ¿Salir sin guardar?')) return
-    if (m === 'seguimiento' && cambiado) setP(JSON.parse(original))
+    if (m === 'seguimiento' && cambiado) { borrador.borrar(); setP(JSON.parse(original)) }
     setParams(m === 'ficha' ? { ver: 'ficha' } : { ver: 'seguimiento' }, { replace: true })
     window.scrollTo(0, 0)
   }
@@ -187,6 +196,7 @@ export default function FichaProyecto() {
         </div>
       </div>
 
+      <AvisoBorrador borrador={borrador} />
       {faltan.length > 0 && (
         <Alerta tipo="alerta" mensaje={`Para presentarlo faltan las secciones obligatorias: ${faltan.join(' · ')}.`} />
       )}
@@ -311,6 +321,8 @@ export default function FichaProyecto() {
         {p.resumen && <p className="text-sm text-feisen-texto-2 mt-1 max-w-3xl">{p.resumen}</p>}
       </div>
 
+      <RetomarBorrador prefijo={`innovacion-ficha:${p.id}`} abierto={false} texto={() => 'Cambios en la ficha sin guardar'} onAbrir={() => irA('ficha')} />
+
       <div className="grid lg:grid-cols-[minmax(0,1fr)_320px] gap-5 items-start">
         {/* Centro: la historia del proyecto */}
         <div className="space-y-4 min-w-0">
@@ -430,6 +442,12 @@ function Bitacora({ proyectoId, avances, fases, onCambio, avisar }) {
   const [subiendo, setSubiendo] = useState(false)
   const [error, setError] = useState('')
   const [fotos, setFotos] = useState({})   // path → enlace firmado, para ver las imágenes en la bitácora
+  const clave = `innovacion-avance:${proyectoId}`
+  const borrador = useBorradorForm({
+    clave: abierto ? clave : null, tabla: 'innovacion_avances', form: f, setForm: setF,
+    sinGuardar: [archivos.length > 0 && (archivos.length === 1 ? 'el archivo adjunto' : `los ${archivos.length} archivos adjuntos`)],
+  })
+  const abrir = () => { setF(VACIO); setArchivos([]); setAbierto(true) }
 
   useEffect(() => {
     const rutas = avances.flatMap(a => (a.archivos || []).filter(esImagen).map(x => x.path))
@@ -458,13 +476,14 @@ function Bitacora({ proyectoId, avances, fases, onCambio, avisar }) {
       subidos.push({ path, nombre: a.name, tipo: a.type || '', tamano: a.size })
     }
     const { error: e } = await supabase.from('innovacion_avances').insert({
-      proyecto_id: proyectoId, fecha: f.fecha, fase: f.fase || null, nota: f.nota.trim() || null, archivos: subidos,
+      id: borrador.idParaGuardar(), proyecto_id: proyectoId, fecha: f.fecha, fase: f.fase || null, nota: f.nota.trim() || null, archivos: subidos,
     })
     setSubiendo(false)
     if (e) {
       if (subidos.length) await supabase.storage.from(BUCKET).remove(subidos.map(x => x.path))
-      setError('No se pudo guardar: ' + e.message); return
+      if (!esYaGuardado(e)) { setError('No se pudo guardar: ' + e.message); return }
     }
+    borrador.borrar()
     setF(VACIO); setArchivos([]); setAbierto(false); avisar('Avance registrado'); onCambio()
   }
 
@@ -478,8 +497,10 @@ function Bitacora({ proyectoId, avances, fases, onCambio, avisar }) {
 
   return (
     <div className="space-y-3">
+      <RetomarBorrador prefijo={clave} abierto={abierto} texto={() => 'Avance sin terminar'} onAbrir={abrir} />
       {abierto ? (
         <div className="border border-feisen-borde rounded-lg p-3 space-y-3 bg-feisen-fondo">
+          <AvisoBorrador borrador={borrador} />
           <div className="grid sm:grid-cols-2 gap-3">
             <Campo etiqueta="Fecha"><input type="date" value={f.fecha} onChange={e => setF({ ...f, fecha: e.target.value })} className={INPUT} /></Campo>
             <Campo etiqueta="Fase">
@@ -519,7 +540,7 @@ function Bitacora({ proyectoId, avances, fases, onCambio, avisar }) {
           </div>
         </div>
       ) : (
-        <BotonAgregar onClick={() => setAbierto(true)}>Agregar avance</BotonAgregar>
+        <BotonAgregar onClick={abrir}>Agregar avance</BotonAgregar>
       )}
 
       {avances.length === 0 && !abierto && (
@@ -593,6 +614,7 @@ function Interrupciones({ proyectoId, interrupciones, equipos, diasCorridos, onC
   const [abierto, setAbierto] = useState(false)
   const [error, setError] = useState('')
 
+  const borrador = useBorradorForm({ clave: abierto ? `innovacion-interrupcion:${proyectoId}` : null, tabla: 'innovacion_interrupciones', form: f, setForm: setF })
   const total = interrupciones.reduce((s, i) => s + Number(i.horas || 0), 0)
   const porMes = Object.entries(interrupciones.reduce((m, i) => { const k = mesDe(i.fecha); m[k] = (m[k] || 0) + Number(i.horas || 0); return m }, {}))
     .sort((a, b) => b[0].localeCompare(a[0]))
@@ -603,9 +625,10 @@ function Interrupciones({ proyectoId, interrupciones, equipos, diasCorridos, onC
     if (!f.motivo.trim()) { setError('Escriba el motivo (qué se hizo).'); return }
     setError('')
     const { error: e } = await supabase.from('innovacion_interrupciones').insert({
-      proyecto_id: proyectoId, fecha: f.fecha, horas, equipo_id: f.equipo_id || null, motivo: f.motivo.trim(),
+      id: borrador.idParaGuardar(), proyecto_id: proyectoId, fecha: f.fecha, horas, equipo_id: f.equipo_id || null, motivo: f.motivo.trim(),
     })
-    if (e) { setError('No se pudo guardar: ' + e.message); return }
+    if (e && !esYaGuardado(e)) { setError('No se pudo guardar: ' + e.message); return }
+    borrador.borrar()
     setF(VACIO); setAbierto(false); avisar('Interrupción registrada: el cronograma se corrió'); onCambio()
   }
   async function borrar(id) {
@@ -662,6 +685,7 @@ function Interrupciones({ proyectoId, interrupciones, equipos, diasCorridos, onC
 
       {abierto ? (
         <div className="border border-feisen-borde rounded-lg p-3 space-y-3 bg-feisen-fondo">
+          <AvisoBorrador borrador={borrador} />
           <div className="grid sm:grid-cols-3 gap-3">
             <Campo etiqueta="Fecha"><input type="date" value={f.fecha} onChange={e => setF({ ...f, fecha: e.target.value })} className={INPUT} /></Campo>
             <Campo etiqueta="Horas perdidas">
@@ -682,7 +706,7 @@ function Interrupciones({ proyectoId, interrupciones, equipos, diasCorridos, onC
           </div>
         </div>
       ) : (
-        <BotonAgregar onClick={() => setAbierto(true)}>Registrar interrupción</BotonAgregar>
+        <BotonAgregar onClick={() => { setF(VACIO); setAbierto(true) }}>Registrar interrupción</BotonAgregar>
       )}
     </div>
   )

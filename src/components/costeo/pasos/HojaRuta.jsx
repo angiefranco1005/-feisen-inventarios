@@ -1,5 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { ArrowLeft, ArrowRight, ChevronDown, ChevronLeft, ChevronRight, Copy, Plus, Trash2, X } from 'lucide-react'
+import { useBorradorForm } from '../../../hooks/useBorrador'
+import AvisoBorrador from '../../shared/AvisoBorrador'
 import { supabase } from '../../../lib/supabase'
 import { formatNumber } from '../utils/format'
 import { tipoTitulo } from '../utils/nombres'
@@ -170,13 +172,14 @@ export default function HojaRuta({ arbol, filas, corto, buscar, soloFalta, onCam
       if (nuevo) setAbierto({ fichaId, modo: 'editar', procesoId: nuevo.id })
     })
 
-  const guardar = (p, v) =>
+  const guardar = (p, v, alQuedar) =>
     correr(async () => {
       const equipoId = v.externo ? null : await resolverEquipo(v.equipo)
       const cambios = { nombre: v.nombre.trim(), equipo_id: equipoId, externo: v.externo, cargo_id: v.externo ? null : v.cargo_id || null, cargo_nombre: v.externo ? null : v.cargo_nombre || null, proveedor_id: v.externo ? v.proveedor_id || null : null }
       ok(await supabase.from('costeo_procesos').update(cambios).eq('id', p.id))
       await sincronizarPersona(p.id, cambios)
       await aprender(cambios)
+      alQuedar?.()
       await cargarCatalogos()
       setAbierto(null)
     })
@@ -474,6 +477,7 @@ function CopiarRuta({ origenes, procesosDe, ocupado, onCopiar, onCerrar }) {
 function Editor({ p, claveEquipo, cat, ocupado, primero, ultimo, onGuardar, onMover, onQuitar, onCrearEquipo, onCerrar }) {
   const [v, setV] = useState({ nombre: p.nombre, equipo: claveEquipo, externo: !!p.externo, cargo_id: p.cargo_id || '', cargo_nombre: p.cargo_nombre || '', proveedor_id: p.proveedor_id || '' })
   const [nuevaMaq, setNuevaMaq] = useState(null) // null | texto
+  const borrador = useBorradorForm({ clave: `costeo-operacion:${p.id}`, editando: true, form: v, setForm: setV })
   const [buscarProv, setBuscarProv] = useState('')
   const set = (k) => (e) => setV((x) => ({ ...x, [k]: e.target.value }))
 
@@ -513,9 +517,10 @@ function Editor({ p, claveEquipo, cat, ocupado, primero, ultimo, onGuardar, onMo
         className="grid gap-3 xl:grid-cols-2"
         onSubmit={(e) => {
           e.preventDefault()
-          if (v.nombre.trim()) onGuardar(v)
+          if (v.nombre.trim()) onGuardar(v, borrador.borrar)
         }}
       >
+        <div className="xl:col-span-2 empty:hidden"><AvisoBorrador borrador={borrador} /></div>
         <label className="block xl:col-span-2">
           <span className="block text-xs text-feisen-texto-2 mb-1">Operación</span>
           <input value={v.nombre} onChange={set('nombre')} list="ops-biblioteca" required className={CAMPO} />

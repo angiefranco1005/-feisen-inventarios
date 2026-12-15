@@ -2,6 +2,8 @@ import { useState, useEffect, useRef } from 'react'
 import { useParams, useNavigate } from 'react-router-dom'
 import { supabase } from '../../lib/supabase'
 import { useAuth } from '../../contexts/AuthContext'
+import { useBorradorForm } from '../../hooks/useBorrador'
+import { RetomarBorrador } from '../shared/AvisoBorrador'
 import Spinner from '../shared/Spinner'
 import Alerta from '../shared/Alerta'
 import {
@@ -275,6 +277,10 @@ export default function FichaEmpleado() {
   const [msg,         setMsg]         = useState(null)  // { bloque, tipo, texto }
   const [modalPreaviso, setModalPreaviso] = useState(false)
 
+  // La cuenta bancaria no se deja guardada en el equipo
+  const borrador = useBorradorForm({ clave: editando && emp && editando !== 'cuenta' ? `empleado:${emp.id}:${editando}` : null, editando: true, form, setForm })
+  const bloqueDe = clave => SECCIONES.flatMap(s => (s.bloques || []).map(b => ({ s, b }))).find(x => clave === `empleado:${emp?.id}:${x.b.id}`)
+
   useEffect(() => { cargar() }, [id])
 
   async function cargar() {
@@ -320,6 +326,7 @@ export default function FichaEmpleado() {
         ? 'Ya existe otro colaborador con ese número de documento.' : error.message })
       return
     }
+    borrador.borrar()
     setEmp(data); setEditando(null)
     setMsg({ bloque: bloque.id, tipo: 'exito', texto: 'Cambios guardados.' })
   }
@@ -454,6 +461,10 @@ export default function FichaEmpleado() {
         )}
       </div>
 
+      <RetomarBorrador prefijo={`empleado:${emp.id}:`} abierto={!!editando}
+        texto={c => { const x = bloqueDe(c); return x ? `Cambios sin guardar en «${x.b.titulo}»` : null }}
+        onAbrir={c => { const x = bloqueDe(c); setTab(x.s.id); empezarEdicion(x.b) }} />
+
       <div className="flex flex-col lg:flex-row gap-4 items-start">
         {/* Menú de secciones: mismo estilo del menú lateral; horizontal en celular */}
         <nav ref={navRef} className="w-full lg:w-52 flex-shrink-0 flex lg:flex-col gap-0.5 overflow-x-auto lg:sticky lg:top-6 -mx-1 px-1 lg:mx-0 lg:px-0">
@@ -478,7 +489,7 @@ export default function FichaEmpleado() {
               <Bloque key={b.id} bloque={b} registro={emp} ctx={ctx}
                 editando={editando === b.id} bloqueado={!!editando && editando !== b.id}
                 form={form} setForm={setForm} guardando={guardando}
-                msg={msg?.bloque === b.id ? msg : null}
+                msg={msg?.bloque === b.id ? msg : null} borrador={borrador}
                 onEditar={() => empezarEdicion(b)}
                 onCancelar={() => { setEditando(null); setMsg(null) }}
                 onGuardar={(e) => guardar(e, b)} />

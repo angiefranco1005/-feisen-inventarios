@@ -1,5 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { ArrowDown, ArrowUp, ChevronDown, ChevronRight, Download, FileSpreadsheet, Pencil, Plus, Trash2, Upload, X } from 'lucide-react'
+import { useBorradorForm, nuevoId } from '../../../hooks/useBorrador'
+import AvisoBorrador from '../../shared/AvisoBorrador'
 import { supabase } from '../../../lib/supabase'
 import { formatCOP, formatNumber } from '../utils/format'
 import { tipoTitulo } from '../utils/nombres'
@@ -455,8 +457,8 @@ const textoSeg = (s) => {
   const r = Math.round((n - m * 60) * 100) / 100
   return r >= 60 ? `${m + 1}:00` : `${m}:${String(r).padStart(2, '0')}`
 }
-let llave = 0
-const filaNueva = (nombre = '') => ({ key: `n${++llave}`, id: null, nombre, piezas: '1', lecturas: Array(LECTURAS).fill(''), operario: '', fecha: hoyISO(), notas: null, guardadas: 0 })
+// `key` será el id de la etapa nueva: si el guardado se interrumpe y se repite, no se duplica
+const filaNueva = (nombre = '') => ({ key: nuevoId(), id: null, nombre, piezas: '1', lecturas: Array(LECTURAS).fill(''), operario: '', fecha: hoyISO(), notas: null, guardadas: 0 })
 
 // Toma de tiempos a mano, sin plantilla (Angie, 2026-11-26). Editor en línea para UNA operación: no se
 // guarda nada hasta «Guardar». Al guardar: actualiza/crea/borra etapas, reemplaza sus lecturas y
@@ -481,6 +483,7 @@ function EditorTiempos({ proceso, etapas, persona, onCancelar, onGuardado }) {
       : etapasSugeridas(proceso.nombre).map((n) => filaNueva(n))
   )
   const [intentado, setIntentado] = useState(false)
+  const borrador = useBorradorForm({ clave: `costeo-tiempos:${proceso.id}`, editando: etapas.length > 0, form: filas, setForm: setFilas })
   const [guardando, setGuardando] = useState(false)
   const [error, setError] = useState('')
 
@@ -523,7 +526,7 @@ function EditorTiempos({ proceso, etapas, persona, onCancelar, onGuardado }) {
     try {
       // Filas en blanco (sin nombre, sin lecturas y nuevas) no se guardan.
       const quedan = filas.map((f, i) => ({ f, c: calc[i] })).filter(({ f, c }) => f.id || f.nombre.trim() || c.xs.length)
-      const siguen = new Set(quedan.map(({ f }) => f.id).filter(Boolean))
+      const siguen = new Set(quedan.map(({ f }) => f.id || f.key))
       const borrar = etapas.filter((e) => !siguen.has(e.id)).map((e) => e.id)
       if (borrar.length) {
         ok(await supabase.from('costeo_etapa_lecturas').delete().in('etapa_id', borrar))
@@ -534,7 +537,10 @@ function EditorTiempos({ proceso, etapas, persona, onCancelar, onGuardado }) {
         const fila = { nombre: f.nombre.trim(), piezas_por_vez: c.pz, orden: i + 1 }
         let id = f.id
         if (id) ok(await supabase.from('costeo_proceso_etapas').update(fila).eq('id', id))
-        else id = ok(await supabase.from('costeo_proceso_etapas').insert({ proceso_id: proceso.id, ...fila }).select())[0].id
+        else {
+          id = f.key
+          ok(await supabase.from('costeo_proceso_etapas').upsert({ id, proceso_id: proceso.id, ...fila }))
+        }
         ok(await supabase.from('costeo_etapa_lecturas').delete().eq('etapa_id', id))
         if (c.xs.length) {
           ok(
@@ -546,6 +552,7 @@ function EditorTiempos({ proceso, etapas, persona, onCancelar, onGuardado }) {
         nLecturas += c.xs.length
       }
       const seg = await recalcularResumen({ proceso, persona, fuente: 'Tiempos a mano' })
+      borrador.borrar()
       await onGuardado(`Listo: ${proceso.nombre} · ${quedan.length} etapas y ${nLecturas} lecturas guardadas${seg > 0 ? ` (${duracion(seg)} por pieza)` : ''}.`)
     } catch (err) {
       setError('No se pudo guardar todo: ' + (err.message || err) + '. Lo que alcanzó a guardarse quedó; revisa y vuelve a guardar.')
@@ -564,6 +571,7 @@ function EditorTiempos({ proceso, etapas, persona, onCancelar, onGuardado }) {
         {total > 0 && <div className="text-sm tabular-nums font-semibold text-feisen-texto">{duracion(total)} <span className="font-normal text-xs text-feisen-texto-2">por pieza</span></div>}
       </div>
 
+      <div className="mt-3 empty:hidden"><AvisoBorrador borrador={borrador} /></div>
       <ol className="mt-3 space-y-3">
         {filas.map((f, i) => {
           const c = calc[i]

@@ -1,6 +1,8 @@
 import { useState, useEffect, useMemo } from 'react'
 import { useParams, useNavigate, useLocation } from 'react-router-dom'
 import { supabase } from '../../../lib/supabase'
+import { useBorradorForm } from '../../../hooks/useBorrador'
+import AvisoBorrador from '../../shared/AvisoBorrador'
 import Spinner from '../../shared/Spinner'
 import Alerta from '../../shared/Alerta'
 import { ArrowLeft, ChevronLeft, ChevronRight, Target, Sparkles, TrendingUp, MessageSquare, ListChecks, Plus, X, CheckCircle2, Trash2, FileText } from '../../shared/iconos'
@@ -79,6 +81,12 @@ export default function EvaluacionPersona() {
   const [guardando, setGuardando] = useState(false)
   const [cambios,   setCambios]   = useState(false)
   const [msg,       setMsg]       = useState(null)
+
+  const { estado: _e, completada_en: _c, updated_at: _u, ...escrito } = ev || {}
+  const borrador = useBorradorForm({
+    clave: ev && ciclo && ciclo.estado !== 'cerrado' ? `desempeno-eval:${ev.id}` : null, listo: !cargando, editando: true, form: escrito,
+    setForm: (d, descartado) => { setEv(x => ({ ...x, ...d })); setCambios(!descartado) },
+  })
 
   useEffect(() => { cargar() }, [evalId])
 
@@ -159,6 +167,7 @@ export default function EvaluacionPersona() {
     setGuardando(false)
     if (error) { setMsg({ tipo: 'error', texto: error.message }); return }
     setCambios(false)
+    borrador.borrar()
     if (irA) { navigate(irA); return }
     setEv(x => ({ ...x, ...data, resultado_calibrado: data.resultado_calibrado ?? '' }))
     setMsg({ tipo: 'exito', texto: completar ? 'Evaluación completa.' : 'Cambios guardados.' })
@@ -287,6 +296,7 @@ export default function EvaluacionPersona() {
         </span>
       </div>
 
+      <AvisoBorrador borrador={borrador} />
       {bloqueada && <Alerta tipo="info" mensaje="La evaluación está cerrada: solo lectura." />}
       {msg && <Alerta tipo={msg.tipo} mensaje={msg.texto} />}
 

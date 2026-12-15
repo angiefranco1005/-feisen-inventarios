@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { supabase } from '../../lib/supabase'
+import { useBorradorForm, esYaGuardado } from '../../hooks/useBorrador'
+import AvisoBorrador from '../shared/AvisoBorrador'
 import Modal from '../shared/Modal'
 import { useAviso } from '../shared/ui'
 import { ArrowLeft, Plus, Trash2, UserPlus } from '../shared/iconos'
@@ -53,6 +55,15 @@ export default function Comprobante() {
   useEffect(() => { cargar() }, [cargar])
 
   const editable = registra && (nuevo || comp?.estado === 'borrador')
+  const borrador = useBorradorForm({
+    clave: !editable ? null : nuevo ? 'comprobante-nuevo' : `comprobante-editar:${comp.id}`, editando: !nuevo,
+    form: { cab, lineas }, setForm: d => { setCab(d.cab); setLineas(d.lineas) },
+    yaGuardado: async compId => {
+      const { data, error } = await supabase.from('conta_lineas').select('id').eq('comprobante_id', compId).limit(1)
+      if (error) throw error
+      return data.length > 0
+    },
+  })
   const cuentaPorId = useMemo(() => Object.fromEntries(cuentas.map(c => [c.id, c])), [cuentas])
   const opcionesCuenta = useMemo(() => cuentas.filter(c => c.acepta_movimiento && c.activa)
     .map(c => ({ id: c.id, texto: textoCuenta(c), detalle: [c.banco, c.numero_cuenta_banco].filter(Boolean).join(' · ') || undefined })), [cuentas])
@@ -96,14 +107,16 @@ export default function Comprobante() {
   const guardar = async () => {
     if (!cab.concepto.trim()) throw { message: 'Escribe el concepto del comprobante.' }
     const fila = { tipo: cab.tipo, fecha: cab.fecha, concepto: cab.concepto.trim(), tercero_id: cab.tercero_id }
-    let compId = comp?.id
-    if (compId) {
+    const compId = comp?.id || borrador.idParaGuardar()
+    let existe = !!comp
+    if (!existe) {
+      const { error } = await supabase.from('conta_comprobantes').insert({ ...fila, id: compId })
+      existe = esYaGuardado(error) // un intento anterior alcanzó a crearlo
+      if (error && !existe) throw error
+    }
+    if (existe) {
       const { error } = await supabase.from('conta_comprobantes').update(fila).eq('id', compId)
       if (error) throw error
-    } else {
-      const { data, error } = await supabase.from('conta_comprobantes').insert(fila).select('id').single()
-      if (error) throw error
-      compId = data.id
     }
     const { error: eBorrar } = await supabase.from('conta_lineas').delete().eq('comprobante_id', compId)
     if (eBorrar) throw eBorrar
@@ -127,8 +140,8 @@ export default function Comprobante() {
 
   const guardarBorrador = () => accion(async () => {
     const compId = await guardar()
-    if (nuevo) navigate(`/contabilidad/comprobantes/${compId}`, { replace: true })
-    else await cargar()
+    if (nuevo) { borrador.borrar(); navigate(`/contabilidad/comprobantes/${compId}`, { replace: true }) }
+    else { await cargar(); borrador.borrar() }
   }, 'Borrador guardado')
 
   const contabilizar = () => accion(async () => {
@@ -136,11 +149,12 @@ export default function Comprobante() {
     const { data, error } = await supabase.rpc('conta_contabilizar', { p_comprobante: compId })
     if (error) {
       // quedó guardado como borrador; se muestra el porqué
+      borrador.borrar()
       if (nuevo) navigate(`/contabilidad/comprobantes/${compId}`, { replace: true })
       throw error
     }
-    if (nuevo) navigate(`/contabilidad/comprobantes/${compId}`, { replace: true })
-    else await cargar()
+    if (nuevo) { borrador.borrar(); navigate(`/contabilidad/comprobantes/${compId}`, { replace: true }) }
+    else { borrador.borrar(); await cargar() }
     avisar(`Contabilizado como ${data}`)
   })
 
@@ -148,6 +162,7 @@ export default function Comprobante() {
     if (!window.confirm('¿Borrar este borrador? No se puede deshacer.')) return
     const { error } = await supabase.from('conta_comprobantes').delete().eq('id', comp.id)
     if (error) throw error
+    borrador.borrar()
     navigate('/contabilidad/comprobantes')
   })
 
@@ -178,6 +193,8 @@ export default function Comprobante() {
           <button type="button" className={botonSecundario} onClick={() => setAnulando(true)}>Anular</button>
         )}
       </div>
+
+      <AvisoBorrador borrador={borrador} />
 
       {comp?.estado === 'anulado' && (
         <div className="rounded-lg bg-feisen-rojo-suave text-feisen-rojo text-sm px-4 py-3">

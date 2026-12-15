@@ -1,5 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Check, MessageSquare, RotateCcw, Trash2 } from 'lucide-react'
+import { useBorrador, esYaGuardado } from '../../hooks/useBorrador'
+import AvisoBorrador from '../shared/AvisoBorrador'
 import { supabase } from '../../lib/supabase'
 import { useAuth } from '../../contexts/AuthContext'
 import { formatFecha } from '../../utils/formatters'
@@ -49,6 +51,11 @@ export default function Observaciones({ fichaId, onCambio }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [fichaId])
 
+  // Va después del efecto de arriba, que deja el texto en blanco al cambiar de ficha
+  const borrador = useBorrador({
+    clave: fichaId ? `costeo-observacion:${fichaId}` : null, datos: texto, hayDatos: !!texto.trim(), alRecuperar: setTexto, alDescartar: () => setTexto(''),
+  })
+
   async function agregar() {
     const t = texto.trim()
     if (!t || guardando) return
@@ -56,9 +63,10 @@ export default function Observaciones({ fichaId, onCambio }) {
     setError('')
     const { error: e } = await supabase
       .from('costeo_ficha_observaciones')
-      .insert({ ficha_id: fichaId, texto: t, autor_nombre: perfil?.nombre || null })
+      .insert({ id: borrador.idParaGuardar(), ficha_id: fichaId, texto: t, autor_nombre: perfil?.nombre || null })
     setGuardando(false)
-    if (e) return setError('No se pudo guardar: ' + e.message)
+    if (e && !esYaGuardado(e)) return setError('No se pudo guardar: ' + e.message)
+    borrador.borrar()
     setTexto('')
     await cargar()
     onCambio?.()
@@ -128,6 +136,7 @@ export default function Observaciones({ fichaId, onCambio }) {
       )}
 
       <div className="mt-3">
+        <div className="mb-2 empty:hidden"><AvisoBorrador borrador={borrador} /></div>
         <label htmlFor={`obs-${fichaId}`} className="sr-only">Nueva observación</label>
         <textarea
           id={`obs-${fichaId}`}

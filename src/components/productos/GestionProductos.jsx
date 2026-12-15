@@ -3,6 +3,8 @@ import { useNavigate } from 'react-router-dom'
 import { supabase } from '../../lib/supabase'
 import { useAuth } from '../../contexts/AuthContext'
 import { esBodegaFundicion, nombreBodega } from '../../utils/bodegasCatalogo'
+import { useBorradorForm, esYaGuardado, nuevoId } from '../../hooks/useBorrador'
+import AvisoBorrador, { RetomarBorrador } from '../shared/AvisoBorrador'
 import Spinner from '../shared/Spinner'
 import Modal from '../shared/Modal'
 import Alerta from '../shared/Alerta'
@@ -61,6 +63,15 @@ export default function GestionProductos() {
 
   const FORM0 = { nombre: '', categoria_id: '', bodega_id: '', unidad_medida: 'unidad', precio_costo: '', stock_minimo: '0', stock_maximo: '0', foto_url: '', peso_unitario: '', cantidad_inicial: '0', con_tallas: false, tallas: [], talla_nueva: '' }
   const [form, setForm] = useState(FORM0)
+  // Un producto nuevo está completo cuando ya tiene su existencia inicial
+  const borrador = useBorradorForm({
+    clave: modal ? (editando ? `producto-editar:${editando.id}` : 'producto-nuevo') : null, editando: !!editando, form, setForm,
+    yaGuardado: async id => {
+      const { data, error } = await supabase.from('items').select('bodega_id, stock(item_id)').eq('id', id).maybeSingle()
+      if (error) throw error
+      return !!data && (!data.bodega_id || data.stock?.length > 0)
+    },
+  })
 
   useEffect(() => { cargar() }, [])
   useEffect(() => { setPagina(1) }, [busqueda, filtroBodega, filtroCategoria, filtroEstado])
@@ -205,8 +216,10 @@ export default function GestionProductos() {
       // Producto con tallas (dotación): un producto por talla, "Camisa - Talla M", agrupados por producto_base
       const tallas = form.tallas.filter(x => x.talla.trim())
       if (!tallas.length) { setMsg({ tipo: 'error', texto: 'Agrega al menos una talla.' }); return }
-      const filas = tallas.map(x => ({ ...payload, nombre: nombreConTalla(payload.nombre, x.talla.trim()), talla: x.talla.trim(), producto_base: payload.nombre }))
-      const { data: nuevos, error: e1 } = await supabase.from('items').insert(filas).select('id, talla')
+      const filas = tallas.map((x, i) => ({ ...payload, id: i ? nuevoId() : borrador.idParaGuardar(), nombre: nombreConTalla(payload.nombre, x.talla.trim()), talla: x.talla.trim(), producto_base: payload.nombre }))
+      let { data: nuevos, error: e1 } = await supabase.from('items').insert(filas).select('id, talla')
+      // Un intento anterior ya los creó: solo falta la existencia inicial
+      if (esYaGuardado(e1)) ({ data: nuevos, error: e1 } = await supabase.from('items').select('id, talla').eq('producto_base', payload.nombre).eq('bodega_id', payload.bodega_id).in('nombre', filas.map(x => x.nombre)))
       if (e1) { setMsg({ tipo: 'error', texto: 'Error: ' + e1.message }); return }
       if (form.bodega_id) {
         const cantPorTalla = new Map(tallas.map(x => [x.talla.trim(), parseFloat(x.cantidad) || 0]))
@@ -215,13 +228,15 @@ export default function GestionProductos() {
           { onConflict: 'item_id,bodega_id' })
         if (e2) { setMsg({ tipo: 'error', texto: 'Productos creados pero error al guardar stock: ' + e2.message }); cargar(); return }
       }
+      borrador.borrar()
       setMsg({ tipo: 'exito', texto: `Se crearon ${tallas.length} productos, uno por talla.` })
       setModal(false)
       cargar()
       return
     } else {
-      const { data: newItem, error: e1 } = await supabase.from('items').insert(payload).select('id').single()
-      if (e1) { setMsg({ tipo: 'error', texto: 'Error: ' + e1.message }); return }
+      const newItem = { id: borrador.idParaGuardar() }
+      const { error: e1 } = await supabase.from('items').insert({ ...payload, id: newItem.id })
+      if (e1 && !esYaGuardado(e1)) { setMsg({ tipo: 'error', texto: 'Error: ' + e1.message }); return }
 
       // Stock inicial (solo si la bodega está definida)
       if (newItem?.id && form.bodega_id) {
@@ -233,6 +248,7 @@ export default function GestionProductos() {
         if (e2) { setMsg({ tipo: 'error', texto: 'Producto creado pero error al guardar stock: ' + e2.message }); cargar(); return }
       }
     }
+    borrador.borrar()
     setMsg({ tipo: 'exito', texto: editando ? 'Producto actualizado.' : 'Producto creado.' })
     setModal(false)
     cargar()
@@ -460,6 +476,8 @@ export default function GestionProductos() {
           )}
         </div>
       </div>
+
+      {puedeEditar && <RetomarBorrador prefijo="producto-nuevo" abierto={modal} texto={() => 'Producto nuevo sin terminar'} onAbrir={abrirNuevo} />}
 
       {msg && !modal && !modalMecanizar && !confirm && <Alerta tipo={msg.tipo} mensaje={msg.texto} />}
 
@@ -765,6 +783,7 @@ export default function GestionProductos() {
       {modal && (
         <Modal titulo={editando ? 'Editar producto' : 'Nuevo producto'} onCerrar={() => setModal(false)}>
           <form onSubmit={guardar} className="space-y-4">
+            <AvisoBorrador borrador={borrador} />
             {msg && <Alerta tipo={msg.tipo} mensaje={msg.texto} />}
 
             <div>

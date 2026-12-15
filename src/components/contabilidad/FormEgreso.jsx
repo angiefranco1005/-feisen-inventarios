@@ -1,4 +1,6 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { useBorradorForm } from '../../hooks/useBorrador'
+import AvisoBorrador from '../shared/AvisoBorrador'
 import { supabase } from '../../lib/supabase'
 import { PanelLateral } from '../shared/ui'
 import { Error as Aviso, Selector, botonPrincipal, campo, etiqueta, fechaCorta, formatoEntrada, hoy, leerPesos, mensajeError, pesos, useCuentas } from './comun'
@@ -29,6 +31,17 @@ export default function FormEgreso({ terceroInicial = null, compra = null, antic
   const [error, setError] = useState('')
   const [trabajando, setTrabajando] = useState(false)
   const tercero = idTercero(proveedor)
+  const repartoRecuperado = useRef(null) // se aplica cuando lleguen las compras pendientes
+  const inicial = useRef({ proveedor, valor }).current
+  const borrador = useBorradorForm({
+    clave: anticipo ? null : `pago-proveedor:${compra?.id || fijo || ''}`, form: { proveedor, fecha, cuenta, valor, notas, aplicado },
+    hayDatos: !!(valor !== inicial.valor || notas.trim() || cuenta || proveedor !== inicial.proveedor),
+    setForm: (d, descartado) => {
+      if (pendientes.length && d.proveedor === proveedor) setAplicado(descartado ? repartir(leerPesos(d.valor), pendientes) : d.aplicado)
+      else repartoRecuperado.current = !descartado && d.proveedor ? d.aplicado : null
+      setProveedor(d.proveedor); setFecha(d.fecha); setCuenta(d.cuenta); setValor(d.valor); setNotas(d.notas)
+    },
+  })
 
   useEffect(() => {
     setPendientes([]); setAplicado({})
@@ -39,7 +52,9 @@ export default function FormEgreso({ terceroInicial = null, compra = null, antic
       if (error) { setError(mensajeError(error)); return }
       const orden = compra ? [...data.filter(p => p.id === compra.id), ...data.filter(p => p.id !== compra.id)] : data
       setPendientes(orden)
-      setAplicado(repartir(anticipo ? Number(anticipo.disponible) : leerPesos(valor), orden))
+      const previo = repartoRecuperado.current
+      repartoRecuperado.current = null
+      setAplicado(previo ? Object.fromEntries(orden.map(p => [p.id, previo[p.id] ?? ''])) : repartir(anticipo ? Number(anticipo.disponible) : leerPesos(valor), orden))
     })
     return () => { vivo = false }
     // al cambiar el valor se reparte en el propio campo
@@ -55,11 +70,13 @@ export default function FormEgreso({ terceroInicial = null, compra = null, antic
   const guardar = async () => {
     setTrabajando(true); setError('')
     const p_aplicaciones = pendientes.map(p => ({ compra_id: p.id, valor: leerPesos(aplicado[p.id]) })).filter(a => a.valor > 0)
+    if (!anticipo) borrador.idParaGuardar() // si se cierra la app aquí, al volver se pide revisar que no haya quedado
     const { error } = anticipo
       ? await supabase.rpc('conta_aplicar_egreso', { p_egreso: anticipo.id, p_aplicaciones })
       : await supabase.rpc('conta_registrar_egreso', { p_datos: { ...datosProveedor(proveedor), fecha, cuenta_id: cuenta, valor: sale, notas }, p_aplicaciones })
     setTrabajando(false)
     if (error) { setError(mensajeError(error)); return }
+    borrador.borrar()
     onListo(anticipo ? 'Anticipo aplicado' : 'Pago contabilizado')
   }
 
@@ -68,6 +85,7 @@ export default function FormEgreso({ terceroInicial = null, compra = null, antic
       <h2 className="text-lg font-semibold text-feisen-texto">{anticipo ? 'Aplicar anticipo' : 'Pagar a un proveedor'}</h2>
       {anticipo && <p className="text-sm text-feisen-texto-2">{numeroCE(anticipo.numero)} · {proveedores.find(p => p.id === proveedor)?.nombre} · disponible {pesos(anticipo.disponible)}</p>}
     </>}>
+      <AvisoBorrador borrador={borrador} />
       {!anticipo && <div className="space-y-3">
         <div><span className={etiqueta}>Proveedor</span><Selector opciones={proveedores} valor={proveedor} onCambiar={setProveedor} placeholder="Buscar por nombre o NIT…" vacio="No hay un proveedor con ese nombre" /></div>
         <div className="grid grid-cols-2 gap-3">

@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useId, useRef, useState } from 'react'
 import { useAuth } from '../contexts/AuthContext'
+import { supabase } from '../lib/supabase'
 import { marcarPendiente, quitarPendiente, nadaTocado } from '../lib/actualizacion'
 
 // ── BORRADOR AUTOMÁTICO ──────────────────────────────────────────────────────
@@ -32,7 +33,7 @@ const VERSION = 1
 const DIAS_VIGENCIA = 15
 const ESPERA = 400
 
-const nuevoId = () => crypto.randomUUID?.() ?? '10000000-1000-4000-8000-100000000000'
+export const nuevoId = () => crypto.randomUUID?.() ?? '10000000-1000-4000-8000-100000000000'
   .replace(/[018]/g, c => (+c ^ crypto.getRandomValues(new Uint8Array(1))[0] & 15 >> +c / 4).toString(16))
 
 const vencido = b => b?.v !== VERSION || Date.now() - b.cuando > DIAS_VIGENCIA * 86400000
@@ -189,4 +190,30 @@ export function useBorrador({ clave, datos, hayDatos, alRecuperar, alDescartar, 
   const cerrarAviso = useCallback(() => setRecuperado(null), [])
 
   return { recuperado, fallo: fallo && hayDatos, borrar, descartar, descartable, cerrarAviso, idParaGuardar, otroId, yaQuedo }
+}
+
+// Versión corta para formularios con un solo estado. Se guarda cuando `form` es distinto de como se
+// abrió; al recuperar o descartar usa `setForm`. Si el formulario es una ventana de la misma pantalla,
+// `clave` es null mientras está cerrada (y `form` se llena en el mismo momento en que se abre).
+//   tabla: 'cargos'   al crear: con insert({ id: borrador.idParaGuardar(), … }) sabe si ya quedó
+//   editando: true    al editar: avisa si el registro cambió después del borrador
+export function useBorradorForm({ clave, form, setForm, listo = true, editando = false, tabla, ...resto }) {
+  const r = useRef({ clave: null, original: null }).current
+  if (!clave || !listo) r.clave = null
+  else if (r.clave !== clave) { r.clave = clave; r.original = JSON.stringify(form) }
+  const b = useBorrador({
+    clave, listo, datos: form, hayDatos: r.clave != null && JSON.stringify(form) !== r.original,
+    base: editando ? r.original : null,
+    alRecuperar: d => setForm(Array.isArray(d) || d === null || typeof d !== 'object' ? d : { ...JSON.parse(r.original), ...d }),
+    alDescartar: () => setForm(JSON.parse(r.original), true),
+    yaGuardado: tabla && (async id => {
+      const { data, error } = await supabase.from(tabla).select('id').eq('id', id).maybeSingle()
+      if (error) throw error
+      return !!data
+    }),
+    ...resto,
+  })
+  // Después de guardar, lo que hay en pantalla es el nuevo punto de partida (páginas que siguen abiertas)
+  const { borrar } = b
+  return { ...b, borrar: useCallback(() => { r.clave = null; borrar() }, [r, borrar]) }
 }

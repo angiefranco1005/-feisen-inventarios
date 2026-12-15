@@ -1,6 +1,8 @@
 import { useState } from 'react'
 import { supabase } from '../../lib/supabase'
 import { useAuth } from '../../contexts/AuthContext'
+import { useBorradorForm } from '../../hooks/useBorrador'
+import AvisoBorrador from '../shared/AvisoBorrador'
 import Modal from '../shared/Modal'
 import { Estrellas, PREGUNTAS, SIGNIFICADO } from '../compras/evaluacion'
 
@@ -12,6 +14,8 @@ export default function ModalEvaluarProveedor({ pedido, ordenes, onCerrar, onGua
   const [guardando, setGuardando] = useState(false)
   const [error, setError] = useState('')
   const cambiar = (oc, k, v) => setF(prev => ({ ...prev, [oc]: { ...prev[oc], [k]: v } }))
+
+  const borrador = useBorradorForm({ clave: `proveedor-evaluar:${pedido.id}`, form: f, setForm: setF })
 
   const llegada = pedido.fecha_estimada_llegada
   const recibido = pedido.fecha_recibido?.slice(0, 10)
@@ -34,12 +38,14 @@ export default function ModalEvaluarProveedor({ pedido, ordenes, onCerrar, onGua
     const { error: err } = await supabase.from('proveedor_evaluaciones').insert(filas)
     setGuardando(false)
     if (err) { setError(err.message.includes('duplicate') ? 'Esta orden de compra ya se había evaluado. Recarga la página.' : err.message); return }
+    borrador.borrar()
     onGuardado(ordenes.length === 1 ? `${ordenes[0].proveedores?.nombre || 'Proveedor'} evaluado` : `${ordenes.length} proveedores evaluados`)
   }
 
   return (
     <Modal titulo={`Evaluar proveedor — ${pedido.numero}`} onCerrar={onCerrar}>
       <div className="space-y-5">
+        <AvisoBorrador borrador={borrador} />
         <p className="text-sm text-feisen-texto-2">Califica cómo le fue a este pedido. La evaluación queda en la ficha del proveedor y sirve para decidir a quién seguirle comprando.</p>
         {ordenes.map(o => {
           const e = f[o.id]

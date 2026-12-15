@@ -1,6 +1,8 @@
 import { useState, useEffect } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { supabase } from '../../../lib/supabase'
+import { useBorradorForm, esYaGuardado } from '../../../hooks/useBorrador'
+import AvisoBorrador from '../../shared/AvisoBorrador'
 import Spinner from '../../shared/Spinner'
 import Modal from '../../shared/Modal'
 import Alerta from '../../shared/Alerta'
@@ -54,6 +56,17 @@ export default function PlanJefes() {
   const areas = plan.filter(a => !a.es_comun)
 
   // ── Guardar un KPI o competencia ──
+  const borradorItem = useBorradorForm({
+    clave: editItem ? (editItem.item.id ? `plan-kpi:${editItem.item.id}` : `plan-kpi-nuevo:${editItem.area.id}`) : null, editando: !!editItem?.item.id,
+    tabla: 'desempeno_jefes_items', form: editItem?.item, setForm: item => setEditItem(x => x && ({ ...x, item })),
+  })
+  // Las `items` del área son los KPIs de la lista: no hacen parte del formulario
+  const { items: _items, desempeno_jefes_items: _otros, ...formArea } = editArea || {}
+  const borradorArea = useBorradorForm({
+    clave: editArea ? (editArea.id ? `plan-area:${editArea.id}` : `plan-area-nueva:${anio}`) : null, editando: !!editArea?.id,
+    tabla: 'desempeno_jefes_areas', form: formArea, setForm: d => setEditArea(x => x && ({ ...x, ...d })),
+  })
+
   async function guardarItem(e) {
     e.preventDefault(); setErrModal(null); setGuardando(true)
     const { area, item } = editItem
@@ -71,9 +84,10 @@ export default function PlanJefes() {
     }
     const { error } = item.id
       ? await supabase.from('desempeno_jefes_items').update(fila).eq('id', item.id)
-      : await supabase.from('desempeno_jefes_items').insert({ ...fila, area_id: area.id, orden: area.items.length + 1 })
+      : await supabase.from('desempeno_jefes_items').insert({ ...fila, id: borradorItem.idParaGuardar(), area_id: area.id, orden: area.items.length + 1 })
     setGuardando(false)
-    if (error) { setErrModal(error.message); return }
+    if (error && !esYaGuardado(error)) { setErrModal(error.message); return }
+    borradorItem.borrar()
     setEditItem(null); recargar()
   }
 
@@ -95,9 +109,10 @@ export default function PlanJefes() {
     }
     const { error } = a.id
       ? await supabase.from('desempeno_jefes_areas').update(fila).eq('id', a.id)
-      : await supabase.from('desempeno_jefes_areas').insert({ ...fila, anio, es_comun: false, orden: plan.length + 1 })
+      : await supabase.from('desempeno_jefes_areas').insert({ ...fila, id: borradorArea.idParaGuardar(), anio, es_comun: false, orden: plan.length + 1 })
     setGuardando(false)
-    if (error) { setErrModal(error.message.includes('duplicate') ? 'Ya hay un área con ese código en este año.' : error.message); return }
+    if (error && !esYaGuardado(error)) { setErrModal(error.message.includes('duplicate') ? 'Ya hay un área con ese código en este año.' : error.message); return }
+    borradorArea.borrar()
     setEditArea(null); recargar()
   }
 
@@ -250,6 +265,7 @@ export default function PlanJefes() {
         return (
           <Modal titulo={`${it.id ? 'Editar' : 'Nuevo'} ${esComp ? 'competencia' : 'KPI'} · ${editItem.area.nombre}`} onCerrar={() => !guardando && setEditItem(null)}>
             <form onSubmit={guardarItem} className="space-y-3">
+              <AvisoBorrador borrador={borradorItem} />
               {errModal && <Alerta tipo="error" mensaje={errModal} />}
               <div><label className={E.labelForm}>Nombre *</label><input required value={it.nombre} onChange={setI('nombre')} className={E.input} /></div>
               <div><label className={E.labelForm}>{esComp ? 'Cómo se mide (preguntas y escala)' : 'Fórmula'}</label><textarea rows={3} value={it.formula} onChange={setI('formula')} className={E.input} /></div>
@@ -306,6 +322,7 @@ export default function PlanJefes() {
       {editArea && (
         <Modal titulo={editArea.id ? `Ficha · ${editArea.nombre}` : `Nueva área · plan ${anio}`} onCerrar={() => !guardando && setEditArea(null)}>
           <form onSubmit={guardarArea} className="space-y-3">
+            <AvisoBorrador borrador={borradorArea} />
             {errModal && <Alerta tipo="error" mensaje={errModal} />}
             <div className="grid grid-cols-[minmax(0,1fr)_7rem] gap-3">
               <div><label className={E.labelForm}>Área *</label><input required value={editArea.nombre} onChange={setA('nombre')} className={E.input} /></div>

@@ -1,4 +1,6 @@
 import { useEffect, useState } from 'react'
+import { useBorradorForm, esYaGuardado } from '../../hooks/useBorrador'
+import AvisoBorrador from '../shared/AvisoBorrador'
 import { supabase } from '../../lib/supabase'
 import { formatCOP, formatNumber } from './utils/format'
 import { CENTROS_COSTO, nombreCentro } from './utils/centrosCosto'
@@ -26,6 +28,10 @@ export default function EquiposMaestro() {
   const [tarifa, setTarifa] = useState('')
   const [tarifaGuardada, setTarifaGuardada] = useState(null)
   const [avisoTarifa, setAvisoTarifa] = useState('')
+
+  const borrador = useBorradorForm({
+    clave: editandoId ? `costeo-equipo:${editandoId}` : 'costeo-equipo-nuevo', editando: !!editandoId, tabla: 'costeo_equipos_planta', form, setForm,
+  })
 
   async function cargar() {
     setLoading(true)
@@ -102,12 +108,13 @@ export default function EquiposMaestro() {
     }
     const { error } = editandoId
       ? await supabase.from('costeo_equipos_planta').update(payload).eq('id', editandoId)
-      : await supabase.from('costeo_equipos_planta').insert(payload)
+      : await supabase.from('costeo_equipos_planta').insert({ ...payload, id: borrador.idParaGuardar() })
     setGuardando(false)
-    if (error) {
+    if (error && !esYaGuardado(error)) {
       setError('No se pudo guardar: ' + error.message)
       return
     }
+    borrador.borrar()
     cancelarEdicion()
     await cargar()
   }
@@ -171,6 +178,7 @@ export default function EquiposMaestro() {
           onSubmit={guardar}
           className="bg-white border border-feisen-borde rounded-lg p-4 mb-6 grid sm:grid-cols-2 md:grid-cols-4 gap-3 items-end"
         >
+          <div className="sm:col-span-2 md:col-span-4 empty:hidden"><AvisoBorrador borrador={borrador} /></div>
           <div className="sm:col-span-2">
             <label className="block text-xs font-medium mb-1">Nombre del equipo</label>
             <input

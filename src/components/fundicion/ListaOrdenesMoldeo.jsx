@@ -9,7 +9,7 @@ import {
   Pencil, XCircle, X, Check, Clock, Trash2, RotateCcw,
 } from '../shared/iconos'
 import Modal from '../shared/Modal'
-import { useBorrador } from '../../hooks/useBorrador'
+import { useBorrador, useBorradorForm, nuevoId } from '../../hooks/useBorrador'
 import AvisoBorrador, { RetomarBorrador } from '../shared/AvisoBorrador'
 import { EncabezadoPagina, Segmentado, Contador, PanelLateral, useAviso, useAtajoBuscar } from '../shared/ui'
 import { SelectorPieza } from './CrearOrdenMoldeo'
@@ -242,6 +242,24 @@ export default function ListaOrdenesMoldeo() {
     setAvanceHoy(p => ({ ...p, [id]: {} })); setArenaHoy(p => ({ ...p, [id]: {} }))
     setArenaYaGuardada(p => ({ ...p, [id]: false })); setFechaAvance(p => ({ ...p, [id]: undefined }))
   }
+
+  // Borrador de la edición de la orden. Lo moldeado no se guarda: se consulta de nuevo. Si se cerró a mitad
+  // del guardado, las líneas que ya quedaron (o ya se quitaron) se reconocen por su id.
+  const enOrden = new Set((editModal?.ordenes_moldeo_piezas || []).map(p => p.id))
+  const borradorEd = useBorradorForm({
+    clave: editModal ? `moldeo-editar:${editModal.id}` : null, editando: true,
+    form: { fecha: editForm.fecha, piezas: editForm.piezas.map(({ moldeado: _, ...p }) => p) },
+    setForm: d => setEditForm(prev => ({
+      fecha: d.fecha,
+      piezas: d.piezas.map(p => ({ ...p, id: p.id || (enOrden.has(p.clave) ? p.clave : null) })).filter(p => !p.id || enOrden.has(p.id))
+        .map(p => ({ ...p, moldeado: prev.piezas.find(x => x.id && x.id === p.id)?.moldeado || 0 })),
+    })),
+  })
+  // Corrección de un día: solo lo escrito; lo que había antes se toma siempre de lo guardado
+  const borradorCorr = useBorradorForm({
+    clave: corr ? `moldeo-corregir:${corr.ordenId}:${corr.fecha}` : null, editando: true,
+    form: corr && { piezas: corr.piezas, arenas: corr.arenas }, setForm: d => setCorr(c => c && ({ ...c, ...d })),
+  })
 
   async function cargar() {
     setCargando(true)
@@ -521,6 +539,7 @@ export default function ListaOrdenesMoldeo() {
         }
         setCorr(c => c && ({ ...c, basePiezas: { ...c.basePiezas, [id]: nuevasP[id] } }))
       }
+      borradorCorr.borrar()
       setCorr(null)
       await Promise.all([cargarAvancesYStock(orden, fundBodegaId), cargarArenas()])
       avisar(`Avance del ${fmtFecha(fecha)} corregido en ${numOrden(orden.numero)}`)
@@ -590,7 +609,7 @@ export default function ListaOrdenesMoldeo() {
     setEditForm(prev => ({
       ...prev,
       piezas: [...prev.piezas, {
-        clave: 'nueva-' + Date.now(), id: null, item_id: item.id, nombre: item.nombre,
+        clave: nuevoId(), id: null, item_id: item.id, nombre: item.nombre,
         cantidad_planeada: String(n), asignado_a: nombreCanonico(moldeadoresLista, mold), moldeado: 0, quitar: false,
       }],
     }))
@@ -655,19 +674,17 @@ export default function ListaOrdenesMoldeo() {
       const nuevas = quedan.filter(x => !x.id)
       if (nuevas.length) {
         const { data: ins, error: e4 } = await supabase.from('ordenes_moldeo_piezas').insert(nuevas.map(p => ({
-          orden_id: editModal.id, item_id: p.item_id,
+          id: p.clave, orden_id: editModal.id, item_id: p.item_id,
           cantidad_planeada: Number(p.cantidad_planeada) || 0, asignado_a: nombreCanonico(moldeadoresLista, p.asignado_a) || null,
         }))).select('id')
         if (e4) throw e4
         // Si algo falla después y se reintenta, estas líneas ya no se vuelven a insertar
         const idsNuevos = (ins || []).map(r => r.id)
-        setEditForm(prev => {
-          let k = 0
-          return { ...prev, piezas: prev.piezas.map(p => (!p.id && !p.quitar && idsNuevos[k]) ? { ...p, id: idsNuevos[k++] } : p) }
-        })
+        setEditForm(prev => ({ ...prev, piezas: prev.piezas.map(p => idsNuevos.includes(p.clave) ? { ...p, id: p.clave } : p) }))
       }
       const cambios = [quitar.length && `${quitar.length} quitada${quitar.length > 1 ? 's' : ''}`, nuevas.length && `${nuevas.length} agregada${nuevas.length > 1 ? 's' : ''}`].filter(Boolean).join(', ')
       avisar(`Cambios guardados en ${numOrden(editModal.numero)}${cambios ? ` (${cambios})` : ''}`)
+      borradorEd.borrar()
       setEditModal(null)
       setAvancesData(prev => { const c = { ...prev }; delete c[editModal.id]; return c })
       await cargar()
@@ -710,7 +727,7 @@ export default function ListaOrdenesMoldeo() {
         // Lo que falta por moldear se descuenta de la original; si pide más, se suma a la orden
         piezas.push({ ...p, cantidad_planeada: String(total - Math.min(n, pendiente)) })
         piezas.push({
-          clave: 'nueva-' + Date.now(), id: null, item_id: p.item_id, nombre: p.nombre,
+          clave: nuevoId(), id: null, item_id: p.item_id, nombre: p.nombre,
           cantidad_planeada: String(n), asignado_a: quien, moldeado: 0, quitar: false, repartida: true,
         })
       }
@@ -829,6 +846,11 @@ export default function ListaOrdenesMoldeo() {
           texto={c => { const o = ordenes.find(x => `moldeo-avance:${x.id}` === c && x.estado === 'pendiente'); return o ? `Avance de ${numOrden(o.numero)} a medias` : null }}
           onAbrir={c => toggle(ordenes.find(x => `moldeo-avance:${x.id}` === c))} />
       )}
+      {!cargando && (
+        <RetomarBorrador prefijo="moldeo-editar:" abierto={!!editModal}
+          texto={c => { const o = ordenes.find(x => `moldeo-editar:${x.id}` === c && x.estado === 'pendiente'); return o ? `Cambios a ${numOrden(o.numero)} sin guardar` : null }}
+          onAbrir={c => abrirEdicion(ordenes.find(x => `moldeo-editar:${x.id}` === c))} />
+      )}
 
       {/* Búsqueda y filtros */}
       <div className="space-y-2.5">
@@ -936,6 +958,7 @@ export default function ListaOrdenesMoldeo() {
       {editModal && (
         <Modal titulo={`Editar ${numOrden(editModal.numero)}`} onCerrar={() => setEditModal(null)}>
           <div className="space-y-4">
+            <AvisoBorrador borrador={borradorEd} />
 
             <label className="block">
               <span className="text-xs font-medium text-feisen-texto-2 block mb-1">Fecha de la orden</span>
@@ -1300,6 +1323,7 @@ export default function ListaOrdenesMoldeo() {
                       <section key={fecha} className="rounded-xl border border-feisen-azul/40 p-3 space-y-3">
                         <h4 className="flex items-center gap-1.5 text-sm font-semibold text-feisen-texto"><Pencil size={14} /> Corregir avance del {fmtFecha(fecha)}</h4>
                         <p className="text-xs text-feisen-texto-2">Cambia lo que se moldeó y la arena gastada ese día. Pon 0 si no hubo.</p>
+                        <AvisoBorrador borrador={borradorCorr} />
                         <ul className="divide-y divide-feisen-borde-suave border-y border-feisen-borde-suave">
                           {piezas.map(p => (
                             <li key={p.id} className="flex items-center gap-3 py-2">

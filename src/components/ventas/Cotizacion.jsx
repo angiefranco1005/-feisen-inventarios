@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { supabase } from '../../lib/supabase'
 import Modal from '../shared/Modal'
-import { useBorrador } from '../../hooks/useBorrador'
+import { useBorradorForm, useBorrador } from '../../hooks/useBorrador'
 import AvisoBorrador from '../shared/AvisoBorrador'
 import { useAviso } from '../shared/ui'
 import { ArrowLeft, FileDown, Plus, Trash2, UserPlus, X } from '../shared/iconos'
@@ -319,6 +319,10 @@ function ModalRemision({ cotizacion, lineas, onCerrar, onListo }) {
   const [cant, setCant] = useState(() => Object.fromEntries(lineas.map(l => [l.id, textoCantidad(l.falta)])))
   const [error, setError] = useState('')
   const [trabajando, setTrabajando] = useState(false)
+  const borrador = useBorradorForm({
+    clave: `remision:${cotizacion.id}`, form: { fecha, plazo, notas, cant }, base: JSON.stringify(lineas.map(l => [l.id, l.falta])),
+    setForm: d => { setFecha(d.fecha); setPlazo(d.plazo); setNotas(d.notas); setCant(c => Object.fromEntries(Object.keys(c).map(k => [k, d.cant[k] ?? c[k]]))) },
+  })
   const total = lineas.reduce((s, l) => s + subtotalLinea(leerCantidad(cant[l.id]), leerPesos(l.precio), leerCantidad(l.descuento)), 0)
   const pasada = lineas.find(l => leerCantidad(cant[l.id]) > l.falta)
   const dias = Math.max(0, parseInt(plazo, 10) || 0)
@@ -326,17 +330,20 @@ function ModalRemision({ cotizacion, lineas, onCerrar, onListo }) {
 
   const hacer = async () => {
     setTrabajando(true); setError('')
+    borrador.idParaGuardar() // si se cierra la app aquí, al volver se pide revisar que no haya quedado
     const { error } = await supabase.rpc('ventas_remisionar', {
       p_cotizacion: cotizacion.id, p_fecha: fecha, p_vence: vence, p_notas: notas,
       p_lineas: lineas.map(l => ({ linea_id: l.id, cantidad: leerCantidad(cant[l.id]) })).filter(l => l.cantidad > 0),
     })
     setTrabajando(false)
     if (error) { setError(mensajeError(error)); return }
+    borrador.borrar()
     onListo()
   }
   return (
     <Modal titulo={`Remisión de ${numeroCT(cotizacion.numero)}`} onCerrar={onCerrar}>
       <div className="space-y-4">
+        <AvisoBorrador borrador={borrador} />
         <p className="text-sm text-feisen-texto-2">Queda contabilizada de una vez: le suma la deuda al cliente y registra la venta. Para corregirla después hay que anularla.</p>
         <ul className="divide-y divide-feisen-borde-suave border-y border-feisen-borde-suave">
           {lineas.map(l => (

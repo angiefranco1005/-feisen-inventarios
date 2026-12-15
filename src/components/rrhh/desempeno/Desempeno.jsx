@@ -3,6 +3,8 @@ import { useNavigate, useSearchParams } from 'react-router-dom'
 import { supabase } from '../../../lib/supabase'
 import { useAuth } from '../../../contexts/AuthContext'
 import { fetchAllPages } from '../../../utils/fetchAllPages'
+import { useBorradorForm, esYaGuardado } from '../../../hooks/useBorrador'
+import AvisoBorrador from '../../shared/AvisoBorrador'
 import Spinner from '../../shared/Spinner'
 import Modal from '../../shared/Modal'
 import Alerta from '../../shared/Alerta'
@@ -85,6 +87,16 @@ export default function Desempeno() {
     setCiclos((cs || []).filter(c => c.tipo !== 'individual')); setAvance(a); setCargando(false)
   }
 
+  const borrador = useBorradorForm({
+    clave: modal ? 'desempeno-ciclo-nuevo' : null, form, setForm,
+    // Completa cuando ya tiene participantes
+    yaGuardado: async id => {
+      const { data, error } = await supabase.from('desempeno_evaluaciones').select('id').eq('ciclo_id', id).limit(1)
+      if (error) throw error
+      return data.length > 0
+    },
+  })
+
   async function crear(e) {
     e.preventDefault(); setMsg(null); setCreando(true)
     const esJefes = form.tipo === 'jefes'
@@ -101,8 +113,10 @@ export default function Desempeno() {
         escala: form.escala.map(x => ({ valor: x.valor, etiqueta: x.etiqueta.trim() || String(x.valor) })),
         creado_por: perfil?.id,
       }
-      const { data: c, error } = await supabase.from('desempeno_ciclos').insert(ciclo).select('id').single()
-      if (error) throw error
+      if (await borrador.yaQuedo()) { borrador.borrar(); setModal(false); setCreando(false); setMsg({ tipo: 'exito', texto: 'La evaluación ya había quedado creada.' }); cargar(); return }
+      const c = { id: borrador.idParaGuardar() }
+      const { error } = await supabase.from('desempeno_ciclos').insert({ ...ciclo, id: c.id })
+      if (error && !esYaGuardado(error)) throw error
       // Participantes: colaboradores activos (o en licencia), opcionalmente de un área
       const [{ data: emps }, { data: cargos }] = await Promise.all([
         supabase.from('empleados').select('id, nombres, apellidos, cargo, cargo_id, area, estado, jefe_id').neq('estado', 'retirado'),
@@ -128,6 +142,7 @@ export default function Desempeno() {
         const { error: e2 } = await supabase.from('desempeno_evaluaciones').insert(filas)
         if (e2) { await supabase.from('desempeno_ciclos').delete().eq('id', c.id); throw e2 }
       }
+      borrador.borrar()
       navigate(`/rrhh/desempeno/${c.id}`)
     } catch (err) {
       setMsg({ tipo: 'error', texto: err.message }); setCreando(false)
@@ -241,6 +256,7 @@ export default function Desempeno() {
       {modal && (
         <Modal titulo="Nueva evaluación grupal" onCerrar={() => !creando && setModal(false)}>
           <form onSubmit={crear} className="space-y-4">
+            <AvisoBorrador borrador={borrador} />
             {msg && <Alerta tipo={msg.tipo} mensaje={msg.texto} />}
             <div className="flex border border-feisen-borde rounded-lg p-0.5 bg-white">
               {[{ v: 'general', l: 'Colaboradores' }, { v: 'jefes', l: 'Jefes de área' }].map(o => (

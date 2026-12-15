@@ -1,6 +1,8 @@
 import { useState, useEffect, useMemo } from 'react'
 import { useParams, useNavigate } from 'react-router-dom'
 import { supabase } from '../../../lib/supabase'
+import { useBorradorForm } from '../../../hooks/useBorrador'
+import AvisoBorrador from '../../shared/AvisoBorrador'
 import Spinner from '../../shared/Spinner'
 import Alerta from '../../shared/Alerta'
 import { ArrowLeft, ChevronLeft, ChevronRight, Plus, X, Lock, Trash2, CalendarClock, Package, Fingerprint, FileText, ChevronDown } from '../../shared/iconos'
@@ -81,6 +83,11 @@ export default function LiquidacionPersona() {
   const [guardando, setGuardando] = useState(false)
   const [cambios,   setCambios]   = useState(false)
   const [msg,       setMsg]       = useState(null)
+
+  const borrador = useBorradorForm({
+    clave: liq && periodo?.estado === 'borrador' ? `nomina-liq:${liq.id}` : null, listo: !cargando, editando: true, form: { liq, piezas },
+    setForm: (d, descartado) => { setLiq(l => ({ ...d.liq, huellero: l.huellero })); setPiezas(d.piezas); setCambios(!descartado) },
+  })
 
   useEffect(() => { cargar() }, [liqId])
 
@@ -179,6 +186,7 @@ export default function LiquidacionPersona() {
     try {
       await guardarLiquidacion(liqId, liq, piezas)
       setCambios(false)
+      borrador.borrar()
       if (irA) navigate(irA)
       else setMsg({ tipo: 'exito', texto: 'Liquidación guardada.' })
     } catch (err) {
@@ -249,6 +257,7 @@ export default function LiquidacionPersona() {
         </div>
       </div>
 
+      <AvisoBorrador borrador={borrador} />
       {cerrada && <Alerta tipo="info" mensaje={periodo.estado === 'aprobada'
         ? 'La quincena está aprobada por gerencia: solo lectura.'
         : 'La quincena está cerrada: solo lectura. Para cambiar algo, reábrela desde la planilla.'} />}

@@ -9,6 +9,7 @@
 // `opciones` puede ser una función de ctx para selects dinámicos.
 import { Pencil, Plus, X } from '../shared/iconos'
 import Alerta from '../shared/Alerta'
+import AvisoBorrador from '../shared/AvisoBorrador'
 import * as E from './estilos'
 import { nombreCompleto, formatoFecha, formatoPesos } from './catalogosRRHH'
 
@@ -219,7 +220,7 @@ export function CampoEditable({ campo: c, valor, onChange, form, ctx }) {
   )
 }
 
-export function Bloque({ bloque, registro, ctx, editando, bloqueado, form, setForm, guardando, msg, onEditar, onCancelar, onGuardar }) {
+export function Bloque({ bloque, registro, ctx, editando, bloqueado, form, setForm, guardando, msg, borrador, onEditar, onCancelar, onGuardar }) {
   return (
     <div className={E.tarjeta}>
       <div className={E.cabTarjeta}>
@@ -237,6 +238,7 @@ export function Bloque({ bloque, registro, ctx, editando, bloqueado, form, setFo
         {msg && <div className="mb-4"><Alerta tipo={msg.tipo} mensaje={msg.texto} /></div>}
         {editando ? (
           <form onSubmit={onGuardar}>
+            {borrador && <div className="mb-4 empty:hidden"><AvisoBorrador borrador={borrador} /></div>}
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
               {bloque.campos.map(c => (!c.visible || c.visible(form)) && (
                 <CampoEditable key={c.k} campo={c} valor={form[c.k]} form={form} ctx={ctx}

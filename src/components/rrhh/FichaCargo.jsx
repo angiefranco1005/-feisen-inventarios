@@ -1,6 +1,8 @@
 import { useState, useEffect, useRef } from 'react'
 import { useParams, useNavigate } from 'react-router-dom'
 import { supabase } from '../../lib/supabase'
+import { useBorradorForm } from '../../hooks/useBorrador'
+import { RetomarBorrador } from '../shared/AvisoBorrador'
 import Spinner from '../shared/Spinner'
 import Alerta from '../shared/Alerta'
 import {
@@ -143,6 +145,10 @@ export default function FichaCargo() {
   const [msg,        setMsg]        = useState(null)
   const [subiendo,   setSubiendo]   = useState(false)
 
+  const borrador = useBorradorForm({ clave: editando && cargo ? `cargo:${cargo.id}:${editando}` : null, editando: true, form, setForm })
+  const bloqueDe = clave => SECCIONES.flatMap(s => s.bloques.map(b => ({ s, b }))).find(x => clave === `cargo:${cargo?.id}:${x.b.id}`)
+  const editar = b => { setForm(valoresIniciales(b, cargo)); setMsg(null); setEditando(b.id) }
+
   useEffect(() => { setTab('general'); setEditando(null); cargar() }, [id])
 
   async function cargar() {
@@ -192,6 +198,7 @@ export default function FichaCargo() {
     if (cambios.nombre && cambios.nombre !== cargo.nombre) {
       await supabase.from('empleados').update({ cargo: cambios.nombre }).eq('cargo_id', id)
     }
+    borrador.borrar()
     setCargo(data); setEditando(null)
     setTodos(ts => ts.map(t => (t.id === id ? { ...t, ...data } : t)))
     setMsg({ bloque: bloque.id, tipo: 'exito', texto: 'Cambios guardados.' })
@@ -279,6 +286,10 @@ export default function FichaCargo() {
         </div>
       </div>
 
+      <RetomarBorrador prefijo={`cargo:${cargo.id}:`} abierto={!!editando}
+        texto={c => { const x = bloqueDe(c); return x ? `Cambios sin guardar en «${x.b.titulo}»` : null }}
+        onAbrir={c => { const x = bloqueDe(c); setTab(x.s.id); editar(x.b) }} />
+
       <div className="flex flex-col lg:flex-row gap-4 items-start">
         <nav ref={navRef} className="w-full lg:w-56 flex-shrink-0 flex lg:flex-col gap-0.5 overflow-x-auto lg:sticky lg:top-6 -mx-1 px-1 lg:mx-0 lg:px-0">
           {SECCIONES.map(s => (
@@ -294,8 +305,8 @@ export default function FichaCargo() {
             <Bloque key={b.id} bloque={b} registro={cargo} ctx={ctx}
               editando={editando === b.id} bloqueado={!!editando && editando !== b.id}
               form={form} setForm={setForm} guardando={guardando}
-              msg={msg?.bloque === b.id ? msg : null}
-              onEditar={() => { setForm(valoresIniciales(b, cargo)); setMsg(null); setEditando(b.id) }}
+              msg={msg?.bloque === b.id ? msg : null} borrador={borrador}
+              onEditar={() => editar(b)}
               onCancelar={() => { setEditando(null); setMsg(null) }}
               onGuardar={(e) => guardar(e, b)} />
           ))}

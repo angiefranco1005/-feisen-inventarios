@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useState } from 'react'
 import { supabase } from '../../lib/supabase'
 import { useAuth } from '../../contexts/AuthContext'
+import { useBorradorForm } from '../../hooks/useBorrador'
+import AvisoBorrador from '../shared/AvisoBorrador'
 import Spinner from '../shared/Spinner'
 import Alerta from '../shared/Alerta'
 import { EncabezadoPagina, PanelLateral, useAviso } from '../shared/ui'
@@ -90,6 +92,14 @@ function PanelUsuario({ usuario, datos, onCerrar, onGuardado }) {
   const [msg, setMsg] = useState('')
   const [guardando, setGuardando] = useState(false)
 
+  // La contraseña nunca se deja en el borrador
+  const [correoListo, setCorreoListo] = useState(nuevo)
+  const { password, ...sinClave } = form
+  const borrador = useBorradorForm({
+    clave: nuevo ? 'usuario-nuevo' : `usuario-editar:${usuario.id}`, listo: correoListo, editando: !nuevo, form: { form: sinClave, bodegasSel, activo },
+    setForm: d => { setForm(x => ({ ...x, ...d.form })); setBodegasSel(d.bodegasSel); setActivo(d.activo) }, sinGuardar: [password && 'la contraseña'],
+  })
+
   // Correo actual (solo al editar)
   useEffect(() => {
     if (!usuario) return
@@ -97,6 +107,7 @@ function PanelUsuario({ usuario, datos, onCerrar, onGuardado }) {
       const email = typeof data === 'string' ? data : ''
       setEmailOriginal(email)
       setForm(f => ({ ...f, email }))
+      setCorreoListo(true)
     })
   }, [usuario])
 
@@ -133,6 +144,7 @@ function PanelUsuario({ usuario, datos, onCerrar, onGuardado }) {
     setMsg(''); setGuardando(true)
     try {
       if (nuevo) {
+        borrador.idParaGuardar() // si se cierra la app aquí, al volver se pide revisar que no haya quedado
         await llamarFuncion('crear-usuario', { email: form.email.trim(), password: form.password, nombre: form.nombre.trim(), rol: form.rol })
         // crear-usuario solo responde { ok }: se busca el perfil recién creado para guardarle sus bodegas
         const { data: creado } = await supabase.from('profiles').select('id')
@@ -140,6 +152,7 @@ function PanelUsuario({ usuario, datos, onCerrar, onGuardado }) {
         const id = creado?.id
         if (id) await guardarBodegas(id)
         if (id && form.centro) await supabase.from('profiles').update({ centro_costo_of: form.centro }).eq('id', id)
+        borrador.borrar()
         onGuardado(id ? 'Usuario creado' : 'Usuario creado. Ábrelo para asignarle sus bodegas.')
         return
       }
@@ -152,6 +165,7 @@ function PanelUsuario({ usuario, datos, onCerrar, onGuardado }) {
         await llamarFuncion('actualizar-usuario', { userId: usuario.id, email: email || undefined, password: pass || undefined })
       }
       await guardarBodegas(usuario.id)
+      borrador.borrar()
       onGuardado(activo === (usuario.activo !== false) ? 'Cambios guardados' : activo ? 'Usuario reactivado' : 'Usuario desactivado')
     } catch (err) {
       setMsg(err.message)
@@ -174,6 +188,7 @@ function PanelUsuario({ usuario, datos, onCerrar, onGuardado }) {
         </div>
       }>
       <form onSubmit={guardar} className="space-y-5">
+        <AvisoBorrador borrador={borrador} />
         {msg && <Alerta tipo="error" mensaje={msg} />}
         <div>
           <Etiqueta htmlFor="u-nombre">Nombre completo</Etiqueta>

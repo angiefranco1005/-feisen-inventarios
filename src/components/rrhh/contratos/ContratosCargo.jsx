@@ -1,6 +1,8 @@
 import { useState, useEffect, useRef } from 'react'
 import { supabase } from '../../../lib/supabase'
 import { useAuth } from '../../../contexts/AuthContext'
+import { useBorradorForm } from '../../../hooks/useBorrador'
+import AvisoBorrador from '../../shared/AvisoBorrador'
 import Spinner from '../../shared/Spinner'
 import Alerta from '../../shared/Alerta'
 import Modal from '../../shared/Modal'
@@ -63,6 +65,11 @@ export default function ContratosCargo({ cargo, personas }) {
     setPlantillas(ps => ps.filter(x => x.id !== p.id))
   }
 
+  const borrador = useBorradorForm({
+    clave: generar ? `contrato:${cargo.id}:${generar.emp.id}` : null, form: generar && { plantilla_id: generar.plantilla_id, valores: generar.valores, guardar: generar.guardar },
+    setForm: d => setGenerar(g => g && ({ ...g, ...d })),
+  })
+
   // Al escoger la persona se sugiere la plantilla de su tipo de contrato
   async function abrirGenerar(empleadoId) {
     setMsg(null)
@@ -99,6 +106,7 @@ export default function ContratosCargo({ cargo, personas }) {
           .insert({ empleado_id: generar.emp.id, tipo: 'Contrato', nombre, path, subido_por: perfil?.id })
         if (e2) throw new Error(`Se descargó, pero no se guardó en sus documentos: ${e2.message}`)
       }
+      borrador.borrar()
       setMsg({ tipo: 'exito', texto: `Contrato de ${nombreCompleto(generar.emp)} generado${generar.guardar ? ' y guardado en sus documentos' : ''}.` })
       setGenerar(null)
     } catch (err) {
@@ -190,6 +198,7 @@ export default function ContratosCargo({ cargo, personas }) {
       {generar && (
         <Modal titulo={`Contrato de ${nombreCompleto(generar.emp)}`} onCerrar={() => !trabajando && setGenerar(null)}>
           <form onSubmit={descargarContrato} className="space-y-3">
+            <AvisoBorrador borrador={borrador} />
             <div>
               <label className={E.labelForm}>Plantilla *</label>
               <select required value={generar.plantilla_id} onChange={e => cambiarPlantilla(e.target.value)} className={E.input}>

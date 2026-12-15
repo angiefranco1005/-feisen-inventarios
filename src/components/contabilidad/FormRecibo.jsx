@@ -1,4 +1,6 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { useBorrador } from '../../hooks/useBorrador'
+import AvisoBorrador from '../shared/AvisoBorrador'
 import { supabase } from '../../lib/supabase'
 import { PanelLateral } from '../shared/ui'
 import { Error as Aviso, Selector, botonPrincipal, campo, etiqueta, fechaCorta, formatoEntrada, hoy, leerPesos, mensajeError, pesos, textoCuenta, useCuentas } from './comun'
@@ -29,16 +31,30 @@ export default function FormRecibo({ terceros, terceroInicial = null, favor = nu
   const [aplicado, setAplicado] = useState({})
   const [error, setError] = useState('')
   const [trabajando, setTrabajando] = useState(false)
+  const repartoRecuperado = useRef(null) // se aplica cuando lleguen las remisiones pendientes
+
+  const borrador = useBorrador({
+    clave: favor ? null : `recibo-nuevo:${terceroInicial || ''}`, datos: { tercero, fecha, cuenta, valor, notas, aplicado },
+    hayDatos: !!(valor || notas.trim() || cuenta || tercero !== terceroInicial),
+    alRecuperar: d => {
+      if (d.tercero && d.tercero !== tercero) { repartoRecuperado.current = d.aplicado; setTercero(d.tercero) } else if (pendientes.length) setAplicado(d.aplicado)
+      else if (d.tercero) repartoRecuperado.current = d.aplicado
+      setFecha(d.fecha); setCuenta(d.cuenta); setValor(d.valor); setNotas(d.notas)
+    },
+    alDescartar: () => { repartoRecuperado.current = null; setTercero(terceroInicial); setFecha(hoy()); setCuenta(null); setValor(''); setNotas(''); setAplicado({}) },
+  })
 
   useEffect(() => {
     setPendientes([]); setAplicado({})
-    if (!tercero || esDelErp(tercero)) return // el que viene de la lista del ERP todavía no tiene remisiones
+    if (!tercero || esDelErp(tercero)) { repartoRecuperado.current = null; return } // el que viene de la lista del ERP todavía no tiene remisiones
     let vivo = true
     supabase.from('ventas_cartera').select('*').eq('tercero_id', tercero).gt('saldo', 0).order('vence').order('numero').then(({ data, error }) => {
       if (!vivo) return
       if (error) { setError(mensajeError(error)); return }
       setPendientes(data)
-      setAplicado(repartir(favor ? Number(favor.disponible) : leerPesos(valor), data))
+      const previo = repartoRecuperado.current
+      repartoRecuperado.current = null
+      setAplicado(previo ? Object.fromEntries(data.map(p => [p.id, previo[p.id] ?? ''])) : repartir(favor ? Number(favor.disponible) : leerPesos(valor), data))
     })
     return () => { vivo = false }
     // al cambiar el valor se reparte en el propio campo
@@ -56,6 +72,7 @@ export default function FormRecibo({ terceros, terceroInicial = null, favor = nu
   const guardar = async () => {
     setTrabajando(true); setError('')
     const p_aplicaciones = pendientes.map(p => ({ remision_id: p.id, valor: leerPesos(aplicado[p.id]) })).filter(a => a.valor > 0)
+    if (!favor) borrador.idParaGuardar() // si se cierra la app aquí, al volver se pide revisar que no haya quedado
     let p_tercero
     try { p_tercero = (await asegurar(tercero)).id } catch (e) { setTrabajando(false); setError(mensajeError(e)); return }
     const { error } = favor
@@ -63,6 +80,7 @@ export default function FormRecibo({ terceros, terceroInicial = null, favor = nu
       : await supabase.rpc('ventas_registrar_recibo', { p_tercero, p_fecha: fecha, p_cuenta: cuenta, p_valor: entra, p_aplicaciones, p_notas: notas })
     setTrabajando(false)
     if (error) { setError(mensajeError(error)); return }
+    borrador.borrar()
     onListo(favor ? 'Saldo a favor aplicado' : 'Recibo de caja contabilizado')
   }
 
@@ -71,6 +89,7 @@ export default function FormRecibo({ terceros, terceroInicial = null, favor = nu
       <h2 className="text-lg font-semibold text-feisen-texto">{favor ? 'Aplicar saldo a favor' : 'Nuevo recibo de caja'}</h2>
       {favor && <p className="text-sm text-feisen-texto-2">{numeroRC(favor.numero)} · {terceros.find(t => t.id === favor.tercero_id)?.nombre} · disponible {pesos(favor.disponible)}</p>}
     </>}>
+      <AvisoBorrador borrador={borrador} />
       {!favor && <div className="space-y-3">
         <div><span className={etiqueta}>Cliente</span><Selector opciones={clientes} valor={tercero} onCambiar={setTercero} placeholder="Buscar cliente…" vacio={cargandoClientes ? 'Cargando clientes…' : 'No hay un cliente con ese nombre'} /></div>
         <div className="grid grid-cols-2 gap-3">

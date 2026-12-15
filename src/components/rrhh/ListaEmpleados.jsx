@@ -2,6 +2,8 @@ import { useState, useEffect, useMemo, useRef } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { supabase } from '../../lib/supabase'
 import { siguienteNumero } from '../../utils/siguienteNumero'
+import { useBorradorForm, esYaGuardado } from '../../hooks/useBorrador'
+import AvisoBorrador, { RetomarBorrador } from '../shared/AvisoBorrador'
 import Spinner from '../shared/Spinner'
 import Modal from '../shared/Modal'
 import Alerta from '../shared/Alerta'
@@ -47,6 +49,8 @@ export default function ListaEmpleados() {
   const [foto,         setFoto]         = useState(null)   // { file, url } foto opcional al crear
   const inputFoto = useRef(null)
   const [cargos,       setCargos]       = useState([])     // catálogo del organigrama
+
+  const borrador = useBorradorForm({ clave: modal ? 'empleado-nuevo' : null, tabla: 'empleados', form, setForm, sinGuardar: [foto && 'la foto'] })
 
   useEffect(() => { cargar() }, [])
 
@@ -100,8 +104,9 @@ export default function ListaEmpleados() {
     e.preventDefault(); setMsg(null); setGuardando(true)
     try {
       const codigo = await siguienteNumero('empleados', 'EMP', 'codigo')
+      const id = borrador.idParaGuardar()
       const fila = {
-        ...form,
+        ...form, id,
         codigo,
         cargo: cargos.find(c => c.id === form.cargo_id)?.nombre ?? null,
         numero_documento: form.numero_documento.trim(),
@@ -111,11 +116,12 @@ export default function ListaEmpleados() {
         fecha_fin_contrato: esFijo ? form.fecha_fin_contrato || null : null,
         tipo_vinculacion: esContratista ? form.tipo_vinculacion : null,
       }
-      const { data, error } = await supabase.from('empleados').insert(fila).select('id').single()
-      if (error) throw error
+      const { error } = await supabase.from('empleados').insert(fila)
+      if (error && !esYaGuardado(error)) throw error
+      borrador.borrar()
       if (foto) {
         try {
-          await subirFotoEmpleado(data.id, foto.file)
+          await subirFotoEmpleado(id, foto.file)
         } catch (errFoto) {
           // La ficha ya quedó creada: se avisa y se puede subir la foto desde la ficha
           setModal(false); setGuardando(false); await cargar()
@@ -124,7 +130,7 @@ export default function ListaEmpleados() {
         }
       }
       setModal(false)
-      navigate(`/rrhh/empleados/${data.id}`)
+      navigate(`/rrhh/empleados/${id}`)
     } catch (err) {
       setMsg({ tipo: 'error', texto: err.message?.includes('numero_documento')
         ? 'Ya existe un empleado con ese número de documento.' : err.message })
@@ -160,6 +166,8 @@ export default function ListaEmpleados() {
           <Plus {...E.ICONO} /> Nuevo colaborador
         </button>
       </div>
+
+      <RetomarBorrador prefijo="empleado-nuevo" abierto={modal} texto={() => 'Colaborador nuevo sin terminar'} onAbrir={abrirNuevo} />
 
       {/* Indicadores: clic para filtrar por estado */}
       <div className={`${E.tarjeta} grid grid-cols-2 lg:grid-cols-4 divide-x divide-y lg:divide-y-0 divide-feisen-borde-suave overflow-hidden`}>
@@ -331,6 +339,7 @@ export default function ListaEmpleados() {
       {modal && (
         <Modal titulo="Nuevo colaborador" onCerrar={() => setModal(false)}>
           <form onSubmit={crear} className="space-y-4">
+            <AvisoBorrador borrador={borrador} />
             {msg && <Alerta tipo={msg.tipo} mensaje={msg.texto} />}
             <p className="text-xs text-feisen-texto-2">Datos básicos para crear la ficha. El resto se completa desde la ficha.</p>
             <div className="flex items-center gap-4">

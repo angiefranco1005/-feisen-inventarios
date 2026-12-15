@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
+import { useBorradorForm, esYaGuardado } from '../../hooks/useBorrador'
+import AvisoBorrador from '../shared/AvisoBorrador'
 import { supabase } from '../../lib/supabase'
 import { coincideBusqueda } from '../../utils/busqueda'
 import { fetchAllPages } from '../../utils/fetchAllPages'
@@ -246,6 +248,7 @@ function FormProveedor({ proveedor, nits, onCerrar, onGuardado }) {
   const [guardando, setGuardando] = useState(false)
   const [error, setError] = useState('')
   const cambiar = (k, v) => setF(prev => ({ ...prev, [k]: v }))
+  const borrador = useBorradorForm({ clave: nuevo ? 'proveedor-nuevo' : `proveedor-editar:${proveedor.id}`, editando: !nuevo, tabla: 'proveedores', form: f, setForm: setF })
 
   const guardar = async () => {
     if (!f.nombre.trim()) { setError('El nombre es obligatorio.'); return }
@@ -254,12 +257,14 @@ function FormProveedor({ proveedor, nits, onCerrar, onGuardado }) {
     if (repetido) { setError(`Ya existe un proveedor con ese NIT: ${repetido.nombre}.`); return }
     setGuardando(true); setError('')
     const fila = Object.fromEntries(Object.entries(f).map(([k, v]) => [k, typeof v === 'string' ? (v.trim() || null) : v]))
+    const id = nuevo ? borrador.idParaGuardar() : proveedor.id
     const res = nuevo
-      ? await supabase.from('proveedores').insert(fila).select('id').single()
-      : await supabase.from('proveedores').update(fila).eq('id', proveedor.id).select('id').single()
+      ? await supabase.from('proveedores').insert({ ...fila, id })
+      : await supabase.from('proveedores').update(fila).eq('id', id)
     setGuardando(false)
-    if (res.error) { setError(res.error.message); return }
-    onGuardado(nuevo ? `${fila.nombre} creado` : `${fila.nombre} actualizado`, res.data.id)
+    if (res.error && !esYaGuardado(res.error)) { setError(res.error.message); return }
+    borrador.borrar()
+    onGuardado(nuevo ? `${fila.nombre} creado` : `${fila.nombre} actualizado`, id)
   }
 
   const input = (k, label, extra = {}) => (
@@ -269,6 +274,7 @@ function FormProveedor({ proveedor, nits, onCerrar, onGuardado }) {
   return (
     <PanelLateral etiqueta={nuevo ? 'Nuevo proveedor' : 'Editar proveedor'} onCerrar={onCerrar}
       encabezado={<><p className="text-xs text-gray-400">Proveedores</p><h2 className="text-lg font-semibold text-feisen-texto">{nuevo ? 'Nuevo proveedor' : `Editar ${proveedor.nombre}`}</h2></>}>
+      <AvisoBorrador borrador={borrador} />
       {input('nombre', 'Razón social', { placeholder: 'Aluminios del Centro S.A.S.' })}
       {input('nit', 'NIT', { placeholder: '900123456-7', inputMode: 'numeric' })}
       <div className="grid grid-cols-2 gap-3">{input('contacto', 'Contacto')}{input('telefono', 'Teléfono', { inputMode: 'tel' })}</div>

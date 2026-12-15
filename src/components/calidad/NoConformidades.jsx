@@ -8,7 +8,7 @@ import Modal from '../shared/Modal'
 import Alerta from '../shared/Alerta'
 import { MOTIVOS_NC_FUNDICION } from '../fundicion/indicadoresFundicion'
 import { nombreBodega } from '../../utils/bodegasCatalogo'
-import { useBorrador } from '../../hooks/useBorrador'
+import { useBorradorForm, useBorrador } from '../../hooks/useBorrador'
 import AvisoBorrador, { RetomarBorrador } from '../shared/AvisoBorrador'
 import { ShieldAlert, Plus, RefreshCw, ChevronRight, Check, X, Search, User, AlertTriangle } from '../shared/iconos'
 
@@ -109,6 +109,7 @@ export default function NoConformidades() {
   useEffect(() => { cargar() }, [])
 
   // Borrador automático (hooks/useBorrador.js), solo mientras la ventana de crear está abierta
+  const borradorCierre = useBorradorForm({ clave: ncACerrar ? `nc-cerrar:${ncACerrar.id}` : null, form: formCierre, setForm: setFormCierre })
   const borrador = useBorrador({
     clave: modalCrear ? 'nc-nueva' : null, descartable: !pendienteInv,
     datos: { form, busqItem, pendienteInv },
@@ -299,6 +300,7 @@ export default function NoConformidades() {
     }
 
     setGuardando(false)
+    borradorCierre.borrar()
     setNcACerrar(null)
     setFormCierre(FORM_CIERRE_VACIO)
     setMsg({ tipo: 'exito', texto: `${ncACerrar.numero} cerrada.` })
@@ -665,6 +667,7 @@ export default function NoConformidades() {
       {ncACerrar && (
         <Modal titulo={`Cerrar ${ncACerrar.numero}`} onCerrar={() => { setNcACerrar(null); setMsg(null) }}>
           <div className="space-y-4">
+            <AvisoBorrador borrador={borradorCierre} />
             {msg && <Alerta tipo={msg.tipo} mensaje={msg.texto} />}
 
             <div className="bg-gray-50 rounded-xl px-4 py-3 text-sm space-y-1">

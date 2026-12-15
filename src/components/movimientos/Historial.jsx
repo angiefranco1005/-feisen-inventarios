@@ -4,6 +4,8 @@ import { supabase } from '../../lib/supabase'
 import { esFirma } from '../../utils/firmas'
 import { useAuth } from '../../contexts/AuthContext'
 import Spinner from '../shared/Spinner'
+import { useBorradorForm } from '../../hooks/useBorrador'
+import AvisoBorrador from '../shared/AvisoBorrador'
 import Modal from '../shared/Modal'
 import Alerta from '../shared/Alerta'
 import { fetchAllPages } from '../../utils/fetchAllPages'
@@ -433,6 +435,8 @@ export default function Historial() {
       .then(({ data }) => setEditHistorial(data || []))
   }
 
+  const borradorEd = useBorradorForm({ clave: editModal ? `movimiento-editar:${editModal.id}` : null, editando: true, form: editForm, setForm: setEditForm })
+
   async function guardarEdicion() {
     setEditGuardando(true)
     const m = editModal
@@ -478,6 +482,7 @@ export default function Historial() {
 
     const { error } = await supabase.from('movimientos').update(updates).eq('id', m.id)
     if (error) { setMsg({ tipo: 'error', texto: 'Error al guardar: ' + error.message }); setEditGuardando(false); return }
+    borradorEd.borrar()
 
     // Ajustar stock si cambió la cantidad o el producto — usa las FKs reales del
     // movimiento (bodega_origen_id/bodega_destino_id), nunca centro_costo.
@@ -871,6 +876,7 @@ export default function Historial() {
       {editModal && (
         <Modal titulo={`Editar ${editModal.numero || 'movimiento'}`} onCerrar={() => setEditModal(null)}>
           <div className="space-y-4 max-h-[75vh] overflow-y-auto pr-1">
+            <AvisoBorrador borrador={borradorEd} />
             <div className="flex items-center gap-2 text-sm">
               <BadgeTipo tipo={editModal.tipo} />
               <span className="font-medium text-feisen-texto">{editModal.items?.nombre}</span>

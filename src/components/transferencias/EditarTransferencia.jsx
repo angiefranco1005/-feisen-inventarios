@@ -8,6 +8,8 @@ import { supabase } from '../../lib/supabase'
 import { CAT_MATERIA_PRIMA_FUNDICION_ID } from '../../utils/bodegasCatalogo'
 import { fetchAllPages } from '../../utils/fetchAllPages'
 import { coincideBusqueda } from '../../utils/busqueda'
+import { useBorradorForm } from '../../hooks/useBorrador'
+import AvisoBorrador from '../shared/AvisoBorrador'
 import { Contador } from '../shared/ui'
 import Modal from '../shared/Modal'
 import { Plus, Search, X } from '../shared/iconos'
@@ -25,6 +27,10 @@ export default function EditarTransferencia({ trf, onCerrar, onGuardada }) {
   const [guardando, setGuardando] = useState(false)
   const [error, setError] = useState('')
   const buscarRef = useRef(null)
+  const borrador = useBorradorForm({
+    clave: `transferencia-editar:${trf.id}`, editando: true, form: { lineas, fecha, notas },
+    setForm: d => { setLineas(d.lineas); setFecha(d.fecha); setNotas(d.notas) },
+  })
 
   useEffect(() => {
     let vivo = true
@@ -81,6 +87,7 @@ export default function EditarTransferencia({ trf, onCerrar, onGuardada }) {
         .select('id')
       if (err) { setError('No se pudo guardar: ' + err.message); return }
       if (!data?.length) { setError('Mecanizados ya la aprobó o la rechazó, así que no se puede cambiar. Cierra y revisa su estado.'); return }
+      borrador.borrar()
       onGuardada()
     } catch (e) {
       setError('Error inesperado: ' + e.message)
@@ -92,6 +99,7 @@ export default function EditarTransferencia({ trf, onCerrar, onGuardada }) {
   return (
     <Modal titulo={`Editar ${trf.numero}`} onCerrar={onCerrar}>
       <div className="space-y-4">
+        <AvisoBorrador borrador={borrador} />
         <p className="text-sm text-feisen-texto-2">
           Se puede cambiar mientras Mecanizados no la haya aprobado. El stock no se mueve hasta que la aprueben.
         </p>

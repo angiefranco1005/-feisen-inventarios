@@ -1,5 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
+import { useBorradorForm, nuevoId } from '../../hooks/useBorrador'
+import AvisoBorrador from '../shared/AvisoBorrador'
 import { supabase } from '../../lib/supabase'
 import { fetchAllPages } from '../../utils/fetchAllPages'
 import { PanelLateral, Segmentado } from '../shared/ui'
@@ -8,8 +10,7 @@ import { Error as Aviso, Selector, botonPrincipal, botonSecundario, campo, etiqu
 import { DE_COMPRA, DE_DINERO, TIPOS_SOPORTE, datosProveedor, idTercero, numeroCP, opcionesCuenta, problemaSoporte, redondear, subirSoporte, useProveedores } from './comunCompras'
 
 const GENERICO = 'generico'
-let clave = 0
-const renglon = (cuenta = null) => ({ k: ++clave, item: GENERICO, detalle: '', cuenta, cantidad: '1', precio: '' })
+const renglon = (cuenta = null) => ({ k: nuevoId(), item: GENERICO, detalle: '', cuenta, cantidad: '1', precio: '' })
 // "2", "1,5" o "1.5" (el punto es decimal); hasta 3 decimales, como la base
 const leerCantidad = t => { const n = parseFloat(String(t).trim().replace(',', '.')); return Number.isFinite(n) ? Math.round(n * 1000) / 1000 : 0 }
 const subtotal = r => redondear(leerCantidad(r.cantidad) * leerPesos(r.precio))
@@ -32,6 +33,11 @@ export default function FormCompra({ compras, onCerrar, onListo }) {
   const [error, setError] = useState('')
   const [trabajando, setTrabajando] = useState(false)
   const archivoRef = useRef(null)
+  const borrador = useBorradorForm({
+    clave: 'compra-contable-nueva', form: { proveedor, cab, lineas, forma, banco, pagado, vence },
+    setForm: d => { setProveedor(d.proveedor); setCab(d.cab); setLineas(d.lineas); setForma(d.forma); setBanco(d.banco); setPagado(d.pagado); setVence(d.vence) },
+    sinGuardar: [archivo && 'el soporte'],
+  })
 
   useEffect(() => {
     fetchAllPages((d, h) => supabase.from('items').select('id, nombre, unidad_medida').eq('activo', true).order('nombre').order('id').range(d, h))
@@ -75,6 +81,7 @@ export default function FormCompra({ compras, onCerrar, onListo }) {
 
   const guardar = async otra => {
     setTrabajando(true); setError('')
+    borrador.idParaGuardar() // si se cierra la app aquí, al volver se pide revisar que no haya quedado
     const { data, error } = await supabase.rpc('conta_registrar_compra', {
       p_datos: { ...datosProveedor(proveedor), ...cab, vence: queda > 0 ? vence : '' },
       p_lineas: lineas.map(l => ({ cuenta_id: l.cuenta, item_id: l.item === GENERICO ? null : l.item, cantidad: leerCantidad(l.cantidad), precio: leerPesos(l.precio),
@@ -82,9 +89,11 @@ export default function FormCompra({ compras, onCerrar, onListo }) {
       p_pago: forma === 'debe' ? null : { cuenta_id: cuentaPago, valor: pago },
     })
     if (error) { setTrabajando(false); setError(mensajeError(error)); return }
+    borrador.borrar()
     const sinSoporte = archivo ? await subirSoporte(data.id, archivo) : ''
     setTrabajando(false)
     if (otra) {
+      borrador.borrar()
       setProveedor(null); setCab(c => ({ ...c, factura: '', notas: '' })); setLineas([renglon()]); setForma(null); setPagado(null); setVence(''); setArchivo(null)
       recargar()
     }
@@ -93,6 +102,7 @@ export default function FormCompra({ compras, onCerrar, onListo }) {
 
   return (
     <PanelLateral etiqueta="Registrar compra" ancho="sm:w-[720px]" onCerrar={onCerrar} encabezado={<h2 className="text-lg font-semibold text-feisen-texto">Registrar compra</h2>}>
+      <AvisoBorrador borrador={borrador} />
       <div className="space-y-3">
         <div>
           <span className={etiqueta}>Proveedor</span>

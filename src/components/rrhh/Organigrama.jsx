@@ -1,6 +1,8 @@
 import { useState, useEffect, useMemo } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { supabase } from '../../lib/supabase'
+import { useBorradorForm, esYaGuardado } from '../../hooks/useBorrador'
+import AvisoBorrador from '../shared/AvisoBorrador'
 import Spinner from '../shared/Spinner'
 import Modal from '../shared/Modal'
 import Alerta from '../shared/Alerta'
@@ -77,19 +79,24 @@ export default function Organigrama() {
     setMsg(null); setModal(true)
   }
 
+  const borrador = useBorradorForm({ clave: modal ? 'cargo-nuevo' : null, tabla: 'cargos', form, setForm })
+
   async function crear(e) {
     e.preventDefault(); setMsg(null); setGuardando(true)
-    const { data, error } = await supabase.from('cargos').insert({
+    const id = borrador.idParaGuardar()
+    const { error } = await supabase.from('cargos').insert({
+      id,
       nombre: form.nombre.trim(),
       area: form.area || null,
       subarea: form.subarea.trim() || null,
       cargo_padre_id: form.cargo_padre_id || null,
       plazas: Number(form.plazas || 0),
-    }).select('id').single()
+    })
     setGuardando(false)
-    if (error) { setMsg({ tipo: 'error', texto: error.message }); return }
+    if (error && !esYaGuardado(error)) { setMsg({ tipo: 'error', texto: error.message }); return }
+    borrador.borrar()
     setModal(false)
-    navigate(`/rrhh/organigrama/${data.id}`)
+    navigate(`/rrhh/organigrama/${id}`)
   }
 
   const set = (k) => (ev) => setForm(f => {
@@ -304,6 +311,7 @@ export default function Organigrama() {
       {modal && (
         <Modal titulo="Nuevo cargo" onCerrar={() => setModal(false)}>
           <form onSubmit={crear} className="space-y-4">
+            <AvisoBorrador borrador={borrador} />
             {msg && <Alerta tipo={msg.tipo} mensaje={msg.texto} />}
             <div>
               <label className={E.labelForm}>Nombre del cargo *</label>

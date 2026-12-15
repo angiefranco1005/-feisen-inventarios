@@ -1,5 +1,7 @@
 import { useEffect, useState } from 'react'
 import { supabase } from '../../lib/supabase'
+import { useBorradorForm, esYaGuardado } from '../../hooks/useBorrador'
+import AvisoBorrador from '../shared/AvisoBorrador'
 import { useAuth } from '../../contexts/AuthContext'
 import { PanelLateral, Segmentado } from '../shared/ui'
 import { PenLine, Upload } from '../shared/iconos'
@@ -32,6 +34,11 @@ export default function FormManual({ manual, codigosUsados, onCerrar, onGuardado
   const [guardando, setGuardando] = useState(false)
   const [error, setError] = useState('')
 
+  const borrador = useBorradorForm({
+    clave: nuevo ? 'manual-nuevo' : `manual-editar:${manual.id}`, editando: !nuevo, tabla: 'manuales', form: { f, codigoManual, como },
+    setForm: d => { setF(d.f); setCodigoManual(d.codigoManual); setComo(d.como) }, sinGuardar: [archivo && 'el archivo'],
+  })
+
   const cambiar = (k, v) => setF(prev => {
     const n = { ...prev, [k]: v }
     if (!codigoManual && (k === 'tipo' || k === 'area')) n.codigo = codigoSugerido(n.tipo, n.area, codigosUsados)
@@ -51,8 +58,11 @@ export default function FormManual({ manual, codigosUsados, onCerrar, onGuardado
     }
     try {
       if (nuevo) {
-        const { data, error: err } = await supabase.from('manuales').insert({ ...fila, creado_por: perfil?.id }).select().single()
+        const id = borrador.idParaGuardar()
+        let { data, error: err } = await supabase.from('manuales').insert({ ...fila, id, creado_por: perfil?.id }).select().single()
+        if (esYaGuardado(err)) ({ data, error: err } = await supabase.from('manuales').select().eq('id', id).single())
         if (err) throw new Error(err.message)
+        borrador.borrar()
         if (como === 'escribir') {
           // Borrador vacío del tipo; el asistente se abre al volver a la lista
           try { await crearBorradorEscrito({ manual: data, version: 1, contenido: contenidoVacio(f.tipo), cambios: 'Versión inicial', usuarioId: perfil?.id }) }
@@ -72,6 +82,7 @@ export default function FormManual({ manual, codigosUsados, onCerrar, onGuardado
       } else {
         const { error: err } = await supabase.from('manuales').update(fila).eq('id', manual.id)
         if (err) throw new Error(err.message)
+        borrador.borrar()
         onGuardado(`${codigo} actualizado`, manual.id)
       }
     } catch (e) {
@@ -82,6 +93,7 @@ export default function FormManual({ manual, codigosUsados, onCerrar, onGuardado
   return (
     <PanelLateral etiqueta={nuevo ? 'Nuevo documento' : 'Editar documento'} onCerrar={onCerrar}
       encabezado={<><p className="text-xs text-gray-400">Manuales</p><h2 className="text-lg font-semibold text-feisen-texto">{nuevo ? 'Nuevo documento' : `Editar ${manual.codigo}`}</h2></>}>
+      <AvisoBorrador borrador={borrador} />
       <div className="grid grid-cols-2 gap-3">
         <div><label htmlFor="ma-tipo" className={etiquetaCampo}>Tipo</label>
           <select id="ma-tipo" value={f.tipo} onChange={e => cambiar('tipo', e.target.value)} className={campo}>

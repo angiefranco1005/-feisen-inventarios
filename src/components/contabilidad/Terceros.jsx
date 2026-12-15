@@ -1,4 +1,6 @@
 import { useMemo, useRef, useState } from 'react'
+import { useBorradorForm, esYaGuardado } from '../../hooks/useBorrador'
+import AvisoBorrador from '../shared/AvisoBorrador'
 import { supabase } from '../../lib/supabase'
 import { coincideBusqueda } from '../../utils/busqueda'
 import { EncabezadoPagina, PanelLateral, useAviso, useAtajoBuscar } from '../shared/ui'
@@ -97,6 +99,10 @@ export function FormTercero({ tercero, inicial = {}, soloLectura = false, onGuar
   const [guardando, setGuardando] = useState(false)
   const [error, setError] = useState('')
   const cambiar = (k, v) => setF(x => ({ ...x, [k]: v }))
+  const borrador = useBorradorForm({
+    clave: soloLectura ? null : tercero ? `tercero-editar:${tercero.id}` : `tercero-nuevo:${Object.keys(inicial).join('-')}`,
+    editando: !!tercero, tabla: 'conta_terceros', form: f, setForm: setF,
+  })
 
   const guardar = async () => {
     if (!f.nombre.trim()) { setError('Escribe el nombre.'); return }
@@ -105,16 +111,20 @@ export function FormTercero({ tercero, inicial = {}, soloLectura = false, onGuar
       ...f, nombre: f.nombre.trim().toUpperCase(), numero_documento: f.numero_documento.replace(/\D/g, '') || null, dv: f.dv.trim() || null,
       direccion: f.direccion.trim() || null, ciudad: f.ciudad.trim() || null, telefono: f.telefono.trim() || null, email: f.email.trim() || null,
     }
-    const r = tercero
+    const nuevoId = tercero ? null : borrador.idParaGuardar()
+    let r = tercero
       ? await supabase.from('conta_terceros').update(fila).eq('id', tercero.id).select().single()
-      : await supabase.from('conta_terceros').insert(fila).select().single()
+      : await supabase.from('conta_terceros').insert({ ...fila, id: nuevoId }).select().single()
+    if (esYaGuardado(r.error)) r = await supabase.from('conta_terceros').select().eq('id', nuevoId).single()
     setGuardando(false)
     if (r.error) { setError(mensajeError(r.error)); return }
+    borrador.borrar()
     onGuardado(r.data)
   }
 
   return (
     <div className="space-y-3">
+      <AvisoBorrador borrador={borrador} />
       <label className="block"><span className={etiqueta}>Nombre o razón social</span>
         <input className={campo} value={f.nombre} disabled={soloLectura} autoFocus={!tercero} onChange={e => cambiar('nombre', e.target.value)} /></label>
       <div className="grid grid-cols-[1fr_1.4fr_64px] gap-2">

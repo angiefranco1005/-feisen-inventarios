@@ -1,4 +1,6 @@
 import { useMemo, useRef, useState } from 'react'
+import { useBorradorForm, esYaGuardado } from '../../hooks/useBorrador'
+import AvisoBorrador from '../shared/AvisoBorrador'
 import { supabase } from '../../lib/supabase'
 import { coincideBusqueda } from '../../utils/busqueda'
 import { EncabezadoPagina, PanelLateral, useAviso, useAtajoBuscar } from '../shared/ui'
@@ -128,6 +130,13 @@ function PanelCuenta({ cuenta, cuentas, puedeEditar, onCerrar, onNuevaSub, onGua
   const [error, setError] = useState('')
   const cambiar = (k, v) => setF(x => ({ ...x, [k]: v }))
   const nueva = !!cuenta.nueva
+  // El número de la cuenta bancaria no se deja en el borrador
+  const { numero_cuenta_banco, ...sinNumero } = f
+  const borrador = useBorradorForm({
+    clave: !puedeEditar ? null : nueva ? `cuenta-nueva:${cuenta.codigo || ''}` : `cuenta-editar:${cuenta.id}`, editando: !nueva,
+    tabla: 'conta_cuentas', form: sinNumero, setForm: d => setF(x => ({ ...x, ...d })),
+    sinGuardar: [numero_cuenta_banco !== (cuenta.numero_cuenta_banco || '') && 'el número de la cuenta bancaria'],
+  })
   const padreCodigo = f.codigo.length > 1 ? f.codigo.slice(0, { 2: 1, 4: 2, 6: 4, 8: 6 }[f.codigo.length] || 0) : null
   const padre = cuentas.find(c => c.codigo === padreCodigo)
   const hijas = nueva ? [] : cuentas.filter(c => c.padre_id === cuenta.id)
@@ -148,10 +157,11 @@ function PanelCuenta({ cuenta, cuentas, puedeEditar, onCerrar, onNuevaSub, onGua
       banco: f.banco.trim() || null, tipo_cuenta_banco: f.tipo_cuenta_banco || null, numero_cuenta_banco: f.numero_cuenta_banco.trim() || null,
     }
     const { error } = nueva
-      ? await supabase.from('conta_cuentas').insert(fila)
+      ? await supabase.from('conta_cuentas').insert({ ...fila, id: borrador.idParaGuardar() })
       : await supabase.from('conta_cuentas').update(fila).eq('id', cuenta.id)
     setGuardando(false)
-    if (error) { setError(mensajeError(error)); return }
+    if (error && !esYaGuardado(error)) { setError(mensajeError(error)); return }
+    borrador.borrar()
     onGuardado(nueva ? `Cuenta ${f.codigo} creada` : `Cuenta ${f.codigo} guardada`)
   }
 
@@ -172,6 +182,7 @@ function PanelCuenta({ cuenta, cuentas, puedeEditar, onCerrar, onNuevaSub, onGua
         {!nueva && !cuenta.activa && <span className="rounded-md px-2 py-0.5 text-xs font-medium bg-feisen-rojo-suave text-feisen-rojo">Archivada</span>}
       </div>
     }>
+      <AvisoBorrador borrador={borrador} />
       {padre && <p className="text-sm text-feisen-texto-2">Queda dentro de <b className="text-feisen-texto">{padre.codigo} · {padre.nombre}</b></p>}
 
       <div className="space-y-3">

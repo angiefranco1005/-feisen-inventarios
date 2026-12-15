@@ -1,4 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
+import { useBorradorForm, esYaGuardado } from '../../hooks/useBorrador'
+import AvisoBorrador from '../shared/AvisoBorrador'
 import { supabase } from '../../lib/supabase'
 import { coincideBusqueda } from '../../utils/busqueda'
 import Modal from '../shared/Modal'
@@ -150,6 +152,9 @@ function DetallePrecio({ precio, precios, editable, onCerrar, onGuardado }) {
   const [error, setError] = useState('')
   const [guardando, setGuardando] = useState(false)
   const cambiar = (k, v) => setF(x => ({ ...x, [k]: v }))
+  const borrador = useBorradorForm({
+    clave: !editable ? null : precio ? `precio-editar:${precio.id}` : 'precio-nuevo', editando: !!precio, tabla: 'ventas_precios', form: f, setForm: setF,
+  })
 
   useEffect(() => {
     if (!precio) return
@@ -189,9 +194,10 @@ function DetallePrecio({ precio, precios, editable, onCerrar, onGuardado }) {
       of_producto_id: f.tipo === 'motor' ? null : f.of_producto_id, no_operacional: f.no_operacional, activo: f.activo,
       ...Object.fromEntries(NIVELES.map(({ n }) => [`precio_${n}`, leerPrecio(f[`precio_${n}`])])),
     }
-    const { error } = precio ? await supabase.from('ventas_precios').update(fila).eq('id', precio.id).select('id').single() : await supabase.from('ventas_precios').insert(fila)
+    const { error } = precio ? await supabase.from('ventas_precios').update(fila).eq('id', precio.id).select('id').single() : await supabase.from('ventas_precios').insert({ ...fila, id: borrador.idParaGuardar() })
     setGuardando(false)
-    if (error) { setError(/ventas_precios_producto_uq/.test(error.message) ? 'Ese producto ya tiene otro precio en la lista.' : mensajeError(error)); return }
+    if (error && !esYaGuardado(error)) { setError(/ventas_precios_producto_uq/.test(error.message) ? 'Ese producto ya tiene otro precio en la lista.' : mensajeError(error)); return }
+    borrador.borrar()
     onGuardado(precio ? 'Precio guardado' : 'Precio agregado')
   }
 
@@ -201,6 +207,7 @@ function DetallePrecio({ precio, precios, editable, onCerrar, onGuardado }) {
       {precio && <p className="text-xs text-feisen-texto-2">{precio.tipo === 'motor' ? 'Motor' : 'Producto'}{precio.codigo ? ` · ${precio.codigo}` : ''}</p>}
     </>}>
       <div className="space-y-4">
+        <AvisoBorrador borrador={borrador} />
         <div className="grid grid-cols-2 gap-3">
           {NIVELES.map(({ n, nombre }) => (
             <label key={n} className="block"><span className={etiqueta}>{n} · {nombre}</span>
