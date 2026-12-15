@@ -84,11 +84,11 @@ Se propuso dividir la 425502 en chatarra y otros (casi todo es venta de chatarra
 
 ---
 
-## Clase 5 · Gastos (en revisión)
+## Clase 5 · Gastos: DECIDIDO (15/12/2026), tal cual la propuesta
 
-| Código | Nombre en Odoo FC | Mov. total | Mov. 2026 | Saldo | Qué tiene | Propuesta |
+| Código | Nombre en Odoo FC | Mov. total | Mov. 2026 | Saldo | Qué tiene | Decisión |
 |---|---|---:|---:|---:|---|---|
-| 510500 | Sueldos | 444 | 149 | $2.290.320.195 | $1.901 M sin tercero; el resto Angie Franco, Alfonso Franco, Aportes en Línea y trabajadores | Pasa, con tercero obligatorio de aquí en adelante. **Pregunta:** si aquí va la nómina de la planta, en el PUC es costo (7205) y no gasto de administración |
+| 510500 | Sueldos | 444 | 149 | $2.290.320.195 | $1.901 M sin tercero; el resto Angie Franco, Alfonso Franco, Aportes en Línea y trabajadores | Pasa, en 5105, con tercero obligatorio de aquí en adelante (se preguntó si la nómina de planta debía ir a 7205; Angie aprobó dejarla aquí) |
 | 510510 | Dotación y suministro a trabajadores | 1 | 1 | $27.500 | Ferredepósito La Grandeza | No pasa: la dotación ya tiene la 720511 (47 mov.) |
 | 513504 | Transporte fletes y acarreos | 2 | 2 | $2.401.500 | Erika Robayo, José Over Loto | No pasa: los transportes ya van en la 523500 (1.366 mov.) |
 | 513505 | Servicios Técnicos | 4 | 1 | $590.000 | Buenaventura Pinzón, Fabriequipos Manizales | Pasa |
@@ -98,6 +98,31 @@ Se propuso dividir la 425502 en chatarra y otros (casi todo es venta de chatarra
 | 525500 | Gastos de Viajes | 12 | 5 | $8.375.459 | | Pasa |
 | 529500 | Comisiones | 278 | 53 | $111.267.327 | | Pasa |
 | 539500 | Ajuste al peso | 1 | 1 | $220 | | Pasa: hace falta para los redondeos |
+
+---
+
+## Clases 6 y 7 · Costos (en revisión)
+
+| Código | Nombre en Odoo FC | Mov. total | Mov. 2026 | Saldo | Propuesta |
+|---|---|---:|---:|---:|---|
+| 613500 | Materia prima | 2.035 | 657 | $2.578.079.637 | Pasa |
+| 720511 | Dotación y suministro a trabajadores | 47 | 15 | $21.016.528 | Pasa. Aquí va toda la dotación (la 510510 no pasó) |
+| 734500 | Mantenimiento de Equipos | 547 | 119 | $195.609.331 | Pasa |
+| 737001 | Insumos de Producción Gravados | 446 | 107 | $89.587.348 | Pasa con cambio de nombre: **Insumos de producción** |
+
+## Clase 9 · Transitorias (en revisión)
+
+| Código | Nombre en Odoo FC | Mov. total | Mov. 2026 | Saldo | Propuesta |
+|---|---|---:|---:|---:|---|
+| 999997 | Movimientos transitorios | 157 | 37 | $527.710.555 | No pasa. Contabilidad tiene que aclarar este saldo antes del corte y llevarlo a su cuenta real |
+| 999999 | Saldos iniciales | 39 | 0 | $47.692.837 | No pasa. En el ERP los saldos de arranque entran con un comprobante de apertura contra las cuentas reales |
+
+## Clase 3 · Patrimonio (en revisión)
+
+FC no usa ninguna. Pero para cerrar el año, el ERP necesita dónde dejar el resultado. Propuesta mínima:
+- 360500 Utilidad del ejercicio
+- 361000 Pérdida del ejercicio
+- 370500 Utilidades acumuladas
 
 ---
 
