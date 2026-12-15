@@ -3552,6 +3552,7 @@ Pedido de Angie: lo que sale de la fundición de aluminio (poleas de la coquilla
 - Pedido de Angie. La cotización solo miraba `conta_terceros` (vacía). Ahora suma los clientes de Órdenes de fabricación (`of_clientes`, 344, solo nombre) con `src/components/ventas/clientes.js`. Lo mismo en Recibos de caja.
 - El cliente de esa lista se vuelve tercero contable al guardar (o al tocar "Completar datos"), ligado por `of_cliente_id`; no se duplica al reintentar. Nombres iguales salvo tildes, puntos o espacios salen una sola vez.
 - `of_clientes` no tiene NIT: la cotización avisa y deja completarlo ahí mismo. No bloquea.
+- **NIT en Odoo (solo leído, nada cargado):** función `clientes-odoo` (solo ADMIN, solo lectura, empresa fc o feisen). Odoo FC casi no tiene documentos (204 de 844 contactos); Odoo Feisen sí (1.720 de 1.728). De los 344 clientes: 267 coinciden por nombre con un solo documento (261 documentos), 23 se parecen y 54 no tienen. Cargar los 267 espera el OK de Angie.
 - **Ojo:** `of_clientes` trae nombres repetidos y a medio escribir (p. ej. "DAYCA I", "DAYCA I, CARLOS PEREZ"). Se corrigen en Órdenes de fabricación › Clientes.
 
 ## 2026-12-15 — PED-0388 recibido sin entrada y aviso de compras dobles
