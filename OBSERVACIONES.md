@@ -3460,3 +3460,13 @@ Pedido de Angie: lo que sale de la fundición de aluminio (poleas de la coquilla
 - El filtro "En curso" deja visible un pedido recién recibido hasta recargar la página (`recienRecibido`), para que alcance a verse el chulito.
 - Con "reducir movimiento" del sistema no hay animación.
 - No cambió nada de datos ni de reglas.
+
+## 2026-12-15 — Cartera y cuentas por pagar en una sola pantalla (dos vistas)
+- Angie pidió ver la cartera (por cobrar) y las cuentas por pagar en un solo informe, y pidió verlo de 3 formas distintas. Se le mostraron tres maquetas: (1) espejo por edades, (2) línea de tiempo de caja, (3) lista única de urgencias. Escogió la 1 y la 2, y pidió que fueran dos vistas de la misma pantalla, no dos pantallas.
+- Nueva pantalla `src/components/finanzas/Posicion.jsx`, ruta `/finanzas/posicion`, menú "Cartera y pagos" (módulo Finanzas, solo ADMIN como el resto de Finanzas).
+- Razón técnica para unirlas: la edge function `pendientes` (finanzas-odoo) ya devolvía juntas las facturas de cliente y de proveedor, y cada pantalla botaba la mitad. La pantalla unida hace UNA consulta en vez de dos, así que sale más barata que las dos de hoy.
+- Las dos vistas comparten los mismos cubos, la misma lista de abajo (clientes y proveedores mezclados, con etiqueta Cliente/Proveedor) y el mismo panel lateral de documentos. La vista elegida se recuerda en localStorage (clave `feisen-posicion-vista`).
+- **Espejo por edades:** las mismas franjas de EDADES que ya usa `Pendientes.jsx` (al día, 1–30, 31–60, 61–90, más de 90), con las dos columnas a la misma escala para que comparar signifique algo.
+- **Línea de tiempo de caja:** cubos por cuándo mueve la caja (vencido, esta semana, 8 a 30 días, 31 a 60, después), barras hacia arriba los cobros y hacia abajo los pagos, y una línea punteada con la brecha acumulada. Advertencia escrita en la pantalla: esa brecha **no** incluye el saldo que hay hoy en bancos; el disponible está en Flujo de caja.
+- Las pantallas de Cartera y de Cuentas por pagar **no** se eliminaron: siguen para el detalle de cada lado.
+- La tercera maqueta (lista única de urgencias) quedó sin construir. Si algún día hace falta "¿a quién llamo y a quién le pago hoy?", esa es la que falta.

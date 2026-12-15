@@ -73,6 +73,7 @@ const NAV_ADMIN = [
   { to: '/calidad',                           icon: SealCheck,     label: 'No conformidades',   modulo: 'Calidad' },
   { to: '/mantenimiento',                     icon: Toolbox,       label: 'Equipos de planta',  modulo: 'Mantenimiento' },
   { to: '/finanzas/eeff',                     icon: Table,         label: 'EEFF',               modulo: 'Finanzas' },
+  { to: '/finanzas/posicion',                 icon: Scale,         label: 'Cartera y pagos',    modulo: 'Finanzas' },
   { to: '/finanzas/cartera',                  icon: HandCoins,     label: 'Cartera',            modulo: 'Finanzas' },
   { to: '/finanzas/por-pagar',                icon: Receipt,       label: 'Cuentas por pagar',  modulo: 'Finanzas' },
   { to: '/finanzas/flujo',                    icon: Bank,          label: 'Flujo de caja',      modulo: 'Finanzas' },

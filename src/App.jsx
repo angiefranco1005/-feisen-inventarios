@@ -73,6 +73,7 @@ import PlanillasProduccion      from './components/ensamble/PlanillasProduccion'
 import SerialesMaquina          from './components/ensamble/SerialesMaquina'
 import Mantenimiento            from './components/mantenimiento/Mantenimiento'
 import PendientesFinanzas       from './components/finanzas/Pendientes'
+import PosicionFinanzas         from './components/finanzas/Posicion'
 import FlujoCaja                from './components/finanzas/FlujoCaja'
 import Eeff                     from './components/finanzas/Eeff'
 import Impuestos                from './components/finanzas/Impuestos'
@@ -134,7 +135,7 @@ function AppRoutes() {
     '/rrhh/novedades': <Novedades />, '/rrhh/calendario': <Calendario />, '/rrhh/nomina': <Nomina />, '/rrhh/nomina/tarifas': <TarifasDestajo />,
     '/rrhh/nomina/:periodoId': <PeriodoNomina />, '/rrhh/nomina/:periodoId/:liqId': <LiquidacionPersona />,
     '/rrhh/desempeno': <Desempeno />, '/rrhh/desempeno/plan-jefes': <PlanJefes />, '/rrhh/desempeno/:cicloId': <CicloDesempeno />, '/rrhh/desempeno/:cicloId/:evalId': <EvaluacionPersona />, '/rrhh/dotacion': <EntregasDotacion />,
-    '/finanzas/cartera': <PendientesFinanzas key="cobrar" tipo="cobrar" />,
+    '/finanzas/posicion': <PosicionFinanzas />, '/finanzas/cartera': <PendientesFinanzas key="cobrar" tipo="cobrar" />,
     '/finanzas/por-pagar': <PendientesFinanzas key="pagar" tipo="pagar" />, '/finanzas/flujo': <FlujoCaja />, '/finanzas/eeff': <Eeff />, '/finanzas/impuestos': <Impuestos />,
     '/innovacion': <ProyectosInnovacion />, '/innovacion/:id': <FichaProyectoInnovacion />,
     '/manuales': <Manuales />,
