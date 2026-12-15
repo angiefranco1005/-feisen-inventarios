@@ -120,7 +120,7 @@ function Formulario({ titulo, cotizacion, deOF, orden, empezada, motores, histor
     if (!form.ciudad.trim()) problemas.push('Escribe la ciudad de destino.')
     for (const l of deOF) {
       const d = form.lineas[l.id]
-      if (!d.centro_costo) problemas.push(`Escoge el centro de costo de ${l.producto}.`)
+      if (!d.centro_costo) problemas.push(`Escoge el área que fabrica ${l.producto}.`)
       if (!d.motor) problemas.push(`Indica si ${l.producto} lleva motor.`)
       if (d.motor === 'feisen' && !d.motor_item_id) problemas.push(`Elige cuál motor lleva ${l.producto}.`)
       if (d.hecha && (hecho(l) <= 0 || hecho(l) > leerCantidad(l.cantidad))) problemas.push(`${l.producto}: las ya hechas van de 1 a ${l.cantidad}.`)
@@ -190,7 +190,7 @@ function Formulario({ titulo, cotizacion, deOF, orden, empezada, motores, histor
               <div className="grid sm:grid-cols-2 gap-3">
                 <label className="block"><span className={etiqueta}>Color</span><input className={campo} list={`colores-${l.id}`} value={d.color} onChange={e => ponerLinea(l.id, { color: e.target.value })} />
                   <datalist id={`colores-${l.id}`}>{(historia[l.producto]?.colores || []).map(c => <option key={c} value={c} />)}</datalist></label>
-                <label className="block"><span className={etiqueta}>Centro de costo</span>
+                <label className="block"><span className={etiqueta}>Área que lo fabrica</span>
                   <select className={campo} value={d.centro_costo} onChange={e => ponerLinea(l.id, { centro_costo: e.target.value })}><option value="" disabled>Escoger…</option>{Object.entries(CENTRO_NOMBRE).map(([k, n]) => <option key={k} value={k}>{n}</option>)}</select></label>
               </div>
               <div><span className={etiqueta}>¿Lleva motor?</span>

@@ -9,7 +9,7 @@ import { useAviso } from '../shared/ui'
 import { ArrowLeft, Check, FileDown, Mail, MapPin, Package, Phone, Plus, Trash2, Truck, User, UserPlus, X } from '../shared/iconos'
 import {
   Cargando, Error as Aviso, Selector, botonPrincipal, botonSecundario, campo, etiqueta, fechaCorta, formatoEntrada, hoy, leerPesos, mensajeError,
-  pesos, useTerceros,
+  SelectorCentro, pesos, useCentros, useTerceros,
 } from '../contabilidad/comun'
 import { FormTercero } from '../contabilidad/Terceros'
 import {
@@ -26,7 +26,7 @@ import { estadoOF, formatoOF } from '../of/shared/formatters'
 
 // Una cotización. Abierta se edita; aprobada queda congelada y se despacha con una o varias remisiones.
 // Una máquina se cotiza como producto + motor: el precio es estructura + motor, igual que en la OF.
-const lineaVacia = () => ({ clave: crypto.randomUUID(), of_producto_id: null, motor_id: null, conMotor: false, cantidad: '1', precio_lista: null, precio: '', descuento: '', no_operacional: false })
+const lineaVacia = () => ({ clave: crypto.randomUUID(), of_producto_id: null, motor_id: null, conMotor: false, cantidad: '1', precio_lista: null, precio: '', descuento: '', no_operacional: false, centro_costo: '' })
 
 // Número que le tocaría a la próxima cotización. Es probable, no reservado: el definitivo lo pone la base al guardar
 // (si dos asesores cotizan a la vez, el primero que guarda se lo lleva).
@@ -66,6 +66,9 @@ function EditorCotizacion({ id }) {
   const { terceros, cargando: cargandoTerceros, recargar: recargarTerceros } = useTerceros()
   const { precios, cargando: cargandoPrecios, error: errorPrecios } = usePrecios()
   const { productos } = useProductosErp()
+  const { centros, nombreCentro } = useCentros()
+  const [centroSugerido, setCentroSugerido] = useState({}) // producto → centro que se propone
+  useEffect(() => { supabase.rpc('ventas_centros_sugeridos').then(({ data }) => setCentroSugerido(data || {})) }, [])
   const [cot, setCot] = useState(null)
   const [cab, setCab] = useState({ fecha: hoy(), valida_hasta: sumarDias(hoy(), 15), tercero_id: null, nivel_precio: '', notas: '' })
   const [lineas, setLineas] = useState([lineaVacia()])
@@ -94,7 +97,7 @@ function EditorCotizacion({ id }) {
     setCab({ fecha: data.fecha, valida_hasta: data.valida_hasta || '', tercero_id: data.tercero_id, nivel_precio: data.nivel_precio, notas: data.notas || '' })
     setLineas([...data.ventas_cotizacion_lineas].sort((a, b) => a.orden - b.orden).map(l => ({
       clave: l.id, id: l.id, of_producto_id: l.of_producto_id, motor_id: l.motor_id, conMotor: !!l.motor_id, descripcion: l.descripcion, cantidad: textoCantidad(l.cantidad),
-      precio_lista: l.precio_lista == null ? null : Number(l.precio_lista), precio: formatoEntrada(l.precio_unitario), descuento: Number(l.descuento) ? textoCantidad(l.descuento) : '', no_operacional: l.no_operacional,
+      precio_lista: l.precio_lista == null ? null : Number(l.precio_lista), precio: formatoEntrada(l.precio_unitario), descuento: Number(l.descuento) ? textoCantidad(l.descuento) : '', no_operacional: l.no_operacional, centro_costo: l.centro_costo || '',
     })))
     setCambiada(false); setCargando(false)
   }, [id, nueva])
@@ -138,6 +141,7 @@ function EditorCotizacion({ id }) {
   const cambiarProducto = (l, cambio) => {
     const n = { ...l, ...cambio }
     if (!n.conMotor) n.motor_id = null
+    if (n.of_producto_id !== l.of_producto_id) n.centro_costo = '' // otro producto: vuelve al centro propuesto
     const p = enLista(n, nivel)
     cambiarLinea(l.clave, { ...n, precio_lista: p, precio: formatoEntrada(p), no_operacional: !!precioPorProducto[n.of_producto_id]?.no_operacional })
   }
@@ -169,6 +173,7 @@ function EditorCotizacion({ id }) {
     },
   })
 
+  const centroDe = l => l.centro_costo || centroSugerido[l.of_producto_id] || ''
   const subtotal = l => subtotalLinea(leerCantidad(l.cantidad), leerPesos(l.precio), leerCantidad(l.descuento))
   const usadas = lineas.filter(l => l.of_producto_id)
   const total = usadas.reduce((s, l) => s + subtotal(l), 0)
@@ -181,6 +186,7 @@ function EditorCotizacion({ id }) {
     if (leerCantidad(l.cantidad) <= 0) problemas.push(`Producto ${i + 1}: falta la cantidad.`)
     if (l.conMotor && !l.motor_id) problemas.push(`Producto ${i + 1}: escoge el motor o quítalo.`)
     if (leerPesos(l.precio) <= 0) problemas.push(`Producto ${i + 1}: falta el precio.`)
+    if (!centroDe(l)) problemas.push(`Producto ${i + 1}: escoge el centro de costo.`)
     const d = leerCantidad(l.descuento)
     if (d < 0 || d >= 100) problemas.push(`Producto ${i + 1}: el descuento va de 0 a 99.`)
   })
@@ -198,7 +204,7 @@ function EditorCotizacion({ id }) {
       p_id: cot?.id || null, p_datos: { ...cab, tercero_id },
       p_lineas: usadas.map(l => ({
         of_producto_id: l.of_producto_id, motor_id: l.motor_id, descripcion: textoLinea(l), cantidad: leerCantidad(l.cantidad), precio_lista: l.precio_lista,
-        precio_unitario: leerPesos(l.precio), descuento: leerCantidad(l.descuento), no_operacional: l.no_operacional,
+        precio_unitario: leerPesos(l.precio), descuento: leerCantidad(l.descuento), no_operacional: l.no_operacional, centro_costo: centroDe(l),
       })),
     })
     if (error) throw error
@@ -232,6 +238,8 @@ function EditorCotizacion({ id }) {
   const distintas = productos.length > 0 && !cambiada ? diferenciasConOF(lineasOF, orden) : []
   const alAprobar = async () => {
     if (!productos.length || cargandoPrecios || cargandoTerceros) { setError('Espera un momento: todavía se están cargando los productos.'); return }
+    const sinCentro = lineas.filter(l => !l.centro_costo)
+    if (sinCentro.length) { setError(`Falta el centro de costo de: ${sinCentro.map(l => l.descripcion).join(', ')}. Escógelo y guarda antes de aprobar.`); return }
     // Se mira otra vez la OF: la planta pudo registrar algo desde que se abrió la pantalla
     await accion(async () => {
       await cargar()
@@ -360,11 +368,13 @@ function EditorCotizacion({ id }) {
                             <button type="button" aria-label={`Quitar producto ${i + 1}`} className="p-3 sm:px-2 -mr-3 sm:mr-0 text-gray-400 hover:text-feisen-rojo" onClick={() => editar(() => setLineas(ls => ls.length > 1 ? ls.filter(x => x.clave !== l.clave) : [lineaVacia()]))}><Trash2 size={16} /></button>
                           </div>
                         </div>
+                        {l.of_producto_id && <label className="block sm:max-w-[240px]"><span className={etiqueta}>Centro de costo</span>
+                          <SelectorCentro centros={centros} valor={centroDe(l)} onCambiar={v => cambiarLinea(l.clave, { centro_costo: v })} /></label>}
                       </div>
                     ) : (
                       <div className="flex-1 min-w-0 flex flex-wrap sm:flex-nowrap justify-between gap-x-4 gap-y-1">
                         <div className="min-w-0"><p className="text-sm font-medium text-feisen-texto">{l.descripcion}</p>
-                          <p className="text-xs text-feisen-texto-2 tabular-nums">{l.cantidad} × {pesos(leerPesos(l.precio))}{l.descuento ? ` − ${l.descuento} %` : ''}</p>
+                          <p className="text-xs text-feisen-texto-2 tabular-nums">{l.cantidad} × {pesos(leerPesos(l.precio))}{l.descuento ? ` − ${l.descuento} %` : ''}{l.centro_costo && ` · ${nombreCentro(l.centro_costo)}`}</p>
                           {aprobada && <p className={`text-xs ${falta(l) > 0 && !cerrada ? 'text-amber-700' : 'text-feisen-texto-2'}`}>{falta(l) <= 0 ? 'Despachado completo' : cerrada ? `Salieron ${textoCantidad(despachado[l.id] || 0)} de ${l.cantidad}; lo demás se cerró` : `Faltan por despachar ${textoCantidad(falta(l))} de ${l.cantidad}`}</p>}</div>
                         <span className="ml-auto shrink-0 whitespace-nowrap text-sm font-semibold tabular-nums text-feisen-texto">{pesos(subtotal(l))}</span>
                       </div>)}

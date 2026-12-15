@@ -7,8 +7,8 @@ import Modal from '../shared/Modal'
 import { useAviso } from '../shared/ui'
 import { ArrowLeft, Plus, Trash2, UserPlus } from '../shared/iconos'
 import {
-  Cargando, Error, EstadoComprobante, Selector, botonPrincipal, botonSecundario, campo, etiqueta, fechaCorta, hoy,
-  formatoEntrada, leerPesos, mensajeError, numeroComprobante, pesos, textoCuenta, textoTercero, useCuentas, usePermisoConta, useTerceros,
+  Cargando, Error, EstadoComprobante, Selector, SelectorCentro, botonPrincipal, botonSecundario, campo, etiqueta, fechaCorta, hoy,
+  formatoEntrada, leerPesos, mensajeError, numeroComprobante, pesos, textoCuenta, textoTercero, useCentros, useCuentas, usePermisoConta, useTerceros,
 } from './comun'
 import Historial from './Historial'
 import { FormTercero } from './Terceros'
@@ -17,7 +17,7 @@ import { DetalleRemision } from '../ventas/Remisiones'
 // Un comprobante: se arma en borrador (se puede guardar a medias), y al contabilizarlo la base
 // revisa partida doble, terceros obligatorios, cuentas resumen y mes cerrado, y le da el número.
 // Contabilizado ya no se edita: se anula con un motivo y se hace otro.
-const lineaVacia = () => ({ clave: crypto.randomUUID(), cuenta_id: null, tercero_id: null, detalle: '', debito: '', credito: '' })
+const lineaVacia = () => ({ clave: crypto.randomUUID(), cuenta_id: null, tercero_id: null, centro_costo: '', detalle: '', debito: '', credito: '' })
 
 export default function Comprobante() {
   const { id } = useParams()
@@ -26,6 +26,7 @@ export default function Comprobante() {
   const [aviso, avisar] = useAviso()
   const { registra } = usePermisoConta()
   const { cuentas } = useCuentas()
+  const { centros, nombreCentro } = useCentros()
   const { terceros, recargar: recargarTerceros } = useTerceros()
   const [tipos, setTipos] = useState([])
   const [cab, setCab] = useState({ tipo: 'NC', fecha: hoy(), concepto: '', tercero_id: null })
@@ -49,7 +50,7 @@ export default function Comprobante() {
     setComp(data)
     setCab({ tipo: data.tipo, fecha: data.fecha, concepto: data.concepto, tercero_id: data.tercero_id })
     const ls = [...(data.conta_lineas || [])].sort((a, b) => a.orden - b.orden)
-      .map(l => ({ clave: l.id, cuenta_id: l.cuenta_id, tercero_id: l.tercero_id, detalle: l.detalle || '', debito: formatoEntrada(l.debito), credito: formatoEntrada(l.credito) }))
+      .map(l => ({ clave: l.id, cuenta_id: l.cuenta_id, tercero_id: l.tercero_id, centro_costo: l.centro_costo || '', detalle: l.detalle || '', debito: formatoEntrada(l.debito), credito: formatoEntrada(l.credito) }))
     setLineas(ls.length ? ls : [lineaVacia(), lineaVacia()])
     setCargando(false)
   }, [id, nuevo])
@@ -83,6 +84,7 @@ export default function Comprobante() {
     if (!l.cuenta_id) problemas.push(`Línea ${i + 1}: falta la cuenta.`)
     if (!!leerPesos(l.debito) === !!leerPesos(l.credito)) problemas.push(`Línea ${i + 1}: lleva valor en débito o en crédito, no en los dos ni en ninguno.`)
     if (c?.exige_tercero && !l.tercero_id) problemas.push(`Línea ${i + 1}: la cuenta ${c.codigo} pide tercero.`)
+    if (c?.exige_centro && !l.centro_costo) problemas.push(`Línea ${i + 1}: la cuenta ${c.codigo} pide centro de costo.`)
   })
   if (usadas.length < 2) problemas.push('Hacen falta al menos dos líneas.')
   if (diferencia !== 0) problemas.push(`No cuadra: la diferencia es ${pesos(diferencia)}.`)
@@ -93,6 +95,7 @@ export default function Comprobante() {
     const n = { ...l, [k]: v }
     if (k === 'debito' && v) n.credito = ''
     if (k === 'credito' && v) n.debito = ''
+    if (k === 'cuenta_id' && !cuentaPorId[v]?.exige_centro) n.centro_costo = ''
     // al elegir una cuenta que pide tercero, se propone el tercero del encabezado
     if (k === 'cuenta_id' && v && !n.tercero_id && cab.tercero_id && cuentaPorId[v]?.exige_tercero) n.tercero_id = cab.tercero_id
     return n
@@ -122,7 +125,7 @@ export default function Comprobante() {
     const { error: eBorrar } = await supabase.from('conta_lineas').delete().eq('comprobante_id', compId)
     if (eBorrar) throw eBorrar
     const filas = usadas.filter(l => l.cuenta_id).map((l, i) => ({
-      comprobante_id: compId, orden: i, cuenta_id: l.cuenta_id, tercero_id: l.tercero_id, detalle: l.detalle.trim() || null,
+      comprobante_id: compId, orden: i, cuenta_id: l.cuenta_id, tercero_id: l.tercero_id, centro_costo: l.centro_costo || null, detalle: l.detalle.trim() || null,
       debito: leerPesos(l.debito), credito: leerPesos(l.credito),
     })).filter(l => (l.debito > 0) !== (l.credito > 0))
     if (filas.length) {
@@ -237,7 +240,10 @@ export default function Comprobante() {
               <li key={l.clave} className="px-4 py-3 grid gap-2 lg:grid-cols-[minmax(0,2.2fr)_minmax(0,1.6fr)_minmax(0,1.4fr)_140px_140px_36px] lg:items-start">
                 {editable ? (
                   <>
-                    <Selector opciones={opcionesCuenta} valor={l.cuenta_id} onCambiar={v => cambiarLinea(i, 'cuenta_id', v)} placeholder="Cuenta: código o nombre" />
+                    <div className="space-y-2 min-w-0">
+                      <Selector opciones={opcionesCuenta} valor={l.cuenta_id} onCambiar={v => cambiarLinea(i, 'cuenta_id', v)} placeholder="Cuenta: código o nombre" />
+                      {(c?.exige_centro || l.centro_costo) && <SelectorCentro centros={centros} valor={l.centro_costo} onCambiar={v => cambiarLinea(i, 'centro_costo', v)} />}
+                    </div>
                     <div className="flex gap-1">
                       <Selector opciones={opcionesTercero} valor={l.tercero_id} onCambiar={v => cambiarLinea(i, 'tercero_id', v)}
                         placeholder={c?.exige_tercero ? 'Tercero (obligatorio)' : 'Tercero'} invalido={faltaTercero} vacio="No existe: créalo con el botón de al lado" />
@@ -255,7 +261,7 @@ export default function Comprobante() {
                   </>
                 ) : (
                   <>
-                    <span className="text-sm text-feisen-texto">{textoCuenta(c)}</span>
+                    <span className="text-sm text-feisen-texto">{textoCuenta(c)}{l.centro_costo && <span className="block text-xs text-feisen-texto-2">{nombreCentro(l.centro_costo)}</span>}</span>
                     <span className="text-sm text-feisen-texto-2">{terceroPorId[l.tercero_id]?.nombre || ''}</span>
                     <span className="text-sm text-feisen-texto-2">{l.detalle}</span>
                     <span className="text-sm text-right tabular-nums text-feisen-texto">{leerPesos(l.debito) ? pesos(leerPesos(l.debito)) : ''}</span>

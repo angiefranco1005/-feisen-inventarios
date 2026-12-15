@@ -81,6 +81,7 @@ import ComprobanteConta         from './components/contabilidad/Comprobante'
 import PlanCuentas              from './components/contabilidad/PlanCuentas'
 import TercerosConta            from './components/contabilidad/Terceros'
 import AuxiliarConta            from './components/contabilidad/Auxiliar'
+import VentasCentro             from './components/contabilidad/VentasCentro'
 import BalancePrueba            from './components/contabilidad/BalancePrueba'
 import CierreMes                from './components/contabilidad/CierreMes'
 import RecibosCaja              from './components/contabilidad/Recibos'
@@ -154,7 +155,7 @@ function AppRoutes() {
     '/rrhh/desempeno': <Desempeno />, '/rrhh/desempeno/plan-jefes': <PlanJefes />, '/rrhh/desempeno/:cicloId': <CicloDesempeno />, '/rrhh/desempeno/:cicloId/:evalId': <EvaluacionPersona />, '/rrhh/dotacion': <EntregasDotacion />,
     '/finanzas/posicion': <PosicionFinanzas />, '/finanzas/flujo': <FlujoCaja />, '/finanzas/eeff': <Eeff />, '/finanzas/impuestos': <Impuestos />,
     '/contabilidad/comprobantes': <ComprobantesConta />, '/contabilidad/comprobantes/:id': <ComprobanteConta />, '/contabilidad/plan': <PlanCuentas />,
-    '/contabilidad/terceros': <TercerosConta />, '/contabilidad/auxiliar': <AuxiliarConta />, '/contabilidad/balance': <BalancePrueba />, '/contabilidad/cierre': <CierreMes />,
+    '/contabilidad/terceros': <TercerosConta />, '/contabilidad/auxiliar': <AuxiliarConta />, '/contabilidad/balance': <BalancePrueba />, '/contabilidad/ventas-centro': <VentasCentro />, '/contabilidad/cierre': <CierreMes />,
     '/contabilidad/recibos': <RecibosCaja />, '/contabilidad/cartera': <CarteraClientes />,
     '/contabilidad/compras': <ComprasConta />, '/contabilidad/pagos': <PagosProveedores />, '/contabilidad/por-pagar': <PorPagar />,
     '/ventas/cotizaciones': <Cotizaciones />, '/ventas/cotizaciones/:id': <Cotizacion />, '/contabilidad/remisiones': <Remisiones />, '/ventas/precios': <ListaPrecios />,

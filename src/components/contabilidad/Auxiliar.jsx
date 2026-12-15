@@ -5,7 +5,7 @@ import { fetchAllPages } from '../../utils/fetchAllPages'
 import { EncabezadoPagina } from '../shared/ui'
 import {
   Cargando, Error, Selector, campo, etiqueta, fechaCorta, hoy, mensajeError, numeroComprobante, pesos,
-  primerDiaMes, textoCuenta, textoTercero, ultimoDiaMes, useCuentas, useTerceros,
+  primerDiaMes, textoCuenta, textoTercero, ultimoDiaMes, useCentros, useCuentas, useTerceros,
 } from './comun'
 
 // Libro auxiliar: los movimientos de una cuenta (con sus subcuentas) y/o de un tercero en un
@@ -14,6 +14,7 @@ import {
 export default function Auxiliar() {
   const [params, setParams] = useSearchParams()
   const { cuentas } = useCuentas()
+  const { nombreCentro } = useCentros()
   const { terceros } = useTerceros()
   const cuentaId = params.get('cuenta') || null
   const terceroId = params.get('tercero') || null
@@ -39,7 +40,7 @@ export default function Auxiliar() {
       const ids = cuentaId ? cuentas.filter(c => c.codigo.startsWith(cuentaPorId[cuentaId]?.codigo ?? '~')).map(c => c.id) : null
       const { data, error } = await fetchAllPages((d, h) => {
         let q = supabase.from('conta_lineas')
-          .select('id, cuenta_id, tercero_id, detalle, debito, credito, orden, comp:conta_comprobantes!inner(id, tipo, numero, fecha, concepto, estado)')
+          .select('id, cuenta_id, tercero_id, centro_costo, detalle, debito, credito, orden, comp:conta_comprobantes!inner(id, tipo, numero, fecha, concepto, estado)')
           .eq('comp.estado', 'contabilizado').lte('comp.fecha', hasta)
         if (ids) q = q.in('cuenta_id', ids)
         if (terceroId) q = q.eq('tercero_id', terceroId)
@@ -115,7 +116,7 @@ export default function Auxiliar() {
                       <td className="px-2 py-2 whitespace-nowrap"><Link to={`/contabilidad/comprobantes/${l.comp.id}`} className="text-feisen-azul font-medium">{numeroComprobante(l.comp)}</Link></td>
                       {variasCuentas && <td className="px-2 py-2 text-feisen-texto-2 whitespace-nowrap">{cuentaPorId[l.cuenta_id]?.codigo}</td>}
                       {!terceroId && <td className="px-2 py-2 text-feisen-texto-2 max-w-[180px] truncate">{terceroPorId[l.tercero_id]?.nombre || ''}</td>}
-                      <td className="px-2 py-2 text-feisen-texto max-w-[260px] truncate">{l.detalle || l.comp.concepto}</td>
+                      <td className="px-2 py-2 text-feisen-texto max-w-[260px] truncate">{l.detalle || l.comp.concepto}{l.centro_costo && <span className="block text-xs text-feisen-texto-2">{nombreCentro(l.centro_costo)}</span>}</td>
                       <td className="px-2 py-2 text-right tabular-nums">{Number(l.debito) ? pesos(l.debito) : ''}</td>
                       <td className="px-2 py-2 text-right tabular-nums">{Number(l.credito) ? pesos(l.credito) : ''}</td>
                       <td className="px-4 py-2 text-right tabular-nums font-medium text-feisen-texto">{pesos(l.saldo)}</td>

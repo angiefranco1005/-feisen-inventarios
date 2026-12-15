@@ -91,6 +91,23 @@ export function useTerceros() {
   return { terceros, cargando, error, recargar: cargar }
 }
 
+// Centros de costo de FC (los cinco de Odoo). No es el centro de la OF, que es el área que fabrica.
+export function useCentros() {
+  const [centros, setCentros] = useState([])
+  useEffect(() => { supabase.from('conta_centros_costo').select('*').order('orden').then(({ data }) => setCentros(data || [])) }, [])
+  const nombreCentro = useCallback(codigo => centros.find(c => c.codigo === codigo)?.nombre || codigo || '', [centros])
+  return { centros, nombreCentro }
+}
+
+export function SelectorCentro({ centros, valor, onCambiar, className = '' }) {
+  return (
+    <select aria-label="Centro de costo" className={`${campo} ${valor ? '' : '!border-amber-500'} ${className}`} value={valor || ''} onChange={e => onCambiar(e.target.value)}>
+      <option value="" disabled>Escoger centro…</option>
+      {centros.filter(c => c.activo || c.codigo === valor).map(c => <option key={c.codigo} value={c.codigo}>{c.nombre}</option>)}
+    </select>
+  )
+}
+
 export const textoCuenta = c => c ? `${c.codigo} · ${c.nombre}` : ''
 export const textoTercero = t => t ? `${t.nombre}${t.numero_documento ? ` · ${t.numero_documento}` : ''}` : ''
 

@@ -91,6 +91,7 @@ const NAV_ADMIN = [
   { to: '/contabilidad/plan',                 icon: ListTree,      label: 'Plan de cuentas',      modulo: 'Contabilidad', seccion: 'Contabilidad' },
   { to: '/contabilidad/terceros',             icon: UsersThree,    label: 'Terceros',             modulo: 'Contabilidad', seccion: 'Contabilidad' },
   { to: '/contabilidad/cierre',               icon: Lock,          label: 'Cierre de mes',        modulo: 'Contabilidad', seccion: 'Contabilidad' },
+  { to: '/contabilidad/ventas-centro',        icon: ChartLine,     label: 'Ventas por centro',    modulo: 'Contabilidad', seccion: 'Reportes' },
   { to: '/contabilidad/balance',              icon: Scale,         label: 'Balance de prueba',    modulo: 'Contabilidad', seccion: 'Reportes' },
   { to: '/contabilidad/auxiliar',             icon: BookOpen,      label: 'Libro auxiliar',       modulo: 'Contabilidad', seccion: 'Reportes' },
   { to: '/innovacion',                       icon: Lightbulb,     label: 'Proyectos',          modulo: 'Innovación' },

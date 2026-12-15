@@ -6,7 +6,7 @@ import { coincideBusqueda } from '../../utils/busqueda'
 import { fetchAllPages } from '../../utils/fetchAllPages'
 import { EncabezadoPagina, PanelLateral, useAtajoBuscar, useAviso } from '../shared/ui'
 import { ChevronRight, FileDown } from '../shared/iconos'
-import { Buscador, Cargando, Chip, Error as Aviso, botonPrincipal, botonSecundario, etiqueta, fechaCorta, hoy, mensajeError, pesos } from '../contabilidad/comun'
+import { Buscador, Cargando, Chip, Error as Aviso, botonPrincipal, botonSecundario, etiqueta, fechaCorta, hoy, mensajeError, pesos, useCentros } from '../contabilidad/comun'
 import { Etiqueta, numeroCT, numeroRC, numeroRM, textoCantidad, usePermisoVentas } from './comun'
 import Historial from '../contabilidad/Historial'
 import ModalMotivo from './ModalMotivo'
@@ -91,6 +91,7 @@ export default function Remisiones() {
 export function DetalleRemision({ id, onCerrar, onAnulada }) {
   const { anulaRemision, registra } = usePermisoVentas()
   const { puedeRuta } = useAuth()
+  const { nombreCentro } = useCentros()
   const [r, setR] = useState(null)
   const [error, setError] = useState('')
   const [anulando, setAnulando] = useState(false)
@@ -124,7 +125,7 @@ export function DetalleRemision({ id, onCerrar, onAnulada }) {
           <ul className="divide-y divide-feisen-borde-suave border-y border-feisen-borde-suave text-sm">
             {[...r.ventas_remision_lineas].sort((a, b) => a.orden - b.orden).map(l => (
               <li key={l.id} className="py-2 flex justify-between gap-3"><div className="min-w-0"><p className="text-feisen-texto">{l.descripcion}</p>
-                <p className="text-xs text-feisen-texto-2 tabular-nums">{textoCantidad(l.cantidad)} × {pesos(l.precio_unitario)}{Number(l.descuento) ? ` − ${textoCantidad(l.descuento)} %` : ''}</p></div>
+                <p className="text-xs text-feisen-texto-2 tabular-nums">{textoCantidad(l.cantidad)} × {pesos(l.precio_unitario)}{Number(l.descuento) ? ` − ${textoCantidad(l.descuento)} %` : ''}{l.centro_costo && ` · ${nombreCentro(l.centro_costo)}`}</p></div>
                 <span className="tabular-nums shrink-0">{pesos(l.subtotal)}</span></li>))}
           </ul>
           <div className="flex justify-between py-2 text-sm font-semibold tabular-nums"><span>Total</span><span>{pesos(r.total)}</span></div>
