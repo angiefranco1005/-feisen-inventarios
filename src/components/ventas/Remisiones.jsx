@@ -1,28 +1,24 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { supabase } from '../../lib/supabase'
 import { useAuth } from '../../contexts/AuthContext'
-import { coincideBusqueda } from '../../utils/busqueda'
 import { fetchAllPages } from '../../utils/fetchAllPages'
-import { PanelLateral, useAtajoBuscar, useAviso } from '../shared/ui'
+import { PanelLateral, useAviso } from '../shared/ui'
 import { FileDown } from '../shared/iconos'
-import { Cargando, Error as Aviso, botonPrincipal, botonSecundario, etiqueta, fechaCorta, hoy, mensajeError, nombreMes, pesos, useCentros } from '../contabilidad/comun'
-import { Etiqueta, numeroCT, numeroRC, numeroRM, textoCantidad, usePermisoVentas } from './comun'
+import { Cargando, Error as Aviso, botonPrincipal, botonSecundario, etiqueta, fechaCorta, hoy, mensajeError, pesos, useCentros } from '../contabilidad/comun'
+import { Etiqueta, sumar, numeroCT, numeroRC, numeroRM, textoCantidad, usePermisoVentas } from './comun'
+import ListaFina from '../contabilidad/ListaFina'
 import Historial from '../contabilidad/Historial'
 import ModalMotivo from './ModalMotivo'
 import { descargarRemision } from './descargarPDF'
 
 // ¿Qué se ha despachado y qué falta por pagar? Las remisiones se hacen desde la cotización aprobada.
-const PASO = 100
 const FILTROS = [
   ['pendientes', 'Por cobrar', r => r.estado === 'contabilizada' && r.saldo > 0],
   ['vencidas', 'Vencidas', r => r.estado === 'contabilizada' && r.saldo > 0 && r.vence < hoy()],
   ['pagadas', 'Pagadas', r => r.estado === 'contabilizada' && r.saldo <= 0],
   ['anuladas', 'Anuladas', r => r.estado === 'anulada'],
 ]
-// «15 dic»; el año solo si no es el actual
-const fechaBreve = iso => new Date(`${iso}T12:00:00`).toLocaleDateString('es-CO', { day: 'numeric', month: 'short', ...(iso.slice(0, 4) !== hoy().slice(0, 4) && { year: 'numeric' }) }).replace(/ de /g, ' ').replace('.', '')
-const COLUMNAS = 'sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_minmax(0,2.4fr)_minmax(0,1.3fr)_minmax(0,1.3fr)]'
 
 export function EstadoPago({ estado, saldo, vence }) {
   if (estado === 'anulada') return <Etiqueta tono="rojo">Anulada</Etiqueta>
@@ -33,15 +29,9 @@ export function EstadoPago({ estado, saldo, vence }) {
 export default function Remisiones() {
   const [params, setParams] = useSearchParams()
   const [aviso, avisar] = useAviso()
-  const buscarRef = useRef(null)
-  useAtajoBuscar(buscarRef)
   const [filas, setFilas] = useState([])
   const [cargando, setCargando] = useState(true)
   const [error, setError] = useState('')
-  const [busqueda, setBusqueda] = useState('')
-  const [filtro, setFiltro] = useState(null)
-  const [mes, setMes] = useState('') // AAAA-MM; vacío = todas las fechas
-  const [limite, setLimite] = useState(PASO)
 
   const cargar = useCallback(async () => {
     const [r, s] = await Promise.all([
@@ -54,64 +44,22 @@ export default function Remisiones() {
     setCargando(false)
   }, [])
   useEffect(() => { cargar() }, [cargar])
-  useEffect(() => { setLimite(PASO) }, [busqueda, filtro, mes])
 
-  const meses = useMemo(() => [...new Set(filas.map(r => r.fecha.slice(0, 7)))].sort().reverse(), [filas])
-  // Lo que cumple la búsqueda y el mes; las pestañas de estado cuentan sobre esto
-  const base = useMemo(() => filas.filter(r => r.fecha.startsWith(mes)
-    && coincideBusqueda(`${numeroRM(r.numero)} RM-${r.fecha.slice(0, 4)}-${String(r.numero).padStart(5, '0')} ${r.cliente?.nombre || ''} ${numeroCT(r.cotizacion?.numero)}`, busqueda)), [filas, mes, busqueda])
-  const lista = useMemo(() => base.filter(FILTROS.find(f => f[0] === filtro)?.[2] || (() => true)), [base, filtro])
-  const vivas = lista.filter(r => r.estado === 'contabilizada') // las anuladas no suman
-  const suma = k => vivas.reduce((t, r) => t + Number(r[k]), 0)
   const abrir = id => setParams(id ? { ver: id } : {}, { replace: true })
 
   return (
     <div className="space-y-4">
-      <p className="text-xs text-gray-400">Contabilidad › Clientes</p>
-      <Aviso mensaje={error} />
-      {cargando ? <Cargando /> : (
-        <div className="bg-white border border-feisen-borde rounded-xl overflow-hidden">
-          <div className="px-4 sm:px-6 pt-5 flex flex-wrap items-end justify-between gap-x-6 gap-y-3">
-            <div>
-              <h1 className="text-xl font-normal tracking-tight text-feisen-texto">Remisiones</h1>
-              <p className="text-xs text-feisen-texto-2 tabular-nums">{lista.length} {lista.length === 1 ? 'documento' : 'documentos'} · <span className="whitespace-nowrap">{pesos(suma('total'))}</span> · <span className="whitespace-nowrap">por cobrar {pesos(suma('saldo'))}</span></p>
-            </div>
-            <div className="flex items-center gap-4 sm:gap-5 w-full sm:w-auto">
-              <input ref={buscarRef} type="search" aria-label="Buscar remisión" placeholder="Número o cliente" value={busqueda} onChange={e => setBusqueda(e.target.value)}
-                className="flex-1 min-w-0 sm:w-52 min-h-[44px] sm:min-h-0 sm:py-1.5 text-base sm:!text-[13px] bg-transparent border-0 border-b border-feisen-borde rounded-none placeholder:text-gray-400 focus:outline-none focus:border-feisen-azul" />
-              <select aria-label="Fecha" value={mes} onChange={e => setMes(e.target.value)} className="min-h-[44px] sm:min-h-0 sm:py-1.5 sm:!text-[13px] bg-transparent border-0 text-feisen-texto-2 cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-feisen-azul-suave rounded">
-                <option value="">Todas las fechas</option>
-                {meses.map(m => <option key={m} value={m}>{nombreMes(m).replace(/^./, c => c.toUpperCase()).replace(' de ', ' ')}</option>)}
-              </select>
-            </div>
-          </div>
-          <div role="group" aria-label="Estado" className="px-4 sm:px-6 pt-2 sm:pt-4 flex gap-5 sm:gap-6 overflow-x-auto overflow-y-hidden [scrollbar-width:none] [&::-webkit-scrollbar]:hidden border-b border-feisen-borde-suave">
-            {[[null, 'Todas', () => true], ...FILTROS].map(([k, n, cumple]) => (
-              <button key={n} type="button" aria-pressed={filtro === k} onClick={() => setFiltro(k)}
-                className={`shrink-0 min-h-[44px] sm:min-h-0 sm:pb-2.5 text-[13px] border-b-2 ${filtro === k ? 'border-feisen-azul text-feisen-azul' : 'border-transparent text-feisen-texto-2 hover:text-feisen-texto'}`}>
-                {n} <span className="ml-0.5 text-gray-400 tabular-nums">{base.filter(cumple).length}</span></button>))}
-          </div>
-          {lista.length === 0
-            ? <p className="px-5 py-14 text-center text-sm text-feisen-texto-2">{filas.length ? 'Ninguna remisión coincide con lo que filtraste.' : <>Todavía no hay remisiones. Abre una <Link className="text-feisen-azul" to="/ventas/cotizaciones">cotización</Link> aprobada y usa «Hacer remisión».</>}</p>
-            : <>
-              <div aria-hidden="true" className={`hidden sm:grid ${COLUMNAS} gap-4 px-6 pt-4 pb-2.5 text-[11px] text-feisen-texto-2`}><span>Documento</span><span>Fecha</span><span>Cliente</span><span className="text-right">Valor</span><span className="text-right">Por cobrar</span></div>
-              <ul className="divide-y divide-feisen-borde-suave sm:border-t border-feisen-borde-suave">{lista.slice(0, limite).map(r => {
-                const anulada = r.estado === 'anulada', debe = !anulada && r.saldo > 0, vencida = debe && r.vence < hoy()
-                // Celular: cliente y valor arriba; documento, fecha y saldo abajo. Computador: las cinco columnas.
-                return (
-                  <li key={r.id}><button type="button" onClick={() => abrir(r.id)}
-                    className={`w-full text-left grid grid-cols-[auto_minmax(0,1fr)_auto] ${COLUMNAS} gap-x-2 sm:gap-x-4 gap-y-0.5 items-baseline px-4 sm:px-6 py-3 text-[13px] hover:bg-feisen-fondo ${anulada ? 'text-gray-400' : 'text-feisen-texto'}`}>
-                    <span className={`order-3 sm:order-none text-xs sm:text-[13px] tabular-nums ${anulada ? '' : 'text-feisen-azul'}`}>{numeroRM(r.numero)}</span>
-                    <span className={`order-4 sm:order-none text-xs sm:text-[13px] ${anulada ? '' : 'text-feisen-texto-2'}`}>{fechaBreve(r.fecha)}</span>
-                    <span className="order-1 sm:order-none col-span-2 sm:col-span-1 truncate" title={r.cliente?.nombre}>{r.cliente?.nombre || '—'}</span>
-                    <span className="order-2 sm:order-none text-right tabular-nums whitespace-nowrap">{pesos(r.total)}</span>
-                    <span className={`order-5 sm:order-none text-right text-xs sm:text-[13px] tabular-nums whitespace-nowrap ${vencida ? 'text-feisen-rojo' : debe ? '' : 'text-gray-400'}`}>
-                      {debe ? <><span className="sm:hidden">{vencida ? 'Vencida ' : 'Debe '}</span>{pesos(r.saldo)}</> : anulada ? 'Anulada' : 'Pagada'}</span>
-                  </button></li>)
-              })}</ul></>}
-          {lista.length > limite && <button type="button" className="w-full py-3 text-[13px] text-feisen-azul border-t border-feisen-borde-suave" onClick={() => setLimite(l => l + PASO)}>Ver más ({lista.length - limite})</button>}
-        </div>
-      )}
+      <ListaFina modulo="Contabilidad › Clientes" titulo="Remisiones" filas={filas} cargando={cargando} error={error} filtros={FILTROS} placeholder="Número o cliente"
+        buscarEn={r => `${numeroRM(r.numero)} RM-${r.fecha.slice(0, 4)}-${String(r.numero).padStart(5, '0')} ${r.cliente?.nombre || ''} ${numeroCT(r.cotizacion?.numero)}`}
+        columnas={{ persona: 'Cliente', ultima: 'Por cobrar' }} abrir={r => abrir(r.id)}
+        resumen={l => { const vivas = l.filter(r => r.estado === 'contabilizada'); return [pesos(sumar(vivas, 'total')), `por cobrar ${pesos(sumar(vivas, 'saldo'))}`] }}
+        fila={r => {
+          const anulada = r.estado === 'anulada', vencida = r.vence < hoy()
+          return { numero: numeroRM(r.numero), persona: r.cliente?.nombre, valor: r.total, apagada: anulada,
+            ultima: anulada ? { texto: 'Anulada' } : r.saldo > 0 ? { texto: pesos(r.saldo), movil: vencida ? 'Vencida' : 'Debe', tono: vencida && 'rojo' } : { texto: 'Pagada', tono: 'gris' } }
+        }}
+        sinCoincidencias="Ninguna remisión coincide con lo que filtraste."
+        vacio={<>Todavía no hay remisiones. Abre una <Link className="text-feisen-azul" to="/ventas/cotizaciones">cotización</Link> aprobada y usa «Hacer remisión».</>} />
       {params.get('ver') && <DetalleRemision key={params.get('ver')} id={params.get('ver')} onCerrar={() => abrir(null)} onAnulada={async () => { await cargar(); abrir(null); avisar('Remisión anulada') }} />}
       {aviso}
     </div>

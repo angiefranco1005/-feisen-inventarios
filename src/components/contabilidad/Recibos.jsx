@@ -1,18 +1,17 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { supabase } from '../../lib/supabase'
-import { coincideBusqueda } from '../../utils/busqueda'
 import { fetchAllPages } from '../../utils/fetchAllPages'
-import { EncabezadoPagina, PanelLateral, useAtajoBuscar, useAviso } from '../shared/ui'
-import { ChevronRight, Plus } from '../shared/iconos'
-import { Buscador, Cargando, Chip, Error as Aviso, botonPrincipal, botonSecundario, etiqueta, fechaCorta, mensajeError, pesos, textoCuenta, usePermisoConta, useTerceros } from './comun'
+import { PanelLateral, useAviso } from '../shared/ui'
+import { Plus } from '../shared/iconos'
+import { botonPrincipal, botonSecundario, etiqueta, fechaCorta, mensajeError, pesos, textoCuenta, usePermisoConta, useTerceros } from './comun'
+import ListaFina, { botonFino } from './ListaFina'
 import Historial from './Historial'
-import { Etiqueta, numeroRC, numeroRM } from '../ventas/comun'
+import { sumar, numeroRC, numeroRM } from '../ventas/comun'
 import ModalMotivo from '../ventas/ModalMotivo'
 import FormRecibo from './FormRecibo'
 
 // ¿Qué han pagado los clientes? Lo que no se aplicó a una remisión queda como saldo a favor.
-const PASO = 100
 const FILTROS = [
   ['favor', 'Con saldo a favor', r => r.estado === 'contabilizado' && r.disponible > 0],
   ['anulados', 'Anulados', r => r.estado === 'anulado'],
@@ -23,14 +22,9 @@ export default function Recibos() {
   const { terceros, recargar } = useTerceros()
   const [params, setParams] = useSearchParams()
   const [aviso, avisar] = useAviso()
-  const buscarRef = useRef(null)
-  useAtajoBuscar(buscarRef)
   const [filas, setFilas] = useState([])
   const [cargando, setCargando] = useState(true)
   const [error, setError] = useState('')
-  const [busqueda, setBusqueda] = useState('')
-  const [filtro, setFiltro] = useState(null)
-  const [limite, setLimite] = useState(PASO)
   const [nuevo, setNuevo] = useState(false)
   const [aplicando, setAplicando] = useState(null)
   const [anulando, setAnulando] = useState(null)
@@ -44,39 +38,21 @@ export default function Recibos() {
     setCargando(false)
   }, [])
   useEffect(() => { cargar() }, [cargar])
-  useEffect(() => { setLimite(PASO) }, [busqueda, filtro])
 
-  const lista = useMemo(() => {
-    const cumple = FILTROS.find(f => f[0] === filtro)?.[2] || (() => true)
-    return filas.filter(r => cumple(r) && coincideBusqueda(`${numeroRC(r.numero)} ${r.numero} ${r.cliente?.nombre || ''} ${r.notas || ''}`, busqueda))
-  }, [filas, filtro, busqueda])
   const r = filas.find(x => x.id === params.get('ver'))
   const abrir = id => setParams(id ? { ver: id } : {}, { replace: true })
 
   return (
     <div className="space-y-4">
-      <EncabezadoPagina modulo="Contabilidad › Clientes" titulo="Recibos de caja" subtitulo="Los pagos de los clientes y a qué remisiones se aplicaron.">
-        {registra && <button type="button" className={botonPrincipal} onClick={() => setNuevo(true)}><Plus size={16} /> Nuevo recibo</button>}
-      </EncabezadoPagina>
-      <Aviso mensaje={error} />
-      <Buscador refInput={buscarRef} valor={busqueda} onCambiar={setBusqueda} placeholder="Buscar por número, cliente o nota  ( / )" />
-      <div className="flex flex-wrap gap-2">
-        <Chip activo={!filtro} onClick={() => setFiltro(null)}>Todos · {filas.length}</Chip>
-        {FILTROS.map(([k, n, cumple]) => <Chip key={k} activo={filtro === k} onClick={() => setFiltro(filtro === k ? null : k)}>{n} · {filas.filter(cumple).length}</Chip>)}
-      </div>
-      {cargando ? <Cargando /> : (
-        <div className="bg-white border border-feisen-borde rounded-xl overflow-hidden">
-          {lista.length === 0 ? <p className="px-5 py-12 text-center text-sm text-feisen-texto-2">{filas.length ? 'Ningún recibo coincide con el filtro.' : 'Todavía no hay recibos. Cuando un cliente pague, regístralo con «Nuevo recibo» y baja lo que debe.'}</p>
-            : <ul className="divide-y divide-feisen-borde-suave">{lista.slice(0, limite).map(x => (
-              <li key={x.id}><button type="button" onClick={() => abrir(x.id)} className="w-full text-left flex items-center gap-3 px-4 py-3 hover:bg-feisen-fondo">
-                <div className="flex-1 min-w-0"><p className="text-sm font-medium text-feisen-texto truncate">{x.cliente?.nombre || '—'}</p><p className="text-xs text-feisen-texto-2 truncate">{numeroRC(x.numero)} · {fechaCorta(x.fecha)} · {x.cuenta?.nombre}</p></div>
-                <div className="flex flex-col sm:flex-row items-end sm:items-center gap-1 sm:gap-3 shrink-0">
-                  {x.estado === 'anulado' ? <Etiqueta tono="rojo">Anulado</Etiqueta> : x.disponible > 0 && <Etiqueta tono="ambar">A favor {pesos(x.disponible)}</Etiqueta>}
-                  <span className={`sm:w-36 text-right text-sm font-semibold tabular-nums ${x.estado === 'anulado' ? 'text-gray-400 line-through' : 'text-feisen-texto'}`}>{pesos(x.valor)}</span></div>
-                <ChevronRight size={16} className="text-gray-300 shrink-0" /></button></li>))}</ul>}
-          {lista.length > limite && <button type="button" className="w-full py-3 text-sm font-medium text-feisen-azul border-t border-feisen-borde-suave" onClick={() => setLimite(l => l + PASO)}>Ver más ({lista.length - limite})</button>}
-        </div>
-      )}
+      <ListaFina modulo="Contabilidad › Clientes" titulo="Recibos de caja" todas="Todos" filas={filas} cargando={cargando} error={error} filtros={FILTROS} placeholder="Número, cliente o nota"
+        accion={registra && <button type="button" className={botonFino} onClick={() => setNuevo(true)}><Plus size={16} /> Nuevo recibo</button>}
+        buscarEn={x => `${numeroRC(x.numero)} ${x.numero} ${x.cliente?.nombre || ''} ${x.notas || ''}`}
+        columnas={{ persona: 'Cliente', detalle: 'Entró a', ultima: 'Saldo a favor' }} abrir={x => abrir(x.id)}
+        resumen={l => { const vivos = l.filter(x => x.estado === 'contabilizado'), libre = sumar(vivos, 'disponible'); return [pesos(sumar(vivos, 'valor')), ...(libre > 0 ? [`saldo a favor ${pesos(libre)}`] : [])] }}
+        fila={x => ({ numero: numeroRC(x.numero), persona: x.cliente?.nombre, detalle: x.cuenta?.nombre, valor: x.valor, apagada: x.estado === 'anulado',
+          ultima: x.estado === 'anulado' ? { texto: 'Anulado' } : x.disponible > 0 ? { texto: pesos(x.disponible), movil: 'A favor' } : { texto: 'Aplicado', tono: 'gris' } })}
+        sinCoincidencias="Ningún recibo coincide con lo que filtraste."
+        vacio="Todavía no hay recibos. Cuando un cliente pague, regístralo con «Nuevo recibo» y baja lo que debe." />
 
       {r && !aplicando && (
         <PanelLateral etiqueta="Recibo de caja" onCerrar={() => abrir(null)} encabezado={<><h2 className="text-lg font-semibold text-feisen-texto">{numeroRC(r.numero)} · {pesos(r.valor)}</h2><p className="text-sm text-feisen-texto-2">{r.cliente?.nombre}</p></>}>

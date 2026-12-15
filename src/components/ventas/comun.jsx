@@ -25,6 +25,8 @@ export const subtotalLinea = (cantidad, precio, descuento) => Math.round(cantida
 // Campo de precio → número o null (vacío o 0 = sin precio)
 export const leerPrecio = t => leerPesos(t) || null
 
+export const sumar = (filas, campo) => filas.reduce((t, f) => t + Number(f[campo] || 0), 0)
+
 export function sumarDias(iso, dias) {
   const d = new Date(`${iso}T12:00:00Z`)
   d.setUTCDate(d.getUTCDate() + dias)

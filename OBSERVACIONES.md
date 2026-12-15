@@ -3548,6 +3548,11 @@ Pedido de Angie: lo que sale de la fundición de aluminio (poleas de la coquilla
 - **Pendiente de Angie:** crear los bancos de FC en Plan de cuentas (auxiliares de 111001); hasta entonces solo se paga en efectivo. Cuentas por pagar no trae lo que se debe en Odoo: eso es la fase 4.
 - Estos formularios no tienen borrador automático (`useBorrador`).
 
+## 2026-12-15 — La lista fina pasa a recibos, compras, pagos y cotizaciones
+- Una sola pieza, `contabilidad/ListaFina.jsx`, dibuja las cinco listas (con remisiones). Un cambio de estilo se hace ahí. Cada pantalla solo dice sus columnas, filtros y resumen.
+- Columna extra en pantallas anchas: «Entró a» (recibos), «Salió de» (pagos), «Qué se compró» (compras) y «Asesor» (cotizaciones). En celular va junto a la fecha.
+- Última columna: saldo a favor, anticipo, por pagar o estado. En cotizaciones va en ámbar lo que espera algo (por despachar, vencida). El resumen no suma anulados ni cotizaciones perdidas.
+
 ## 2026-12-15 — Remisiones en columnas (lista fina)
 - Angie escogió entre cuatro propuestas. Descartó las dos primeras por toscas: quiere letra fina, líneas delgadas, sin etiquetas de color ni negrillas, y color solo donde avisa algo (rojo = vencido). **Tomar esta lista como modelo** si se rediseñan recibos, compras o pagos.
 - Columnas: documento, fecha, cliente, valor y por cobrar (o «Pagada» / «Anulada»). Filtros: buscador, mes y pestañas de estado con conteo. El resumen de arriba suma lo filtrado, sin anuladas. «Por cobrar» incluye las vencidas. En celular cada remisión va en dos renglones.
