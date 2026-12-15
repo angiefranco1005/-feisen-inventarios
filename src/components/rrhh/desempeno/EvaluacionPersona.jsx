@@ -22,10 +22,30 @@ function Tarjeta({ titulo, icon: Icon, accion, children }) {
   )
 }
 
-// Botones de la escala (1 a 5) para calificar un ítem
+// Botones de la escala (1 a 5) para calificar un ítem, y una casilla para notas con
+// decimales (p. ej. 4,5), pedido de Angie 2026-12-15. Se acepta coma o punto.
+const textoNota = (v) => (v === null || v === undefined || v === '' ? '' : String(Number(v)).replace('.', ','))
 function Calificacion({ valor, escala, onChange, disabled, tenue }) {
+  const min = Math.min(...escala.map(e => Number(e.valor)))
+  const max = Math.max(...escala.map(e => Number(e.valor)))
+  const [texto, setTexto] = useState(textoNota(valor))
+  const [malo, setMalo] = useState(false)
+  // Si la nota cambia por un botón (u otra vía), la casilla la muestra
+  useEffect(() => {
+    const actual = Number(String(texto).replace(',', '.'))
+    if (valor === null || valor === undefined || valor === '' ? texto !== '' : actual !== Number(valor)) { setTexto(textoNota(valor)); setMalo(false) }
+  }, [valor]) // eslint-disable-line react-hooks/exhaustive-deps
+  const escribir = (t) => {
+    setTexto(t)
+    const limpio = t.trim().replace(',', '.')
+    if (limpio === '') { setMalo(false); onChange(null); return }
+    const n = Number(limpio)
+    if (!Number.isFinite(n) || n < min || n > max) { setMalo(true); return }
+    setMalo(false)
+    onChange(Math.round(n * 100) / 100)
+  }
   return (
-    <div className="flex gap-1">
+    <div className="flex items-center gap-1">
       {escala.map(e => (
         <button key={e.valor} type="button" disabled={disabled} title={e.etiqueta}
           onClick={() => onChange(Number(valor) === e.valor ? null : e.valor)}
@@ -36,6 +56,11 @@ function Calificacion({ valor, escala, onChange, disabled, tenue }) {
           {e.valor}
         </button>
       ))}
+      <input value={texto} disabled={disabled} inputMode="decimal" placeholder="4,5"
+        title={malo ? `La nota debe estar entre ${min} y ${max}` : `Nota con decimales (entre ${min} y ${max})`}
+        onChange={ev => escribir(ev.target.value)}
+        className={`w-14 h-8 ml-1 rounded-lg border text-sm text-center disabled:bg-feisen-fondo focus:outline-none focus:ring-2 focus:ring-feisen-azul/20
+          ${malo ? 'border-feisen-rojo text-feisen-rojo' : valor !== null && valor !== undefined && valor !== '' && !escala.some(e => Number(e.valor) === Number(valor)) ? 'border-feisen-azul text-feisen-azul font-medium' : 'border-feisen-borde text-feisen-texto'}`} />
     </div>
   )
 }

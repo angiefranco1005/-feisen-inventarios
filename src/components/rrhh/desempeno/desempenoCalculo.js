@@ -110,7 +110,8 @@ export const porcentaje = (valor, escala) => (valor === null || valor === undefi
 export function etiquetaDe(valor, escala) {
   if (valor === null || valor === undefined) return null
   const lista = escala?.length ? escala : ESCALA_DEFECTO
-  return lista.reduce((mejor, e) => (Math.abs(e.valor - valor) < Math.abs(mejor.valor - valor) ? e : mejor), lista[0]).etiqueta
+  // En empate (p. ej. 4,5) gana la etiqueta de arriba
+  return lista.reduce((mejor, e) => (Math.abs(e.valor - valor) <= Math.abs(mejor.valor - valor) ? e : mejor), lista[0]).etiqueta
 }
 
 // Nivel de desempeño para la matriz: en una escala de 1 a 5, < 3 bajo, 3 a < 4 medio, ≥ 4 alto
