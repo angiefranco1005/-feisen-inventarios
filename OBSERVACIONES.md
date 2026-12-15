@@ -3486,3 +3486,9 @@ Pedido de Angie: lo que sale de la fundición de aluminio (poleas de la coquilla
 - Al crear un ciclo de colaboradores, cada KPI queda como un ítem propio con su peso sobre el total y `grupo` = criterio (`itemsParaEmpleado`). La evaluación los muestra agrupados debajo del criterio. La calificación sigue siendo la escala de 1 a 5 (sin cambio).
 - Ciclos de colaboradores: el formato del cargo vale el 100 % (`peso_objetivos` 100, `peso_competencias` 0) y ya no se agregan competencias aparte; si se quieren evaluar, se ponen como criterio en el formato. Los ciclos de jefes no cambian (60/40 con el plan de KPIs).
 - `FichaComun` acepta ahora campos `tipo: 'custom'` ({ Editor, Vista, inicial, limpiar }) y bloques con `validar(form)`.
+
+## 2026-12-15 · Desempeño: evaluación individual del trabajador
+- Angie aclaró: el **puesto** (cargo) tiene el formato; el **desempeño del trabajador** es un registro aparte con fecha, observaciones, recomendaciones y compromisos.
+- Ficha del colaborador → Desempeño → «Nueva evaluación»: fecha, evaluador (jefe inmediato por defecto) y periodo (últimos 6 meses por defecto). Por dentro crea un ciclo de una sola persona con `tipo = 'individual'` (100 % formato del cargo) y su evaluación; así reusa toda la pantalla de evaluación.
+- Las individuales no salen en la lista de ciclos de Desempeño ni en el tablero de Inicio (`datosInicio`); se ven en el historial de la ficha. En la evaluación, «volver» lleva a la ficha (`?seccion=desempeno`) y «Eliminar evaluación» borra su ciclo.
+- Campos nuevos `observaciones` y `recomendaciones` en `desempeno_evaluaciones` (migración `2026-12-15_rrhh_evaluacion_individual.sql`, aplicada con OK de Angie; también amplía el check de `desempeno_ciclos.tipo`). La tarjeta «Plan de acción» se llama ahora «Compromisos (plan de acción)».

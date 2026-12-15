@@ -2,10 +2,14 @@ import { useState, useEffect } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { supabase } from '../../../lib/supabase'
 import Spinner from '../../shared/Spinner'
-import { Target, ChevronRight } from '../../shared/iconos'
+import Modal from '../../shared/Modal'
+import Alerta from '../../shared/Alerta'
+import { Target, ChevronRight, Plus } from '../../shared/iconos'
 import * as E from '../estilos'
-import { formatoFecha } from '../catalogosRRHH'
-import { resultadoFinal, porcentaje, etiquetaDe, nivelDesempeno, ESTADOS_EVAL, POTENCIALES, CUADRANTES } from './desempenoCalculo'
+import { formatoFecha, nombreCompleto, hoyISO } from '../catalogosRRHH'
+import { resultadoFinal, porcentaje, etiquetaDe, nivelDesempeno, ESTADOS_EVAL, POTENCIALES, CUADRANTES, ESCALA_DEFECTO, itemsParaEmpleado, limpiarFormato } from './desempenoCalculo'
+
+const haceSeisMeses = () => { const d = new Date(); d.setMonth(d.getMonth() - 6); d.setDate(d.getDate() + 1); return d.toISOString().slice(0, 10) }
 
 const fmt = (v) => (v === null || v === undefined ? '—' : Number(v).toLocaleString('es-CO', { minimumFractionDigits: 1, maximumFractionDigits: 2 }))
 
@@ -14,6 +18,10 @@ export default function DesempenoEmpleado({ empleadoId }) {
   const navigate = useNavigate()
   const [evals,    setEvals]    = useState([])
   const [cargando, setCargando] = useState(true)
+  const [modal,    setModal]    = useState(false)
+  const [form,     setForm]     = useState(null)
+  const [creando,  setCreando]  = useState(false)
+  const [msg,      setMsg]      = useState(null)
 
   useEffect(() => {
     (async () => {
@@ -26,16 +34,51 @@ export default function DesempenoEmpleado({ empleadoId }) {
     })()
   }, [empleadoId])
 
+  async function abrirNueva() {
+    setMsg(null)
+    const { data: emp } = await supabase.from('empleados').select('id, nombres, apellidos, cargo, cargo_id, area, jefe_id').eq('id', empleadoId).single()
+    const [{ data: cargo }, { data: jefe }] = await Promise.all([
+      emp?.cargo_id ? supabase.from('cargos').select('id, nombre, competencias, evaluacion_criterios').eq('id', emp.cargo_id).maybeSingle() : { data: null },
+      emp?.jefe_id ? supabase.from('empleados').select('nombres, apellidos').eq('id', emp.jefe_id).maybeSingle() : { data: null },
+    ])
+    setForm({ emp, cargo, fecha_evaluacion: hoyISO(), fecha_inicio: haceSeisMeses(), fecha_fin: hoyISO(), evaluador: jefe ? nombreCompleto(jefe) : '' })
+    setModal(true)
+  }
+
+  // Evaluación individual: por dentro es un ciclo de una sola persona (tipo 'individual')
+  async function crear(e) {
+    e.preventDefault(); setMsg(null); setCreando(true)
+    const { emp, cargo } = form
+    const ciclo = {
+      nombre: `Evaluación individual · ${formatoFecha(form.fecha_evaluacion)}`, tipo: 'individual',
+      fecha_inicio: form.fecha_inicio, fecha_fin: form.fecha_fin, estado: 'abierto',
+      peso_objetivos: 100, peso_competencias: 0, incluye_autoevaluacion: false,
+      escala: ESCALA_DEFECTO, competencias_transversales: [],
+    }
+    const { data: c, error } = await supabase.from('desempeno_ciclos').insert(ciclo).select('id').single()
+    if (error) { setMsg(error.message); setCreando(false); return }
+    const { data: ev, error: e2 } = await supabase.from('desempeno_evaluaciones').insert({
+      ciclo_id: c.id, empleado_id: emp.id, cargo_id: emp.cargo_id || null, cargo_nombre: cargo?.nombre || emp.cargo || null,
+      area: emp.area || null, evaluador: form.evaluador.trim() || null, fecha_evaluacion: form.fecha_evaluacion,
+      items: itemsParaEmpleado(cargo, ciclo),
+    }).select('id').single()
+    if (e2) { await supabase.from('desempeno_ciclos').delete().eq('id', c.id); setMsg(e2.message); setCreando(false); return }
+    navigate(`/rrhh/desempeno/${c.id}/${ev.id}`)
+  }
+
+  const set = (k) => (ev) => setForm(f => ({ ...f, [k]: ev.target.value }))
+  const sinFormato = form && !limpiarFormato(form.cargo?.evaluacion_criterios).length
+
   const completas = evals.filter(e => e.estado === 'completa' && resultadoFinal(e) !== null)
 
   return (
     <div className={E.tarjeta}>
       <div className={E.cabTarjeta}>
         <h2 className={E.tituloTarj}><Target {...E.ICONO} className={E.iconoTitulo} /> Evaluaciones de desempeño</h2>
-        <span className={E.etiqueta}>{evals.length}</span>
+        <button onClick={abrirNueva} className={`${E.btnTextoAzul} -mr-2`}><Plus size={14} strokeWidth={1.8} /> Nueva evaluación</button>
       </div>
       {cargando ? <Spinner /> : evals.length === 0 ? (
-        <p className="px-5 py-4 text-sm text-feisen-gris-medio">Aún no tiene evaluaciones. Se crean desde Desempeño → Nuevo ciclo.</p>
+        <p className="px-5 py-4 text-sm text-feisen-gris-medio">Aún no tiene evaluaciones. Usa «Nueva evaluación» para evaluarlo con el formato de su cargo, o inclúyelo en un ciclo desde Desempeño.</p>
       ) : (
         <>
           {completas.length > 1 && (
@@ -78,6 +121,30 @@ export default function DesempenoEmpleado({ empleadoId }) {
             })}
           </div>
         </>
+      )}
+
+      {modal && form && (
+        <Modal titulo="Nueva evaluación de desempeño" onCerrar={() => !creando && setModal(false)}>
+          <form onSubmit={crear} className="space-y-4">
+            {msg && <Alerta tipo="error" mensaje={msg} />}
+            <p className="text-sm text-feisen-texto-2">
+              {nombreCompleto(form.emp)} · {form.cargo?.nombre || form.emp.cargo || 'Sin cargo'}
+            </p>
+            {sinFormato && (
+              <Alerta tipo="info" mensaje="Su cargo todavía no tiene formato de evaluación. Puedes crear la evaluación igual (con observaciones, recomendaciones y compromisos), pero sin criterios para calificar. El formato se define en Organigrama → cargo → Evaluación de desempeño." />
+            )}
+            <div className="grid grid-cols-2 gap-3">
+              <div><label className={E.labelForm}>Fecha de la evaluación *</label><input required type="date" value={form.fecha_evaluacion} onChange={set('fecha_evaluacion')} className={E.input} /></div>
+              <div><label className={E.labelForm}>Evaluador</label><input value={form.evaluador} onChange={set('evaluador')} placeholder="Jefe inmediato" className={E.input} /></div>
+              <div><label className={E.labelForm}>Periodo evaluado: desde *</label><input required type="date" value={form.fecha_inicio} onChange={set('fecha_inicio')} className={E.input} /></div>
+              <div><label className={E.labelForm}>Hasta *</label><input required type="date" min={form.fecha_inicio} value={form.fecha_fin} onChange={set('fecha_fin')} className={E.input} /></div>
+            </div>
+            <div className="flex gap-2 justify-end pt-1">
+              <button type="button" onClick={() => setModal(false)} disabled={creando} className={E.btnSecundario}>Cancelar</button>
+              <button type="submit" disabled={creando} className={E.btnPrimario}>{creando ? 'Creando…' : 'Crear y evaluar'}</button>
+            </div>
+          </form>
+        </Modal>
       )}
     </div>
   )

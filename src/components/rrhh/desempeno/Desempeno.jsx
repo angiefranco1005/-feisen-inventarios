@@ -62,7 +62,8 @@ export default function Desempeno() {
       a[e.ciclo_id].total++
       if (e.estado === 'completa') a[e.ciclo_id].completas++
     }
-    setCiclos(cs || []); setAvance(a); setCargando(false)
+    // Las evaluaciones individuales (creadas desde la ficha) no son ciclos de grupo: se ven en la ficha de cada persona
+    setCiclos((cs || []).filter(c => c.tipo !== 'individual')); setAvance(a); setCargando(false)
   }
 
   async function crear(e) {

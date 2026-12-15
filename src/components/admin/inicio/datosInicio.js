@@ -65,7 +65,7 @@ export async function cargarFoto({ soloOperacion = false, soloRRHH = false } = {
     soloOperacion || soloRRHH ? Promise.resolve([]) : entradasFundicion(new Date(hoy0().getTime() - 55 * DIA), new Date()),
     si(() => supabase.from('novedades').select('empleado_id').lte('fecha_inicio', hoyIsoQ).or(`fecha_fin.gte.${hoyIsoQ},and(fecha_fin.is.null,fecha_inicio.eq.${hoyIsoQ})`)),
     // Evaluación de desempeño: el ciclo más reciente y sus evaluaciones
-    si(() => supabase.from('desempeno_ciclos').select('id, nombre, estado, fecha_inicio, fecha_fin').order('fecha_inicio', { ascending: false }).limit(1)),
+    si(() => supabase.from('desempeno_ciclos').select('id, nombre, estado, fecha_inicio, fecha_fin').neq('tipo', 'individual').order('fecha_inicio', { ascending: false }).limit(1)),
     si(() => supabase.from('desempeno_evaluaciones').select('ciclo_id, empleado_id, estado, evaluador, area')),
   ])
 

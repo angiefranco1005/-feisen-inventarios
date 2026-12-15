@@ -92,6 +92,9 @@ export default function EvaluacionPersona() {
   const setItem = (i, campo, v) => set('items', ev.items.map((it, j) => (j === i ? { ...it, [campo]: v } : it)))
   const setItemCampos = (i, campos) => set('items', ev.items.map((it, j) => (j === i ? { ...it, ...campos } : it)))
   const esJefes = ciclo.tipo === 'jefes'
+  // Evaluación individual (creada desde la ficha): se vuelve a la ficha del trabajador
+  const esIndividual = ciclo.tipo === 'individual'
+  const volverA = esIndividual ? `/rrhh/empleados/${ev.empleado_id}?seccion=desempeno` : `/rrhh/desempeno/${cicloId}`
   const objetivos = ev.items.map((it, i) => ({ ...it, i })).filter(it => it.tipo === 'objetivo')
   const competencias = ev.items.map((it, i) => ({ ...it, i })).filter(it => it.tipo === 'competencia')
   // Formato del cargo: los KPI's de un mismo criterio van juntos debajo del criterio
@@ -117,6 +120,7 @@ export default function EvaluacionPersona() {
       resultado_calibrado: calibrado, justificacion_calibracion: ev.justificacion_calibracion?.trim() || null,
       potencial: ev.potencial || null, evaluador: ev.evaluador?.trim() || null, falta_grave: !!ev.falta_grave,
       fortalezas: ev.fortalezas?.trim() || null, oportunidades: ev.oportunidades?.trim() || null,
+      observaciones: ev.observaciones?.trim() || null, recomendaciones: ev.recomendaciones?.trim() || null,
       comentario_colaborador: ev.comentario_colaborador?.trim() || null,
       plan_accion: ev.plan_accion.filter(p => (p.accion || '').trim()),
       fecha_evaluacion: ev.fecha_evaluacion || null,
@@ -139,10 +143,13 @@ export default function EvaluacionPersona() {
   }
 
   async function quitar() {
-    if (!window.confirm(`¿Quitar a ${nombreCompleto(emp)} de este ciclo?`)) return
-    const { error } = await supabase.from('desempeno_evaluaciones').delete().eq('id', evalId)
+    if (!window.confirm(esIndividual ? `¿Eliminar esta evaluación de ${nombreCompleto(emp)}? No se puede deshacer.` : `¿Quitar a ${nombreCompleto(emp)} de este ciclo?`)) return
+    // Individual: se borra su ciclo (y con él la evaluación)
+    const { error } = esIndividual
+      ? await supabase.from('desempeno_ciclos').delete().eq('id', cicloId)
+      : await supabase.from('desempeno_evaluaciones').delete().eq('id', evalId)
     if (error) { setMsg({ tipo: 'error', texto: error.message }); return }
-    navigate(`/rrhh/desempeno/${cicloId}`)
+    navigate(volverA)
   }
 
   function ir(destino) {
@@ -233,18 +240,19 @@ export default function EvaluacionPersona() {
   return (
     <div className="max-w-6xl mx-auto space-y-4">
       <div className="flex items-center justify-between gap-2">
-        <button onClick={() => ir(`/rrhh/desempeno/${cicloId}`)} className={`${E.btnTexto} -ml-2.5`}><ArrowLeft {...E.ICONO} /> {ciclo.nombre}</button>
-        <div className="flex items-center gap-1">
+        <button onClick={() => ir(volverA)} className={`${E.btnTexto} -ml-2.5`}><ArrowLeft {...E.ICONO} /> {esIndividual ? 'Ficha del colaborador' : ciclo.nombre}</button>
+        {!esIndividual && <div className="flex items-center gap-1">
           <button disabled={!anterior} onClick={() => ir(`/rrhh/desempeno/${cicloId}/${anterior}`)} className="p-1.5 rounded-lg text-feisen-texto-2 hover:bg-white disabled:opacity-30"><ChevronLeft size={16} strokeWidth={1.8} /></button>
           <span className="text-xs text-feisen-gris-medio">{pos + 1} de {orden.length}</span>
           <button disabled={!siguiente} onClick={() => ir(`/rrhh/desempeno/${cicloId}/${siguiente}`)} className="p-1.5 rounded-lg text-feisen-texto-2 hover:bg-white disabled:opacity-30"><ChevronRight size={16} strokeWidth={1.8} /></button>
-        </div>
+        </div>}
       </div>
 
       <div className="flex items-end justify-between gap-3 flex-wrap">
         <div>
           <h1 className={E.tituloPagina}>{nombreCompleto(emp)}</h1>
           <p className={E.subtituloPagina}>{ev.cargo_nombre || 'Sin cargo'}{ev.area && ` · ${ev.area}`} · {emp?.tipo_documento} {emp?.numero_documento}</p>
+          <p className="text-xs text-feisen-gris-medio mt-0.5">Periodo evaluado: {formatoFecha(ciclo.fecha_inicio)} – {formatoFecha(ciclo.fecha_fin)}</p>
         </div>
         <span className="inline-flex items-center gap-1.5 text-xs text-feisen-texto-2 border border-feisen-borde rounded-full px-2.5 py-1">
           <span className={`w-1.5 h-1.5 rounded-full ${ESTADOS_EVAL[ev.estado]?.punto}`} /> {ESTADOS_EVAL[ev.estado]?.label}
@@ -322,13 +330,15 @@ export default function EvaluacionPersona() {
 
           <Tarjeta titulo="Retroalimentación" icon={MessageSquare}>
             <div className="space-y-3">
+              <div><label className={E.labelForm}>Observaciones</label><textarea rows={3} value={ev.observaciones || ''} disabled={bloqueada} placeholder="Lo que se observó del desempeño en el periodo" onChange={e => set('observaciones', e.target.value)} className={`${E.input} disabled:bg-feisen-fondo`} /></div>
+              <div><label className={E.labelForm}>Recomendaciones</label><textarea rows={3} value={ev.recomendaciones || ''} disabled={bloqueada} placeholder="Qué se le recomienda para mejorar o mantener su desempeño" onChange={e => set('recomendaciones', e.target.value)} className={`${E.input} disabled:bg-feisen-fondo`} /></div>
               <div><label className={E.labelForm}>Fortalezas</label><textarea rows={2} value={ev.fortalezas || ''} disabled={bloqueada} onChange={e => set('fortalezas', e.target.value)} className={`${E.input} disabled:bg-feisen-fondo`} /></div>
               <div><label className={E.labelForm}>Oportunidades de mejora</label><textarea rows={2} value={ev.oportunidades || ''} disabled={bloqueada} onChange={e => set('oportunidades', e.target.value)} className={`${E.input} disabled:bg-feisen-fondo`} /></div>
               <div><label className={E.labelForm}>Comentario del colaborador</label><textarea rows={2} value={ev.comentario_colaborador || ''} disabled={bloqueada} onChange={e => set('comentario_colaborador', e.target.value)} className={`${E.input} disabled:bg-feisen-fondo`} /></div>
             </div>
           </Tarjeta>
 
-          <Tarjeta titulo="Plan de acción" icon={ListChecks}>
+          <Tarjeta titulo="Compromisos (plan de acción)" icon={ListChecks}>
             <div className="space-y-2">
               {ev.plan_accion.length > 0 && (
                 <div className="hidden sm:grid grid-cols-[minmax(0,1fr)_10rem_9rem_7.5rem_2rem] gap-2 text-xs text-feisen-gris-medio">
@@ -388,7 +398,7 @@ export default function EvaluacionPersona() {
           </div>
           {!bloqueada && (
             <button onClick={quitar} className="w-full inline-flex items-center justify-center gap-1.5 text-sm text-feisen-gris-medio hover:text-feisen-rojo py-1.5">
-              <Trash2 size={14} strokeWidth={1.8} /> Quitar de este ciclo
+              <Trash2 size={14} strokeWidth={1.8} /> {esIndividual ? 'Eliminar evaluación' : 'Quitar de este ciclo'}
             </button>
           )}
         </div>
