@@ -71,8 +71,8 @@ export const MODULOS = [
     rutas: ['/rrhh/empleados', '/rrhh/empleados/:id', '/rrhh/organigrama', '/rrhh/organigrama/:id', '/rrhh/novedades', '/rrhh/calendario',
       '/rrhh/nomina', '/rrhh/nomina/tarifas', '/rrhh/nomina/:periodoId', '/rrhh/nomina/:periodoId/:liqId',
       '/rrhh/desempeno', '/rrhh/desempeno/plan-jefes', '/rrhh/desempeno/:cicloId', '/rrhh/desempeno/:cicloId/:evalId', '/rrhh/dotacion'] },
-  { clave: 'finanzas',       grupo: 'Administración', nombre: 'Finanzas', detalle: 'EEFF, cartera, por pagar, flujo de caja e impuestos (Odoo)', niveles: [], soloAdmin: true,
-    rutas: ['/finanzas/eeff', '/finanzas/posicion', '/finanzas/cartera', '/finanzas/por-pagar', '/finanzas/flujo', '/finanzas/impuestos'] },
+  { clave: 'finanzas',       grupo: 'Administración', nombre: 'Finanzas', detalle: 'EEFF, cartera y pagos, flujo de caja e impuestos (Odoo)', niveles: [], soloAdmin: true,
+    rutas: ['/finanzas/eeff', '/finanzas/posicion', '/finanzas/flujo', '/finanzas/impuestos'] },
   // Innovación: proyectos que el jefe de Innovación y Diseño (Leonardo, JEFE_MANTENIMIENTO) llena y
   // sigue con planos y fotos. Abierto a su rol el 2026-11-20; aprobar es solo de Angie (trigger en la base).
   { clave: 'innovacion',     grupo: 'Administración', nombre: 'Proyectos de innovación', detalle: 'ficha, cronograma y seguimiento con planos · aprueba solo Angie', niveles: ['todo'], rlsPorMatriz: true,

@@ -11,7 +11,6 @@ import {
   SelectorEmpresa, useEmpresa, useOdoo, Kpi, Cargando, ErrorOdoo,
   pesos, millones, hoyCol, diasEntre, fechaCorta, NOMBRE_EMPRESA,
 } from './comun'
-import { EDADES } from './Pendientes'
 
 // ─────────────────────────────────────────────────────────────────────────────
 // CARTERA Y PAGOS EN UNA SOLA PANTALLA (pedido de Angie, 15/12/2026)
@@ -29,9 +28,23 @@ import { EDADES } from './Pendientes'
 //                el efecto de cartera y proveedores (el disponible está en Flujo de caja).
 //
 // Las dos vistas comparten los mismos cubos y la misma lista de abajo: al tocar un cubo
-// se filtra la lista, y al tocar un tercero se abre el panel con sus documentos. Las
-// pantallas de Cartera y Cuentas por pagar siguen existiendo para el detalle de cada lado.
+// se filtra la lista, y al tocar un tercero se abre el panel con sus documentos.
+//
+// El 15/12/2026 Angie pidió quitar las dos pantallas viejas ("las subcategorías de cartera
+// y cuentas por pagar elimínalas"): esta las reemplaza, el detalle de cada tercero quedó en
+// el panel lateral y Pendientes.jsx se borró. El filtro "Nos deben / Debemos" hace lo que
+// antes hacía entrar a una u otra.
 // ─────────────────────────────────────────────────────────────────────────────
+
+// Las franjas por días de vencida. Vivían en Pendientes.jsx; al quitar esa pantalla
+// (15/12/2026) se mudaron aquí, que es donde se usan.
+export const EDADES = [
+  { id: 'aldia', texto: 'Al día', prueba: d => d <= 0 },
+  { id: '1-30', texto: '1–30 días', prueba: d => d >= 1 && d <= 30 },
+  { id: '31-60', texto: '31–60', prueba: d => d >= 31 && d <= 60 },
+  { id: '61-90', texto: '61–90', prueba: d => d >= 61 && d <= 90 },
+  { id: '90+', texto: 'Más de 90', prueba: d => d > 90 },
+]
 
 const VISTAS = [
   { valor: 'espejo', texto: 'Espejo por edades', icono: ArrowsLeftRight },

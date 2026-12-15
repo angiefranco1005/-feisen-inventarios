@@ -3470,3 +3470,11 @@ Pedido de Angie: lo que sale de la fundición de aluminio (poleas de la coquilla
 - **Línea de tiempo de caja:** cubos por cuándo mueve la caja (vencido, esta semana, 8 a 30 días, 31 a 60, después), barras hacia arriba los cobros y hacia abajo los pagos, y una línea punteada con la brecha acumulada. Advertencia escrita en la pantalla: esa brecha **no** incluye el saldo que hay hoy en bancos; el disponible está en Flujo de caja.
 - Las pantallas de Cartera y de Cuentas por pagar **no** se eliminaron: siguen para el detalle de cada lado.
 - La tercera maqueta (lista única de urgencias) quedó sin construir. Si algún día hace falta "¿a quién llamo y a quién le pago hoy?", esa es la que falta.
+
+## 2026-12-15 — Se quitaron las pantallas de Cartera y de Cuentas por pagar (queda solo "Cartera y pagos")
+- El mismo día, después de ver la pantalla nueva, Angie pidió: "las subcategorías de cartera y cuentas por pagar elimínalas". O sea, dejar en el menú de Finanzas una sola entrada: "Cartera y pagos".
+- Se quitaron del menú (`src/components/shared/Layout.jsx`) las entradas "Cartera" y "Cuentas por pagar", y sus rutas `/finanzas/cartera` y `/finanzas/por-pagar` de `src/App.jsx` y de `src/permisos/modulos.js`.
+- Se borró el archivo `src/components/finanzas/Pendientes.jsx`. Lo único que seguía usándose de ahí era la constante `EDADES` (las franjas por días de vencida), que se mudó a `src/components/finanzas/Posicion.jsx`.
+- No se pierde nada: el detalle de cada cliente o proveedor sigue en el panel lateral de la pantalla nueva, y el filtro "Nos deben / Debemos" hace lo que antes hacía entrar a una u otra pantalla.
+- Gotcha: si alguien tenía guardado un enlace directo a /finanzas/cartera o /finanzas/por-pagar, ya no existe; el menú lo lleva a Cartera y pagos.
+- El detalle del módulo Finanzas en modulos.js quedó como "EEFF, cartera y pagos, flujo de caja e impuestos (Odoo)".
