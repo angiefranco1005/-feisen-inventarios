@@ -3537,11 +3537,16 @@ Pedido de Angie: lo que sale de la fundición de aluminio (poleas de la coquilla
 - La matriz de cada evaluación grupal se mantiene y usa el mismo dibujo (`MatrizTalento.jsx`).
 - Al abrir una evaluación desde Individuales o Matriz, «volver» regresa a esa pestaña (`location.state.volver`).
 
-## 2026-12-15 — Contabilidad de FC, fase 3: compras y pagos a proveedores (SQL listo, sin aplicar)
+## 2026-12-15 — Contabilidad de FC, fase 3: compras y pagos a proveedores (en uso, solo Angie)
 - **Cómo se trabaja hoy en Odoo FC (2026, función `contabilidad-plan`, acción `muestra_compras`, solo lectura):** 1.797 compras, casi todas de un renglón "GENERICO" con cuenta y valor; 96 % pagadas; 3 de cada 4 pagos salen de caja; 27 % con número de factura y 20 % con adjunto; $135.894.750 por pagar en 83 compras.
 - **Decisiones de Angie:** renglones por producto (cantidad y precio) **o** "Genérico" por ahora ("eso más adelante cambiará"); separadas de las órdenes de compra; soporte opcional con aviso.
 - **Diseño:** `supabase/migraciones/2026-12-15_contabilidad_compras.sql`. Compra CP: débito costo/gasto, crédito 220500. Pago CE: débito 220500, crédito efectivo o banco. Se puede pagar al registrar. Lo pagado sin compra queda como anticipo. El proveedor del ERP se vuelve tercero contable la primera vez que se le compra. No mueve inventario.
 - La misma factura del mismo proveedor no entra dos veces. Anular una compra puede anular también los pagos que eran solo de ella.
+- **SQL aplicado** el 15/12 con OK de Angie; comprobado en la base con una compra de prueba que se deshizo (contadores en 1).
+- **Pantallas:** Compras (`Compras.jsx`, `FormCompra.jsx`), Pagos a proveedores (`Egresos.jsx`, `FormEgreso.jsx`) y Cuentas por pagar (`PorPagar.jsx`); piezas comunes en `comunCompras.jsx`. Propone la cuenta de la última compra al mismo proveedor y avisa (no bloquea) si hay otra de igual fecha y valor. Fotos de soporte reducidas a 1.800 px, en el bucket privado `contabilidad`.
+- **Probado** en escritorio y a 375 px con lecturas reales y guardados simulados (no se escribió en la base). **Falta:** la primera compra y el primer soporte reales.
+- **Pendiente de Angie:** crear los bancos de FC en Plan de cuentas (auxiliares de 111001); hasta entonces solo se paga en efectivo. Cuentas por pagar no trae lo que se debe en Odoo: eso es la fase 4.
+- Estos formularios no tienen borrador automático (`useBorrador`).
 
 ## 2026-12-15 — PED-0388 recibido sin entrada y aviso de compras dobles
 - PED-0388 (Mecanizados, 22 referencias, 439 und, ~$8,6 M) se recibió "sin entrada". Con OK de Angie se creó la entrada MOV-WA-0041 (`supabase/migraciones/2026-12-15_entrada_pedido_0388.sql`) y se corrigió el historial.

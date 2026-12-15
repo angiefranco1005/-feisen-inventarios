@@ -171,6 +171,8 @@ export default function Comprobante() {
           )}
         </div>
         {comp?.origen === 'recibo' && <Link className={botonSecundario} to={`/contabilidad/recibos?ver=${comp.origen_id}`}>Ver recibo de caja</Link>}
+        {comp?.origen === 'compra' && <Link className={botonSecundario} to={`/contabilidad/compras?ver=${comp.origen_id}`}>Ver compra</Link>}
+        {comp?.origen === 'egreso' && <Link className={botonSecundario} to={`/contabilidad/pagos?ver=${comp.origen_id}`}>Ver pago</Link>}
         {comp?.origen === 'remision' && <button type="button" className={botonSecundario} onClick={() => setViendoRemision(true)}>Ver remisión</button>}
         {registra && comp?.estado === 'contabilizado' && comp.origen === 'manual' && (
           <button type="button" className={botonSecundario} onClick={() => setAnulando(true)}>Anular</button>
