@@ -79,7 +79,7 @@ export default function PlanJefes() {
 
   async function borrarItem() {
     const { item } = editItem
-    if (!window.confirm(`¿Eliminar "${item.nombre}" del plan? Los ciclos ya creados no cambian.`)) return
+    if (!window.confirm(`¿Eliminar "${item.nombre}" del plan? Las evaluaciones ya creadas no cambian.`)) return
     const { error } = await supabase.from('desempeno_jefes_items').delete().eq('id', item.id)
     if (error) { setErrModal(error.message); return }
     setEditItem(null); recargar()
@@ -204,7 +204,7 @@ export default function PlanJefes() {
                   <div className={E.cabTarjeta}>
                     <div className="min-w-0">
                       <h2 className={E.tituloTarj}><Target {...E.ICONO} className={E.iconoTitulo} /> {a.nombre} <span className="text-xs font-normal text-feisen-gris-medio">{a.codigo}</span></h2>
-                      <p className={`text-xs mt-0.5 ${jefe ? 'text-feisen-texto-2' : 'text-amber-700'}`}>{jefe ? `${nombreCompleto(jefe)} · ${jefe.cargo || ''}` : 'Sin jefe asignado: no entra a los ciclos'}</p>
+                      <p className={`text-xs mt-0.5 ${jefe ? 'text-feisen-texto-2' : 'text-amber-700'}`}>{jefe ? `${nombreCompleto(jefe)} · ${jefe.cargo || ''}` : 'Sin jefe asignado: no entra a las evaluaciones'}</p>
                     </div>
                     <button onClick={() => abrirArea(a)} className={E.btnTexto}><Pencil size={14} /> Ficha</button>
                   </div>
@@ -291,7 +291,7 @@ export default function PlanJefes() {
               <div><label className={E.labelForm}>Fuente del dato</label><input value={it.fuente_dato} onChange={setI('fuente_dato')} className={E.input} /></div>
               <div><label className={E.labelForm}>Qué falta para medirlo</label><textarea rows={2} value={it.que_falta} onChange={setI('que_falta')} className={E.input} /></div>
               <div><label className={E.labelForm}>Notas</label><textarea rows={2} value={it.notas} onChange={setI('notas')} className={E.input} /></div>
-              <p className="text-[11px] text-feisen-gris-medio">Los cambios aplican a los ciclos que se creen después; los ciclos ya creados conservan lo que tenían.</p>
+              <p className="text-[11px] text-feisen-gris-medio">Los cambios aplican a las evaluaciones que se creen después; las ya creadas conservan lo que tenían.</p>
               <div className="flex gap-2 pt-1">
                 {it.id && <button type="button" onClick={borrarItem} disabled={guardando} className="p-2 text-feisen-gris-medio hover:text-feisen-rojo" title="Eliminar"><Trash2 size={16} /></button>}
                 <button type="button" disabled={guardando} onClick={() => setEditItem(null)} className={`${E.btnSecundario} flex-1`}>Cancelar</button>

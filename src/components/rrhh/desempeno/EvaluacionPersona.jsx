@@ -107,7 +107,7 @@ export default function EvaluacionPersona() {
   if (cargando) return <Spinner />
   if (!ev || !ciclo) return (
     <div className="max-w-6xl mx-auto space-y-4">
-      <button onClick={() => navigate(`/rrhh/desempeno/${cicloId}`)} className={`${E.btnTexto} -ml-2.5`}><ArrowLeft {...E.ICONO} /> Ciclo</button>
+      <button onClick={() => navigate(`/rrhh/desempeno/${cicloId}`)} className={`${E.btnTexto} -ml-2.5`}><ArrowLeft {...E.ICONO} /> Volver</button>
       <Alerta tipo="error" mensaje={msg?.texto || 'No se encontró la evaluación.'} />
     </div>
   )
@@ -169,7 +169,7 @@ export default function EvaluacionPersona() {
   }
 
   async function quitar() {
-    if (!window.confirm(esIndividual ? `¿Eliminar esta evaluación de ${nombreCompleto(emp)}? No se puede deshacer.` : `¿Quitar a ${nombreCompleto(emp)} de este ciclo?`)) return
+    if (!window.confirm(esIndividual ? `¿Eliminar esta evaluación de ${nombreCompleto(emp)}? No se puede deshacer.` : `¿Quitar a ${nombreCompleto(emp)} de esta evaluación grupal?`)) return
     // Individual: se borra su ciclo (y con él la evaluación)
     const { error } = esIndividual
       ? await supabase.from('desempeno_ciclos').delete().eq('id', cicloId)
@@ -285,7 +285,7 @@ export default function EvaluacionPersona() {
         </span>
       </div>
 
-      {bloqueada && <Alerta tipo="info" mensaje="El ciclo está cerrado: solo lectura." />}
+      {bloqueada && <Alerta tipo="info" mensaje="La evaluación está cerrada: solo lectura." />}
       {msg && <Alerta tipo={msg.tipo} mensaje={msg.texto} />}
 
       <div className="flex flex-col lg:flex-row gap-4 items-start">
@@ -300,7 +300,7 @@ export default function EvaluacionPersona() {
           <Tarjeta titulo={esJefes ? `KPIs del área (${ciclo.peso_objetivos}%)` : `Formato del cargo (${ciclo.peso_objetivos}%)`} icon={Target}>
             {esJefes && objetivos.length > 0 && <p className="text-[11px] text-feisen-gris-medio mb-3">Guía de nota: debajo del mínimo 1 o 2 · entre mínimo y meta 3 · en la meta 4 · por encima de la meta 5.</p>}
             {objetivos.length === 0
-              ? esJefes ? <p className="text-sm text-feisen-gris-medio">El área no tenía KPIs en el plan cuando se creó el ciclo.</p> : <p className="text-sm text-feisen-gris-medio">El cargo no tenía formato de evaluación cuando se creó el ciclo. Se define en Organigrama → cargo → Evaluación de desempeño (criterios y KPI's que suman 100 %).</p>
+              ? esJefes ? <p className="text-sm text-feisen-gris-medio">El área no tenía KPIs en el plan cuando se creó la evaluación.</p> : <p className="text-sm text-feisen-gris-medio">El cargo no tenía formato de evaluación cuando se creó la evaluación. Se define en Organigrama → cargo → Evaluación de desempeño (criterios y KPI's que suman 100 %).</p>
               : esJefes ? <div className="divide-y divide-feisen-borde-suave">{objetivos.map(fila)}</div>
               : <div className="divide-y divide-feisen-borde-suave">{gruposObjetivos.map(g => g.grupo ? (
                   <div key={`g-${g.grupo}`} className="py-3 first:pt-0 last:pb-0">
@@ -434,7 +434,7 @@ export default function EvaluacionPersona() {
           </div>
           {!bloqueada && (
             <button onClick={quitar} className="w-full inline-flex items-center justify-center gap-1.5 text-sm text-feisen-gris-medio hover:text-feisen-rojo py-1.5">
-              <Trash2 size={14} strokeWidth={1.8} /> {esIndividual ? 'Eliminar evaluación' : 'Quitar de este ciclo'}
+              <Trash2 size={14} strokeWidth={1.8} /> {esIndividual ? 'Eliminar evaluación' : 'Quitar de la evaluación grupal'}
             </button>
           )}
         </div>

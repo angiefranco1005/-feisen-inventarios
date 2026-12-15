@@ -703,12 +703,12 @@ export default function InicioGerencia({ modo = 'gerencia' }) {
               onIr={() => navigate(evals ? `/rrhh/desempeno/${evals.ciclo.id}` : '/rrhh/desempeno')}
               estado={evals?.pct !== null && evals ? <Estado tono={evals.pct === 1 ? 'verde' : 'ambar'}>{fmt(evals.pct * 100)} % realizadas</Estado> : null}>
               {!evals
-                ? <p className="bg-feisen-fondo rounded-lg px-3 py-2 text-[12.5px] text-feisen-texto-2">Aún no hay ciclos de evaluación. Se crean en Recursos Humanos → Desempeño → Nuevo ciclo.</p>
+                ? <p className="bg-feisen-fondo rounded-lg px-3 py-2 text-[12.5px] text-feisen-texto-2">Aún no hay evaluaciones grupales. Se crean en Recursos Humanos → Desempeño → Nueva evaluación grupal.</p>
                 : <>
                     <div className="grid grid-cols-3 gap-2.5">
                       <Cifra etiqueta="Realizadas" valor={evals.pct === null ? '—' : `${fmt(evals.pct * 100)} %`} contexto={`${evals.completas} de ${evals.total}`} tono={evals.pct < 1 ? 'ambar' : ''} />
                       <Cifra etiqueta="Pendientes" valor={evals.total - evals.completas} contexto="personas" />
-                      <Cifra etiqueta="Ciclo" valor={<span className="text-sm">{evals.ciclo.nombre}</span>} contexto={evals.ciclo.estado === 'cerrado' ? 'cerrado' : 'abierto'} />
+                      <Cifra etiqueta="Evaluación" valor={<span className="text-sm">{evals.ciclo.nombre}</span>} contexto={evals.ciclo.estado === 'cerrado' ? 'cerrada' : 'abierta'} />
                     </div>
                     <div>
                       <p className="text-xs text-feisen-texto-2 mb-1.5">% realizadas por evaluador</p>

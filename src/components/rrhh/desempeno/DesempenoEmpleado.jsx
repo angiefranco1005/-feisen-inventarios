@@ -78,7 +78,7 @@ export default function DesempenoEmpleado({ empleadoId }) {
         <button onClick={abrirNueva} className={`${E.btnTextoAzul} -mr-2`}><Plus size={14} strokeWidth={1.8} /> Nueva evaluación</button>
       </div>
       {cargando ? <Spinner /> : evals.length === 0 ? (
-        <p className="px-5 py-4 text-sm text-feisen-gris-medio">Aún no tiene evaluaciones. Usa «Nueva evaluación» para evaluarlo con el formato de su cargo, o inclúyelo en un ciclo desde Desempeño.</p>
+        <p className="px-5 py-4 text-sm text-feisen-gris-medio">Aún no tiene evaluaciones. Usa «Nueva evaluación» para evaluarlo con el formato de su cargo, o inclúyelo en una evaluación grupal desde Desempeño.</p>
       ) : (
         <>
           {completas.length > 1 && (

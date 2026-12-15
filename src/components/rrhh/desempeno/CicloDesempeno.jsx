@@ -57,7 +57,7 @@ export default function CicloDesempeno() {
   if (!ciclo) return (
     <div className="max-w-6xl mx-auto space-y-4">
       <button onClick={() => navigate('/rrhh/desempeno')} className={`${E.btnTexto} -ml-2.5`}><ArrowLeft {...E.ICONO} /> Desempeño</button>
-      <Alerta tipo="error" mensaje={msg?.texto || 'No se encontró el ciclo.'} />
+      <Alerta tipo="error" mensaje={msg?.texto || 'No se encontró la evaluación grupal.'} />
     </div>
   )
 
@@ -79,7 +79,7 @@ export default function CicloDesempeno() {
 
   async function cambiarEstado() {
     const cerrar = !cerrado
-    if (!window.confirm(cerrar ? '¿Cerrar el ciclo? Las evaluaciones quedan de solo lectura (se puede reabrir).' : '¿Reabrir el ciclo?')) return
+    if (!window.confirm(cerrar ? '¿Cerrar la evaluación grupal? Queda de solo lectura (se puede reabrir).' : '¿Reabrir la evaluación grupal?')) return
     const { data, error } = await supabase.from('desempeno_ciclos').update({ estado: cerrar ? 'cerrado' : 'abierto' }).eq('id', cicloId).select('*').single()
     if (error) { setMsg({ tipo: 'error', texto: error.message }); return }
     setCiclo(data)
@@ -104,7 +104,7 @@ export default function CicloDesempeno() {
   }
 
   async function eliminarCiclo() {
-    if (!window.confirm(`¿Eliminar el ciclo "${ciclo.nombre}" y sus ${evals.length} evaluaciones? No se puede deshacer.`)) return
+    if (!window.confirm(`¿Eliminar la evaluación grupal "${ciclo.nombre}" con las evaluaciones de sus ${evals.length} personas? No se puede deshacer.`)) return
     const { error } = await supabase.from('desempeno_ciclos').delete().eq('id', cicloId)
     if (error) { setMsg({ tipo: 'error', texto: error.message }); return }
     navigate('/rrhh/desempeno')
@@ -142,12 +142,12 @@ export default function CicloDesempeno() {
           <h1 className={E.tituloPagina}>{ciclo.nombre}</h1>
           <p className={E.subtituloPagina}>
             Periodo {formatoFecha(ciclo.fecha_inicio)} – {formatoFecha(ciclo.fecha_fin)} · {esJefes ? `jefes de área (plan ${ciclo.plan_anio}${ciclo.con_encuesta ? ', con encuesta' : ', sin encuesta'}) · KPIs` : 'objetivos'} {ciclo.peso_objetivos}% / competencias {ciclo.peso_competencias}%
-            {ciclo.incluye_autoevaluacion && ' · con autoevaluación'} · {cerrado ? <span className="inline-flex items-center gap-1"><Lock size={12} strokeWidth={1.8} /> Cerrado</span> : <span className="text-green-700">Abierto</span>}
+            {ciclo.incluye_autoevaluacion && ' · con autoevaluación'} · {cerrado ? <span className="inline-flex items-center gap-1"><Lock size={12} strokeWidth={1.8} /> Cerrada</span> : <span className="text-green-700">Abierta</span>}
           </p>
         </div>
         <div className="flex gap-2 flex-wrap">
           <button onClick={exportar} disabled={!filas.length} className={E.btnSecundario}><Download {...E.ICONO} /> Excel</button>
-          <button onClick={cambiarEstado} className={E.btnSecundario}>{cerrado ? <><Unlock {...E.ICONO} /> Reabrir</> : <><Lock {...E.ICONO} /> Cerrar ciclo</>}</button>
+          <button onClick={cambiarEstado} className={E.btnSecundario}>{cerrado ? <><Unlock {...E.ICONO} /> Reabrir</> : <><Lock {...E.ICONO} /> Cerrar evaluación</>}</button>
         </div>
       </div>
 
@@ -284,7 +284,7 @@ export default function CicloDesempeno() {
       {!cerrado && (
         <div className="flex flex-col sm:flex-row gap-4 justify-between">
           <div className={`${E.tarjeta} flex-1`}>
-            <div className={E.cabTarjeta}><h2 className={E.tituloTarj}><UserPlus {...E.ICONO} className={E.iconoTitulo} /> Agregar persona al ciclo</h2></div>
+            <div className={E.cabTarjeta}><h2 className={E.tituloTarj}><UserPlus {...E.ICONO} className={E.iconoTitulo} /> Agregar persona a la evaluación grupal</h2></div>
             <div className="px-5 py-4 flex gap-2">
               <select value={agregar} onChange={e => setAgregar(e.target.value)} className={`${E.input} flex-1`}>
                 <option value="">{fuera.length ? 'Seleccionar…' : esJefes ? 'Todos los jefes del plan ya están' : 'Todos los activos ya están'}</option>
@@ -295,7 +295,7 @@ export default function CicloDesempeno() {
           </div>
           {completas.length === 0 && (
             <button onClick={eliminarCiclo} className="self-end inline-flex items-center gap-1.5 text-sm text-feisen-gris-medio hover:text-feisen-rojo px-2 py-1.5">
-              <Trash2 size={14} strokeWidth={1.8} /> Eliminar ciclo
+              <Trash2 size={14} strokeWidth={1.8} /> Eliminar evaluación grupal
             </button>
           )}
         </div>

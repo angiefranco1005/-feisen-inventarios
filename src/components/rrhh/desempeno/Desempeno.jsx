@@ -122,14 +122,14 @@ export default function Desempeno() {
       <div className="flex items-end justify-between gap-3 flex-wrap">
         <div>
           <h1 className={E.tituloPagina}>Desempeño</h1>
-          <p className={E.subtituloPagina}>Ciclos de evaluación con el formato de cada cargo</p>
+          <p className={E.subtituloPagina}>Evaluaciones grupales con el formato de cada cargo</p>
         </div>
         <div className="flex gap-2">
           <button onClick={() => navigate('/rrhh/desempeno/plan-jefes')} className={E.btnSecundario}>
             <Briefcase {...E.ICONO} /> Plan de jefes
           </button>
           <button onClick={() => { setForm(FORM_VACIO()); setMsg(null); setModal(true) }} className={E.btnPrimario}>
-            <Plus {...E.ICONO} /> Nuevo ciclo
+            <Plus {...E.ICONO} /> Nueva evaluación grupal
           </button>
         </div>
       </div>
@@ -140,7 +140,7 @@ export default function Desempeno() {
         <div className={`${E.tarjeta} py-14 text-center`}>
           <Target size={28} strokeWidth={1.5} className="mx-auto text-feisen-gris-medio mb-2" />
           <p className="text-sm text-feisen-texto-2 max-w-md mx-auto">
-            Aún no hay ciclos. Cada evaluación toma el formato del cargo (Organigrama → cargo →
+            Aún no hay evaluaciones grupales. Cada evaluación toma el formato del cargo (Organigrama → cargo →
             Evaluación de desempeño): criterios y KPI's con su peso, que suman 100 %.
           </p>
         </div>
@@ -162,7 +162,7 @@ export default function Desempeno() {
                   <p className="text-[11px] text-feisen-gris-medio mt-1">{a.completas} de {a.total} completas</p>
                 </div>
                 <span className={`inline-flex items-center gap-1 text-xs ${c.estado === 'cerrado' ? 'text-feisen-texto-2' : 'text-green-700'}`}>
-                  {c.estado === 'cerrado' ? <><Lock size={12} strokeWidth={1.8} /> Cerrado</> : 'Abierto'}
+                  {c.estado === 'cerrado' ? <><Lock size={12} strokeWidth={1.8} /> Cerrada</> : 'Abierta'}
                 </span>
                 <ChevronRight size={16} strokeWidth={1.8} className="text-feisen-gris-medio" />
               </button>
@@ -172,7 +172,7 @@ export default function Desempeno() {
       )}
 
       {modal && (
-        <Modal titulo="Nuevo ciclo de evaluación" onCerrar={() => !creando && setModal(false)}>
+        <Modal titulo="Nueva evaluación grupal" onCerrar={() => !creando && setModal(false)}>
           <form onSubmit={crear} className="space-y-4">
             {msg && <Alerta tipo={msg.tipo} mensaje={msg.texto} />}
             <div className="flex border border-feisen-borde rounded-lg p-0.5 bg-white">
@@ -251,7 +251,7 @@ export default function Desempeno() {
             </div>
             <div className="flex gap-2 pt-1">
               <button type="button" disabled={creando} onClick={() => setModal(false)} className={`${E.btnSecundario} flex-1`}>Cancelar</button>
-              <button type="submit" disabled={creando} className={`${E.btnPrimario} flex-1`}>{creando ? 'Creando…' : 'Crear ciclo'}</button>
+              <button type="submit" disabled={creando} className={`${E.btnPrimario} flex-1`}>{creando ? 'Creando…' : 'Crear evaluación'}</button>
             </div>
           </form>
         </Modal>
