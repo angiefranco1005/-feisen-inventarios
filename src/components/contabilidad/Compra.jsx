@@ -3,7 +3,7 @@ import { Link, useParams } from 'react-router-dom'
 import { supabase } from '../../lib/supabase'
 import { useAviso } from '../shared/ui'
 import { Paperclip } from '../shared/iconos'
-import { Cargando, Error as Aviso, fechaCorta, pesos, textoCuenta, usePermisoConta } from './comun'
+import { Cargando, Error as Aviso, fechaCorta, pesos, textoCuenta, useCentros, usePermisoConta } from './comun'
 import { Renglon, accionFina, enlaceFino } from './DetalleFino'
 import FormatoDocumento, { Anulado, CAMPOS_PERSONA, Persona, RecienRegistrado, Resumen, Tarjeta, TarjetaNotas, botonAncho, botonAnchoSecundario, tarjeta, useDocumento } from './FormatoDocumento'
 import Historial from './Historial'
@@ -17,6 +17,7 @@ const CAMPOS = `${CAMPOS_COMPRA}, persona:conta_terceros(${CAMPOS_PERSONA}), cre
 export default function Compra() {
   const { id } = useParams()
   const { registra } = usePermisoConta()
+  const { nombreCentro } = useCentros()
   const [aviso, avisar] = useAviso()
   const [anulando, setAnulando] = useState(false)
   const [subiendo, setSubiendo] = useState(false)
@@ -61,7 +62,7 @@ export default function Compra() {
       {anulada && <Anulado por={c.anulador?.nombre} fecha={c.anulada_at} motivo={c.motivo_anulacion} />}
       <Tarjeta><Persona titulo="Proveedor" nombre={c.proveedor?.nombre} tercero={c.persona} /></Tarjeta>
       <Tarjeta titulo={<>Qué se compró<span className="font-normal text-feisen-texto-2"> · {lineas.length}</span></>} className="!py-1">
-        {lineas.map(l => <Renglon key={l.id} valor={pesos(l.subtotal)} detalle={`${textoCuenta(l.cuenta)}${Number(l.cantidad) !== 1 ? ` · ${Number(l.cantidad).toLocaleString('es-CO')} × ${pesos(l.precio_unitario)}` : ''}`}>{l.descripcion}</Renglon>)}
+        {lineas.map(l => <Renglon key={l.id} valor={pesos(l.subtotal)} detalle={`${textoCuenta(l.cuenta)}${l.centro_costo ? ` · ${nombreCentro(l.centro_costo)}` : ''}${Number(l.cantidad) !== 1 ? ` · ${Number(l.cantidad).toLocaleString('es-CO')} × ${pesos(l.precio_unitario)}` : ''}`}>{l.descripcion}</Renglon>)}
       </Tarjeta>
       {!anulada && <Tarjeta titulo="Pagos" className="!py-1">
         {c.pagos.map(a => <Renglon key={a.id} valor={pesos(a.valor)}><Link className={enlaceFino} to={`/contabilidad/pagos/${a.egreso.id}`}>{numeroCE(a.egreso.numero)}</Link> <span className="text-feisen-texto-2">· {fechaCorta(a.egreso.fecha)}</span></Renglon>)}

@@ -52,7 +52,7 @@ export default function PlanCuentas() {
   ), [cuentas, verArchivadas, clase, busqueda])
 
   const nuevaCuenta = padre => setAbierta({
-    nueva: true, codigo: padre ? siguienteCodigo(padre, cuentas) : '', nombre: '', exige_tercero: false, exige_centro: false,
+    nueva: true, codigo: padre ? siguienteCodigo(padre, cuentas) : '', nombre: '', exige_tercero: false, exige_centro: deResultado(padre?.codigo),
     banco: '', tipo_cuenta_banco: '', numero_cuenta_banco: '', notas: '', activa: true, padre,
   })
 
@@ -120,6 +120,9 @@ export default function PlanCuentas() {
     </div>
   )
 }
+
+// Ingresos, gastos y costos: una cuenta nueva de estas nace pidiendo centro de costo, para que el PyG por centro quede completo
+const deResultado = codigo => /^[4-7]/.test(codigo || '')
 
 function PanelCuenta({ cuenta, cuentas, puedeEditar, onCerrar, onNuevaSub, onGuardado }) {
   const [f, setF] = useState({
@@ -190,7 +193,10 @@ function PanelCuenta({ cuenta, cuentas, puedeEditar, onCerrar, onNuevaSub, onGua
         <label className="block">
           <span className={etiqueta}>Código</span>
           <input className={campo} value={f.codigo} inputMode="numeric" disabled={soloLectura || (!nueva && hijas.length > 0)}
-            onChange={e => cambiar('codigo', e.target.value.replace(/\D/g, '').slice(0, 8))} />
+            onChange={e => {
+              const codigo = e.target.value.replace(/\D/g, '').slice(0, 8)
+              setF(x => ({ ...x, codigo, ...(nueva && codigo[0] !== x.codigo[0] && { exige_centro: deResultado(codigo) }) }))
+            }} />
           {!nueva && <span className="text-xs text-feisen-texto-2">Si la cuenta ya tiene movimientos, la base no deja cambiarle el código.</span>}
         </label>
         <label className="block">

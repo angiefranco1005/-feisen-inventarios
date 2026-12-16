@@ -3548,6 +3548,13 @@ Pedido de Angie: lo que sale de la fundición de aluminio (poleas de la coquilla
 - **Pendiente de Angie:** crear los bancos de FC en Plan de cuentas (auxiliares de 111001); hasta entonces solo se paga en efectivo. Cuentas por pagar no trae lo que se debe en Odoo: eso es la fase 4.
 - Estos formularios no tienen borrador automático (`useBorrador`).
 
+## Centro de costo en compras y gastos (16/12/2026)
+- Pedido de Angie, para que el PyG por centro traiga también los costos. Va en cada renglón de la compra y pasa al asiento; un gasto compartido se parte en varios renglones.
+- Lo piden las cuentas de movimiento de las clases 5, 6 y 7 (casilla «Pide centro de costo» en Plan de cuentas), también en notas contables. No lo piden 539500 Ajuste al peso ni inventario y equipos (clase 1). Una cuenta nueva de clase 4 a 7 nace con la casilla encendida.
+- Propone el centro de la última compra a ese proveedor; un renglón nuevo copia el del anterior.
+- **Migración `2026-12-16_compras_centro_costo.sql`: PENDIENTE de correr (espera el OK de Angie).** La pantalla se guía por la casilla, así que sin la migración todo sigue como antes. Orden obligatorio: primero la pantalla publicada, después la migración.
+- Probado con datos inventados, sin conexión a la base. Falta probar el guardado real.
+
 ## Balance general y PyG de FC en Contabilidad (15/12/2026)
 - Pedido de Angie: verlos como en Odoo y filtrar por centro de costo, en vez de «Ventas por centro». Ese informe se quitó; `/contabilidad/ventas-centro` lleva al PyG con columnas por centro. La función `conta_ventas_por_centro` sigue en la base, sin uso. No hubo cambios en la base.
 - `Informes.jsx` (pantallas) y `calculoInformes.js` (cálculo). Solo cuenta lo contabilizado en el ERP. **No es Finanzas › EEFF**, que junta Feisen y FC con otros criterios.

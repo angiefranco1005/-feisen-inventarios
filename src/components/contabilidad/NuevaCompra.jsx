@@ -7,14 +7,14 @@ import { supabase } from '../../lib/supabase'
 import { fetchAllPages } from '../../utils/fetchAllPages'
 import { Segmentado, useAviso } from '../shared/ui'
 import { Paperclip, Plus, Trash2, UserPlus, X } from '../shared/iconos'
-import { Error as Aviso, Selector, botonSecundario, campo, etiqueta, fechaCorta, formatoEntrada, hoy, leerPesos, mensajeError, pesos, useCuentas } from './comun'
+import { Error as Aviso, Selector, SelectorCentro, botonSecundario, campo, etiqueta, fechaCorta, formatoEntrada, hoy, leerPesos, mensajeError, pesos, useCentros, useCuentas } from './comun'
 import { accionFina } from './DetalleFino'
 import { Campo } from './VentanaRegistro'
 import FormatoDocumento, { Persona, Resumen, Tarjeta, alRegistrar, botonAncho, botonAnchoSecundario, useProximo } from './FormatoDocumento'
 import { DE_COMPRA, DE_DINERO, TIPOS_SOPORTE, datosProveedor, idTercero, numeroCP, opcionesCuenta, problemaSoporte, redondear, subirSoporte, useProveedores } from './comunCompras'
 
 const GENERICO = 'generico'
-const renglon = (cuenta = null) => ({ k: nuevoId(), item: GENERICO, detalle: '', cuenta, cantidad: '1', precio: '' })
+const renglon = (cuenta = null, centro = '') => ({ k: nuevoId(), item: GENERICO, detalle: '', cuenta, centro, cantidad: '1', precio: '' })
 // "2", "1,5" o "1.5" (el punto es decimal); hasta 3 decimales, como la base
 const leerCantidad = t => { const n = parseFloat(String(t).trim().replace(',', '.')); return Number.isFinite(n) ? Math.round(n * 1000) / 1000 : 0 }
 const subtotal = r => redondear(leerCantidad(r.cantidad) * leerPesos(r.precio))
@@ -27,6 +27,7 @@ export default function NuevaCompra() {
   const [proximo, leerProximo] = useProximo('CP')
   const [compras, setCompras] = useState([])        // las ya registradas: proponen la cuenta de siempre y avisan si parece repetida
   const { cuentas } = useCuentas()
+  const { centros } = useCentros()
   const { opciones: proveedores, error: errorProveedores, recargar } = useProveedores()
   const [items, setItems] = useState([])
   const [proveedor, setProveedor] = useState(null)
@@ -48,7 +49,7 @@ export default function NuevaCompra() {
   })
 
   const cargarCompras = useCallback(() => fetchAllPages((d, h) => supabase.from('conta_compras')
-    .select('id, numero, fecha, estado, total, tercero_id, conta_compra_lineas(cuenta_id, orden)').order('numero', { ascending: false }).range(d, h))
+    .select('id, numero, fecha, estado, total, tercero_id, conta_compra_lineas(*)').order('numero', { ascending: false }).range(d, h))
     .then(({ data, error }) => { setCompras(data || []); if (error) setError(mensajeError(error)) }), [])
   useEffect(() => { cargarCompras() }, [cargarCompras])
   useEffect(() => {
@@ -61,13 +62,14 @@ export default function NuevaCompra() {
   const dinero = useMemo(() => opcionesCuenta(cuentas, DE_DINERO), [cuentas])
   const efectivo = dinero.find(c => c.codigo === '110500')
   const bancos = dinero.filter(c => c.codigo !== '110500')
+  const pideCentro = useMemo(() => new Set(cuentas.filter(c => c.exige_centro).map(c => c.id)), [cuentas]) // gastos y costos; se marca en Plan de cuentas
   const cambiar = (k, c) => setLineas(ls => ls.map(l => l.k === k ? { ...l, ...c } : l))
 
   const elegirProveedor = v => {
     setProveedor(v); setCreando(null)
     const anterior = compras.find(c => c.estado === 'contabilizada' && c.tercero_id === idTercero(v))
-    const cuenta = anterior && [...anterior.conta_compra_lineas].sort((a, b) => a.orden - b.orden)[0]?.cuenta_id
-    if (cuenta) setLineas(ls => ls.map(l => l.cuenta ? l : { ...l, cuenta }))
+    const primera = anterior && [...anterior.conta_compra_lineas].sort((a, b) => a.orden - b.orden)[0]
+    if (primera) setLineas(ls => ls.map(l => l.cuenta ? l : { ...l, cuenta: primera.cuenta_id, centro: l.centro || primera.centro_costo || '' }))
   }
   const crearProveedor = async () => {
     const [documento, dv] = creando.documento.replace(/[^\d-]/g, '').split('-')
@@ -88,6 +90,7 @@ export default function NuevaCompra() {
   const queda = redondear(total - pago)
   const igual = idTercero(proveedor) && total > 0 && compras.find(c => c.estado === 'contabilizada' && c.tercero_id === idTercero(proveedor) && c.fecha === cab.fecha && Number(c.total) === total)
   const falta = !proveedor ? 'Escoge el proveedor.' : !cab.fecha ? 'Escribe la fecha.' : lineas.some(l => !l.cuenta) ? 'Falta la cuenta en un renglón.'
+    : lineas.some(l => pideCentro.has(l.cuenta) && !l.centro) ? 'Falta el centro de costo en un renglón.'
     : lineas.some(l => subtotal(l) <= 0) ? 'Falta el valor en un renglón.' : !forma ? 'Indica cómo se pagó.'
       : forma !== 'debe' && !cuentaPago ? 'Escoge de qué banco salió.' : forma !== 'debe' && pago <= 0 ? 'Escribe cuánto se pagó.' : queda < 0 ? 'El pago es mayor que la compra.' : ''
 
@@ -96,7 +99,7 @@ export default function NuevaCompra() {
     borrador.idParaGuardar() // si se cierra la app aquí, al volver se pide revisar que no haya quedado
     const { data, error } = await supabase.rpc('conta_registrar_compra', {
       p_datos: { ...datosProveedor(proveedor), ...cab, vence: queda > 0 ? vence : '' },
-      p_lineas: lineas.map(l => ({ cuenta_id: l.cuenta, item_id: l.item === GENERICO ? null : l.item, cantidad: leerCantidad(l.cantidad), precio: leerPesos(l.precio),
+      p_lineas: lineas.map(l => ({ cuenta_id: l.cuenta, centro_costo: pideCentro.has(l.cuenta) ? l.centro : null, item_id: l.item === GENERICO ? null : l.item, cantidad: leerCantidad(l.cantidad), precio: leerPesos(l.precio),
         descripcion: l.item === GENERICO ? l.detalle.trim() || 'Genérico' : productos.find(p => p.id === l.item)?.texto })),
       p_pago: forma === 'debe' ? null : { cuenta_id: cuentaPago, valor: pago },
     })
@@ -158,7 +161,8 @@ export default function NuevaCompra() {
                 <Selector opciones={productos} valor={l.item} onCambiar={v => cambiar(l.k, { item: v || GENERICO })} placeholder="Genérico" vacio="No está en el inventario: usa Genérico" />
                 {l.item === GENERICO && <input aria-label={`Detalle del renglón ${i + 1}`} className={`${campo} mt-2`} value={l.detalle} placeholder="Detalle (opcional)" onChange={e => cambiar(l.k, { detalle: e.target.value })} />}</div>
               <div className="min-w-0"><span className={etiqueta}>Cuenta</span>
-                <Selector opciones={cuentasCompra} valor={l.cuenta} onCambiar={v => cambiar(l.k, { cuenta: v })} placeholder="Materia prima, transporte…" vacio="No hay una cuenta con ese nombre" /></div>
+                <Selector opciones={cuentasCompra} valor={l.cuenta} onCambiar={v => cambiar(l.k, { cuenta: v })} placeholder="Materia prima, transporte…" vacio="No hay una cuenta con ese nombre" />
+                {pideCentro.has(l.cuenta) && <SelectorCentro centros={centros} valor={l.centro} onCambiar={v => cambiar(l.k, { centro: v })} className="mt-2 min-h-[44px] sm:min-h-0 sm:!text-sm" />}</div>
             </div>
             <div className="grid grid-cols-[76px_minmax(0,1fr)_44px] sm:grid-cols-[90px_minmax(0,170px)_minmax(0,1fr)_44px] gap-3 items-end">
               <label className="block"><span className={etiqueta}>Cant.</span><input aria-label="Cantidad" className={numero} inputMode="decimal" value={l.cantidad} onFocus={e => e.target.select()} onChange={e => cambiar(l.k, { cantidad: e.target.value })} /></label>
@@ -167,7 +171,7 @@ export default function NuevaCompra() {
               <button type="button" aria-label={`Quitar renglón ${i + 1}`} disabled={lineas.length === 1} className="h-11 w-11 sm:h-10 grid place-items-center text-gray-400 hover:text-feisen-rojo disabled:opacity-30" onClick={() => setLineas(ls => ls.filter(x => x.k !== l.k))}><Trash2 size={16} /></button>
             </div>
           </li>))}</ul>
-        <div className="py-2 border-t border-feisen-borde-suave"><button type="button" className={`${accionFina} !text-feisen-azul`} onClick={() => setLineas(ls => [...ls, renglon(ls[ls.length - 1].cuenta)])}><Plus size={15} /> Otro renglón</button></div>
+        <div className="py-2 border-t border-feisen-borde-suave"><button type="button" className={`${accionFina} !text-feisen-azul`} onClick={() => setLineas(ls => [...ls, renglon(ls[ls.length - 1].cuenta, ls[ls.length - 1].centro)])}><Plus size={15} /> Otro renglón</button></div>
       </Tarjeta>
 
       <Tarjeta titulo="Cómo se pagó" className="space-y-4">
