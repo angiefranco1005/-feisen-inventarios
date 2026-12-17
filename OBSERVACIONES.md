@@ -3751,3 +3751,11 @@ Pedido de Angie: lo que sale de la fundición de aluminio (poleas de la coquilla
 - Remisión, compra, recibo y pago ya ponían tercero en cada renglón (revisado en `ventas_remisionar`, `conta_registrar_compra`, `ventas_registrar_recibo` y `conta_egreso_interno`), así que no cambian. En notas contables cada renglón toma el tercero del encabezado.
 - Plan de cuentas: se quitaron la casilla y la etiqueta «Pide tercero» (ya no distinguen nada). Al guardar siempre manda `exige_tercero: true`.
 - Ojo: las notas de cierre (utilidad del ejercicio) también piden tercero: FC misma o los socios.
+
+## 2026-12-17 — Dashboard de ventas: el Resumen pasa a formato tablero
+- Angie escogió la "Vista 2 · Tablero" entre 3 propuestas (muestra en `revisiones/dashboard-ventas-3-vistas.html`) y pidió: gráfica completa a lo ancho, "Requiere atención" abajo, rojo, filtro por mes o año y gráfica en barras o curvas.
+- Archivos: `src/components/of/ventas/plantilla.html` (bloque `#resumen`), `montarDashboardVentas.js` (sección "Resumen en formato tablero"; la pestaña Análisis no cambió), `ventas.css` (clases `.rz-*`).
+- Periodo: selector con meses (por defecto el último, el mes en curso) y "Todo AAAA". Mes = 4 indicadores con mini tendencia (vendido, proyección o variación vs. promedio de los 6 meses anteriores, clientes con compra, acumulado del año), gráfica de los últimos 12 meses con el mes elegido resaltado, clientes del mes y atención (dejaron de comprar en los 3 meses anteriores, compran menos de la mitad de su promedio, nuevos). Año = total, promedio mensual (sin el mes en curso), clientes, venta por cliente; la atención se calcula sobre el último mes de ese año.
+- Tocar un mes en la gráfica lo elige. Barras/Curvas se recuerda en el navegador (`ventas-rz-vista`). En curvas el eje no arranca en cero, para que se vea más el movimiento; en barras sí.
+- Colores: azul = Feisen, rojo = FC (como ya estaba), rojo también en "Requiere atención". Cifras en millones con separador ($6.120,8 M).
+- Probado con una página local (`revisiones/prueba-tablero.html`, totales reales por mes y clientes de ejemplo), escritorio y celular. No se vio dentro de la app con sesión iniciada.

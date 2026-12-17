@@ -6,55 +6,54 @@
 
 
 
-<!-- ============ RESUMEN ============ -->
-<div id="resumen" role="tabpanel" aria-labelledby="tab-resumen" class="stack">
-  <section>
-    <p class="a-tags" id="r-tags"><span class="tag t-blue">Abril – octubre 2026 · al 27/10</span> <span class="tag t-warn">Octubre en curso</span></p>
-    <h1>Resumen de ventas</h1>
-    <p class="lede" id="r-lede">Ventas a clientes sin IVA y cómo va octubre frente al promedio de abril a septiembre.</p>
-  </section>
-
-  <div class="co-row">
-    <span class="muted sm">Empresa:</span>
-    <div class="seg" role="group" aria-label="Empresa">
-      <button type="button" data-co="all" aria-pressed="true">Consolidado</button>
-      <button type="button" data-co="fe" aria-pressed="false">Feisen</button>
-      <button type="button" data-co="fc" aria-pressed="false">FC</button>
+<!-- ============ RESUMEN (tablero, 17/12/2026) ============ -->
+<div id="resumen" role="tabpanel" aria-labelledby="tab-resumen" class="rz">
+  <div class="rz-top">
+    <div>
+      <p class="rz-eye" id="rz-eye"></p>
+      <h1>Ventas</h1>
+    </div>
+    <div class="rz-ctl">
+      <label class="rz-per"><span class="sr">Periodo</span><select id="rz-per" aria-label="Periodo"></select></label>
+      <div class="seg" role="group" aria-label="Empresa">
+        <button type="button" data-co="all" aria-pressed="true">Consolidado</button>
+        <button type="button" data-co="fe" aria-pressed="false">Feisen</button>
+        <button type="button" data-co="fc" aria-pressed="false">FC</button>
+      </div>
     </div>
   </div>
 
-  <div class="kpis" id="r-kpis"></div>
+  <div class="rz-kpis" id="rz-kpis"></div>
 
-  <section class="card">
-    <div class="tm-head">
-      <div><h2 class="ch">Mes a mes</h2><p class="muted sm" id="r-mmnote">Octubre va al 27 (87 % del mes); la proyección supone el mismo ritmo hasta el 31. La línea punteada es el promedio de abril a septiembre.</p></div>
+  <section class="rz-card">
+    <div class="rz-head">
+      <div><h2 id="rz-graf-h">Venta por mes</h2><p class="rz-sub" id="rz-graf-p"></p></div>
+      <div class="seg" role="group" aria-label="Tipo de gráfica">
+        <button type="button" data-rzv="barras" aria-pressed="true">Barras</button>
+        <button type="button" data-rzv="curvas" aria-pressed="false">Curvas</button>
+      </div>
     </div>
-    <div class="lgd" id="r-lgd"></div>
-    <div class="mm" id="r-mm"></div>
+    <div class="rz-lgd" id="rz-lgd"></div>
+    <div class="rz-graf" id="rz-graf"></div>
   </section>
 
-  <section class="card">
-    <div class="tm-head">
-      <div><h2 class="ch">Comparativo por cliente</h2><p class="muted sm" id="r-cmpnote">Promedio mensual de abril a septiembre contra octubre. La variación compara octubre proyectado con ese promedio.</p></div>
-    </div>
-    <div class="tbl flat">
-      <table id="r-tbl">
-        <thead id="r-thead"><tr><th>Cliente</th><th class="num">Abr–sep<br><small>prom./mes</small></th><th class="num">Octubre<br><small>al 27</small></th><th class="num">Octubre<br><small>proyectado</small></th><th class="num">Variación</th></tr></thead>
-        <tbody></tbody>
-      </table>
-    </div>
-    <button class="btn" id="r-more" type="button">Ver todos los clientes</button>
+  <section class="rz-card">
+    <div class="rz-head"><div><h2 id="rz-cli-h">Clientes</h2><p class="rz-sub" id="rz-cli-p"></p></div></div>
+    <div class="rz-tbl"><table id="rz-tbl"><thead></thead><tbody></tbody></table></div>
+    <button class="rz-mas" id="rz-mas" type="button"></button>
   </section>
 
-  <div class="grid2">
-    <section class="card"><h2 class="ch" id="r-lost-h">Compraron en jul–sep y aún no en octubre</h2><p class="muted sm" id="r-lost-p">Para llamar: ordenados por lo que compraron de julio a septiembre</p><div class="rl" id="r-lost"></div></section>
-    <section class="card"><h2 class="ch" id="r-new-h">Clientes nuevos en octubre</h2><p class="muted sm" id="r-new-p">No compraron entre abril y septiembre</p><div class="rl" id="r-new"></div></section>
-  </div>
+  <section class="rz-card rz-atn">
+    <div class="rz-head"><div><h2><span class="rz-punto" aria-hidden="true"></span>Requiere atención</h2><p class="rz-sub" id="rz-atn-p"></p></div></div>
+    <div class="rz-atn-g">
+      <div><h3 id="rz-lost-h"></h3><p class="rz-sub" id="rz-lost-p"></p><div class="rz-lista" id="rz-lost"></div></div>
+      <div><h3 id="rz-baja-h"></h3><p class="rz-sub" id="rz-baja-p"></p><div class="rz-lista" id="rz-baja"></div></div>
+      <div><h3 id="rz-new-h"></h3><p class="rz-sub" id="rz-new-p"></p><div class="rz-lista nuevos" id="rz-new"></div></div>
+    </div>
+  </section>
 
-  <div class="note info">
-    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="color:var(--blue)"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4M12 8h.01"/></svg>
-    <p id="r-note"></p>
-  </div>
+  <p class="rz-nota" id="r-note"></p>
+  <div class="tip" id="rz-tip" role="tooltip" hidden></div>
 </div>
 
 <!-- ============ ANALISIS ============ -->
