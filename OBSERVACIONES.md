@@ -3552,8 +3552,9 @@ Pedido de Angie: lo que sale de la fundición de aluminio (poleas de la coquilla
 - Pedido de Angie, para que el PyG por centro traiga también los costos. Va en cada renglón de la compra y pasa al asiento; un gasto compartido se parte en varios renglones.
 - Lo piden las cuentas de movimiento de las clases 5, 6 y 7 (casilla «Pide centro de costo» en Plan de cuentas), también en notas contables. No lo piden 539500 Ajuste al peso ni inventario y equipos (clase 1). Una cuenta nueva de clase 4 a 7 nace con la casilla encendida.
 - Propone el centro de la última compra a ese proveedor; un renglón nuevo copia el del anterior.
-- **Migración `2026-12-16_compras_centro_costo.sql`: PENDIENTE de correr (espera el OK de Angie).** La pantalla se guía por la casilla, así que sin la migración todo sigue como antes. Orden obligatorio: primero la pantalla publicada, después la migración.
-- Probado con datos inventados, sin conexión a la base. Falta probar el guardado real.
+- Migración `2026-12-16_compras_centro_costo.sql` corrida el 17/12/2026 con el OK de Angie, con la pantalla ya publicada. Quedaron pidiendo centro 11 cuentas de gasto y costo, además de 412000 y 425502. No había compras ni gastos que corregir.
+- Probado en la base con compras que se deshicieron: un renglón de gasto sin centro se rechaza; con centro, la CP guarda el centro en el renglón y en el asiento, y la cuenta 220500 queda sin centro. No quedó nada guardado y la numeración no se movió.
+- **Ojo:** el plan de FC no tiene cuentas de inventario ni de equipos (clase 1 de movimiento), así que hoy todas las compras van a gasto o costo y todas piden centro. El renglón sin centro solo se probó con datos inventados en pantalla.
 
 ## Balance general y PyG de FC en Contabilidad (15/12/2026)
 - Pedido de Angie: verlos como en Odoo y filtrar por centro de costo, en vez de «Ventas por centro». Ese informe se quitó; `/contabilidad/ventas-centro` lleva al PyG con columnas por centro. La función `conta_ventas_por_centro` sigue en la base, sin uso. No hubo cambios en la base.
@@ -3561,7 +3562,7 @@ Pedido de Angie: lo que sale de la fundición de aluminio (poleas de la coquilla
 - PyG (`/contabilidad/resultados`): 41 − clases 6 y 7 = utilidad bruta; − clase 5 operacional = operacional; + 42 − 53 = neta. La 54 (impuesto de renta) sale aparte solo si tiene movimiento. Filtro por centro (incluye «Sin centro») y columnas por centro o por mes. Cada cuenta abre el auxiliar, que ahora también filtra por centro.
 - Balance (`/contabilidad/balance-general`): a una fecha. El resultado del año se calcula de las clases 4 a 7 sin esperar el cierre, y lo de años anteriores sin cerrar va en su propio renglón. Las clases 8 y 9 salen aparte como transitorias.
 - **El balance no tiene filtro por centro:** caja, clientes y proveedores no llevan centro en los asientos, así que filtrado no cuadraría. Muestra el resultado del año abierto por centro.
-- Pendiente: compras y gastos no piden centro. Mientras tanto la utilidad por centro sale inflada; el PyG lo avisa con el monto.
+- Desde el 17/12/2026 compras y gastos piden centro (sección de arriba). El aviso del PyG con el monto sin centro se queda, para las cuentas a las que se les quite la casilla.
 
 ## Remisiones y compras se registran en otra ventana (15/12/2026)
 
@@ -3610,7 +3611,7 @@ Pedido de Angie: lo que sale de la fundición de aluminio (poleas de la coquilla
 - Centro propuesto (`ventas_centros_sugeridos`): el último usado en una cotización; si no, por el nombre (polea o kg de hierro → Fundición Hierro, de aluminio → Aluminio, mantenimiento → Mantenimientos, FLETE → Construequipos); si no, el área que más lo fabrica. Siempre se puede cambiar.
 - Plan de cuentas: casilla «Pide centro de costo» (`exige_centro`), encendida en 412000 y 425502. Las notas contables a esas cuentas también lo piden.
 - Informe nuevo: Contabilidad › Reportes › Ventas por centro. El PDF del cliente no muestra el centro.
-- Pendiente: compras y gastos todavía no llevan centro.
+- Compras y gastos llevan centro desde el 17/12/2026 (ver «Centro de costo en compras y gastos»).
 - Migración `supabase/migraciones/2026-12-15_ventas_centro_costo.sql` corrida el 15/12/2026 con el OK de Angie. La CT-0001, la RM-0001 y su asiento quedaron en Construequipos, sin cambiar valores.
 
 ## 2026-12-15 — Contabilidad organizada como en Odoo
