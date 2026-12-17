@@ -22,7 +22,7 @@ export default function Remisiones() {
 
   const cargar = useCallback(async () => {
     const [r, s] = await Promise.all([
-      fetchAllPages((d, h) => supabase.from('ventas_remisiones').select('id, numero, fecha, vence, estado, total, cliente:conta_terceros(nombre), cotizacion:ventas_cotizaciones(numero)').order('numero', { ascending: false }).range(d, h)),
+      fetchAllPages((d, h) => supabase.from('ventas_remisiones').select('id, numero, odoo_nombre, fecha, vence, estado, total, cliente:conta_terceros(nombre), cotizacion:ventas_cotizaciones(numero)').order('numero', { ascending: false }).range(d, h)),
       fetchAllPages((d, h) => supabase.from('ventas_cartera').select('id, saldo').order('id').range(d, h)),
     ])
     const saldos = Object.fromEntries((s.data || []).map(x => [x.id, Number(x.saldo)]))
@@ -37,12 +37,12 @@ export default function Remisiones() {
     <div className="space-y-4">
       <ListaFina modulo="Contabilidad › Clientes" titulo="Remisiones" filas={filas} cargando={cargando} error={error} filtros={FILTROS} placeholder="Número o cliente"
         accion={registra && <BotonRegistro a="/contabilidad/remisiones/nueva">Nueva remisión</BotonRegistro>}
-        buscarEn={r => `${numeroRM(r.numero)} RM-${r.fecha.slice(0, 4)}-${String(r.numero).padStart(5, '0')} ${r.cliente?.nombre || ''} ${numeroCT(r.cotizacion?.numero)}`}
+        buscarEn={r => `${numeroRM(r.numero, r.odoo_nombre)} RM-${r.fecha.slice(0, 4)}-${String(r.numero).padStart(5, '0')} ${r.cliente?.nombre || ''} ${numeroCT(r.cotizacion?.numero)}`}
         columnas={{ persona: 'Cliente', ultima: 'Por cobrar' }} enlace={r => `/contabilidad/remisiones/${r.id}`}
         resumen={l => { const vivas = l.filter(r => r.estado === 'contabilizada'); return [pesos(sumar(vivas, 'total')), `por cobrar ${pesos(sumar(vivas, 'saldo'))}`] }}
         fila={r => {
           const anulada = r.estado === 'anulada', vencida = r.vence < hoy()
-          return { numero: numeroRM(r.numero), persona: r.cliente?.nombre, valor: r.total, apagada: anulada,
+          return { numero: numeroRM(r.numero, r.odoo_nombre), persona: r.cliente?.nombre, valor: r.total, apagada: anulada,
             ultima: anulada ? { texto: 'Anulada' } : r.saldo > 0 ? { texto: pesos(r.saldo), movil: vencida ? 'Vencida' : 'Debe', tono: vencida && 'rojo' } : { texto: 'Pagada', tono: 'gris' } }
         }}
         sinCoincidencias="Ninguna remisión coincide con lo que filtraste."

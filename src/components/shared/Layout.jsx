@@ -92,6 +92,7 @@ const NAV_ADMIN = [
   { to: '/contabilidad/plan',                 icon: ListTree,      label: 'Plan de cuentas',      modulo: 'Contabilidad', seccion: 'Contabilidad' },
   { to: '/contabilidad/terceros',             icon: UsersThree,    label: 'Terceros',             modulo: 'Contabilidad', seccion: 'Contabilidad' },
   { to: '/contabilidad/cierre',               icon: Lock,          label: 'Cierre de mes',        modulo: 'Contabilidad', seccion: 'Contabilidad' },
+  { to: '/contabilidad/odoo',                 icon: Download,      label: 'Traer de Odoo FC',     modulo: 'Contabilidad', seccion: 'Contabilidad' },
   { to: '/contabilidad/balance-general',      icon: Table,         label: 'Balance general',      modulo: 'Contabilidad', seccion: 'Reportes' },
   { to: '/contabilidad/resultados',           icon: ChartLine,     label: 'PyG',                  modulo: 'Contabilidad', seccion: 'Reportes' },
   { to: '/contabilidad/balance',              icon: Scale,         label: 'Balance de prueba',    modulo: 'Contabilidad', seccion: 'Reportes' },

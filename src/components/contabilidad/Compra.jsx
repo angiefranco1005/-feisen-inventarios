@@ -47,7 +47,7 @@ export default function Compra() {
   const compartido = c.pagos.find(a => redondear(c.pagos.filter(x => x.egreso.id === a.egreso.id).reduce((t, x) => t + Number(x.valor), 0)) !== Number(a.egreso.valor))
 
   return (
-    <FormatoDocumento {...formato} numero={numeroCP(c.numero)} persona={c.proveedor?.nombre} antes={<RecienRegistrado numero={numeroCP(c.numero)} />}
+    <FormatoDocumento {...formato} numero={numeroCP(c.numero, c.odoo_nombre)} persona={c.proveedor?.nombre} antes={<RecienRegistrado numero={numeroCP(c.numero, c.odoo_nombre)} />}
       estado={<Etiqueta tono={anulada || tarde ? 'rojo' : pagada ? 'azul' : 'neutro'}>{anulada ? 'Anulada' : tarde ? 'Vencida' : pagada ? 'Pagada' : 'Por pagar'}</Etiqueta>}
       etapas={!anulada && [['Registrada', fechaCorta(c.fecha), true], ['Soporte', c.soporte_path ? 'Adjunto' : 'Sin adjuntar', !!c.soporte_path], ['Pagada', pagada ? 'Completa' : pagado > 0 ? 'En parte' : 'Pendiente', pagada]]}
       lateral={<>
@@ -75,7 +75,7 @@ export default function Compra() {
           {registra && !anulada && <button type="button" className={`${accionFina} ${c.soporte_path ? '' : '!text-feisen-azul'}`} disabled={subiendo} onClick={() => archivoRef.current.click()}>{subiendo ? 'Subiendo…' : c.soporte_path ? 'Cambiar' : 'Adjuntar'}</button>}</div>
       </Tarjeta>
       <TarjetaNotas texto={c.notas} />
-      {anulando && <ModalMotivo titulo={`Anular ${numeroCP(c.numero)}`} boton="Anular compra"
+      {anulando && <ModalMotivo titulo={`Anular ${numeroCP(c.numero, c.odoo_nombre)}`} boton="Anular compra"
         explicacion={compartido ? `El pago ${numeroCE(compartido.egreso.numero)} también tiene dinero de otras compras o de anticipo. Anúlalo primero en Pagos a proveedores y después anula esta compra.` : c.pagos.length ? `También se anulan su asiento y ${c.pagos.length === 1 ? 'su pago' : 'sus pagos'} (${[...new Set(c.pagos.map(a => numeroCE(a.egreso.numero)))].join(', ')}): el dinero vuelve a la caja o al banco de donde salió.` : 'También se anula su asiento.'}
         onAnular={motivo => supabase.rpc('conta_anular_compra', { p_compra: id, p_motivo: motivo, p_anular_pagos: c.pagos.length > 0 })}
         onCerrar={() => setAnulando(false)} onListo={async () => { await recargar(); setAnulando(false); avisar('Compra anulada') }} />}

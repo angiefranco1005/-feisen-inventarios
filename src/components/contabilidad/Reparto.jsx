@@ -62,10 +62,10 @@ export default function Reparto({ titulo, numero, pendientes, aplicado, onCambia
           <li key={p.id} className={`grid grid-cols-[28px_minmax(0,1fr)_112px] ${COLUMNAS} gap-x-3 sm:gap-x-4 items-center py-1.5 sm:py-2`}>
             <label htmlFor={idCasilla} className="flex items-center min-h-[44px] sm:min-h-0 cursor-pointer">
               <input id={idCasilla} type="checkbox" className={casilla} checked={marcado} onChange={e => onCambiar(marcar(aplicado, pendientes, [p.id], e.target.checked, tope), true)} /></label>
-            <label htmlFor={idCasilla} className="min-w-0 cursor-pointer"><p className="break-words">{numero(p.numero)}{p.factura && <span className="text-feisen-texto-2"> · factura {p.factura}</span>}</p>
+            <label htmlFor={idCasilla} className="min-w-0 cursor-pointer"><p className="break-words">{numero(p.numero, p.odoo_nombre)}{p.factura && <span className="text-feisen-texto-2"> · factura {p.factura}</span>}</p>
               <p className="sm:hidden text-xs text-feisen-texto-2 whitespace-nowrap">Saldo {pesos(p.saldo)}</p><p className={`sm:hidden text-xs whitespace-nowrap ${tono}`}>{vencida ? 'Venció' : 'Vence'} el {fechaCorta(p.vence)}</p></label>
             <span className={`hidden sm:block ${tono}`}>{fechaCorta(p.vence)}</span><span className="hidden sm:block text-right">{pesos(p.saldo)}</span>
-            <input aria-label={`Valor para ${numero(p.numero)}`} className={`${campo} text-right ${leerPesos(aplicado[p.id]) > Number(p.saldo) ? '!border-feisen-rojo' : ''}`} inputMode="decimal" placeholder="0" value={aplicado[p.id] || ''} onFocus={e => e.target.select()}
+            <input aria-label={`Valor para ${numero(p.numero, p.odoo_nombre)}`} className={`${campo} text-right ${leerPesos(aplicado[p.id]) > Number(p.saldo) ? '!border-feisen-rojo' : ''}`} inputMode="decimal" placeholder="0" value={aplicado[p.id] || ''} onFocus={e => e.target.select()}
               onChange={e => onCambiar({ ...aplicado, [p.id]: e.target.value }, true)} onBlur={e => onCambiar({ ...aplicado, [p.id]: formatoEntrada(leerPesos(e.target.value)) }, true)} />
           </li>)
       })}</ul>

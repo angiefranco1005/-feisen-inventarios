@@ -23,7 +23,7 @@ const enlace = 'inline-flex items-center min-h-[44px] lg:min-h-0 text-xs text-fe
 // ellas el informe no cuadraría con la contabilidad. `signo`: 1 si el débito suma (clientes), −1 si resta (proveedores).
 export async function cargarNotas(codigo, signo) {
   const { data, error } = await fetchAllPages((d, h) => supabase.from('conta_lineas')
-    .select('id, tercero_id, debito, credito, cuenta:conta_cuentas!inner(codigo), comp:conta_comprobantes!inner(id, tipo, numero, fecha, concepto, estado, origen)')
+    .select('id, tercero_id, debito, credito, cuenta:conta_cuentas!inner(codigo), comp:conta_comprobantes!inner(id, tipo, numero, odoo_nombre, fecha, concepto, estado, origen)')
     .like('cuenta.codigo', `${codigo}%`).eq('comp.estado', 'contabilizado').eq('comp.origen', 'manual').order('id').range(d, h))
   const m = new Map()
   for (const l of data || []) {

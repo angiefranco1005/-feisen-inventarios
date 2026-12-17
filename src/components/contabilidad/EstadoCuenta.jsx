@@ -34,7 +34,7 @@ export default function EstadoCuenta() {
       const [t, l, r, c] = await Promise.all([
         supabase.from('conta_terceros').select('id, nombre, tipo_documento, numero_documento, dv').eq('id', id).maybeSingle(),
         fetchAllPages((d, h) => supabase.from('conta_lineas')
-          .select('id, orden, detalle, debito, credito, cuenta:conta_cuentas!inner(codigo, nombre), comp:conta_comprobantes!inner(id, tipo, numero, fecha, concepto, estado, origen, origen_id, contabilizado_at)')
+          .select('id, orden, detalle, debito, credito, cuenta:conta_cuentas!inner(codigo, nombre), comp:conta_comprobantes!inner(id, tipo, numero, odoo_nombre, fecha, concepto, estado, origen, origen_id, contabilizado_at)')
           .eq('tercero_id', id).eq('comp.estado', 'contabilizado').or('codigo.like.1305%,codigo.like.2205%', { referencedTable: 'cuenta' }).order('id').range(d, h)),
         fetchAllPages((d, h) => supabase.from('ventas_cartera').select('id, vence, saldo').eq('tercero_id', id).order('id').range(d, h)),
         fetchAllPages((d, h) => supabase.from('conta_por_pagar').select('id, vence, saldo, factura').eq('tercero_id', id).order('id').range(d, h)),

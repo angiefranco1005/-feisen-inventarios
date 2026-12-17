@@ -28,7 +28,7 @@ export default function Remision() {
   if (!r) return <FormatoDocumento {...formato} numero="Remisión">{error ? <Aviso mensaje={error} /> : <Cargando />}</FormatoDocumento>
 
   const pagos = r.ventas_recibo_aplicaciones.filter(a => a.recibo?.estado === 'contabilizado')
-  const pagado = pagos.reduce((s, a) => s + Number(a.valor), 0)
+  const pagado = Number(r.odoo_abonado || 0) + pagos.reduce((s, a) => s + Number(a.valor), 0)  // lo abonado en Odoo cuenta (traídas de Odoo)
   const saldo = Math.round((Number(r.total) - pagado) * 100) / 100
   const anulada = r.estado === 'anulada', pagada = saldo <= 0, vencida = !anulada && !pagada && r.vence < hoy()
   const lineas = [...r.ventas_remision_lineas].sort((a, b) => a.orden - b.orden)
@@ -40,12 +40,12 @@ export default function Remision() {
   }
 
   return (
-    <FormatoDocumento {...formato} numero={numeroRM(r.numero)} persona={r.cliente?.nombre} antes={<RecienRegistrado numero={numeroRM(r.numero)} />}
+    <FormatoDocumento {...formato} numero={numeroRM(r.numero, r.odoo_nombre)} persona={r.cliente?.nombre} antes={<RecienRegistrado numero={numeroRM(r.numero, r.odoo_nombre)} />}
       estado={<Etiqueta tono={anulada || vencida ? 'rojo' : pagada ? 'azul' : 'neutro'}>{anulada ? 'Anulada' : pagada ? 'Pagada' : vencida ? 'Vencida' : 'Por cobrar'}</Etiqueta>}
-      etapas={!anulada && [['Cotizada', numeroCT(r.cotizacion?.numero), true], ['Despachada', fechaCorta(r.fecha), true], ['Pagada', pagada ? 'Completa' : pagado > 0 ? 'En parte' : 'Pendiente', pagada]]}
+      etapas={!anulada && [['Cotizada', r.cotizacion_id ? numeroCT(r.cotizacion?.numero) : 'En Odoo', true], ['Despachada', fechaCorta(r.fecha), true], ['Pagada', pagada ? 'Completa' : pagado > 0 ? 'En parte' : 'Pendiente', pagada]]}
       lateral={<>
         <Resumen valor={r.total} datos={[['Hecha por', r.creador?.nombre || '—'], ['Fecha', fechaCorta(r.fecha)], ['Vence', r.vence === r.fecha ? 'De contado' : fechaCorta(r.vence)], !anulada && pagado > 0 && ['Pagado', pesos(pagado)], !anulada && !pagada && ['Por cobrar', pesos(saldo)],
-          ['Cotización', puedeRuta('/ventas/cotizaciones') ? <Link className={enlaceFino} to={`/ventas/cotizaciones/${r.cotizacion_id}`}>{numeroCT(r.cotizacion?.numero)}</Link> : numeroCT(r.cotizacion?.numero)],
+          r.cotizacion_id ? ['Cotización', puedeRuta('/ventas/cotizaciones') ? <Link className={enlaceFino} to={`/ventas/cotizaciones/${r.cotizacion_id}`}>{numeroCT(r.cotizacion?.numero)}</Link> : numeroCT(r.cotizacion?.numero)] : ['Viene de', 'Odoo FC (saldo pendiente al traerla)'],
           veContabilidad && ['Asiento', <Link className={enlaceFino} to={`/contabilidad/comprobantes/${r.comprobante_id}`}>Ver asiento</Link>]]}>
           <Aviso mensaje={error} />
           <button type="button" className={botonAncho} disabled={bajando} onClick={pdf}><FileDown size={16} /> {bajando ? 'Un momento…' : 'Descargar PDF'}</button>
@@ -64,7 +64,7 @@ export default function Remision() {
         {pagada ? <Renglon gris>No debe nada.</Renglon> : <Renglon total={pagos.length > 0} valor={pesos(saldo)}>Falta por pagar</Renglon>}
       </Tarjeta>}
       <TarjetaNotas texto={r.notas} />
-      {anulando && <ModalMotivo titulo={`Anular ${numeroRM(r.numero)}`} boton="Anular remisión" explicacion="También se anula su asiento, y lo despachado vuelve a quedar pendiente en la cotización."
+      {anulando && <ModalMotivo titulo={`Anular ${numeroRM(r.numero, r.odoo_nombre)}`} boton="Anular remisión" explicacion="También se anula su asiento, y lo despachado vuelve a quedar pendiente en la cotización."
         onAnular={motivo => supabase.rpc('ventas_anular_remision', { p_remision: r.id, p_motivo: motivo })} onCerrar={() => setAnulando(false)} onListo={async () => { await recargar(); setAnulando(false); avisar('Remisión anulada') }} />}
       {aviso}
     </FormatoDocumento>

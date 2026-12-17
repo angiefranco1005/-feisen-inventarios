@@ -12,7 +12,7 @@ export const NIVELES = [
 export const nombreNivel = n => `${n} · ${NIVELES.find(x => x.n === Number(n))?.nombre || ''}`
 const numero = (prefijo, n) => n ? `${prefijo}-${String(n).padStart(4, '0')}` : ''
 export const numeroCT = n => numero('CT', n)
-export const numeroRM = n => numero('RM', n)
+export const numeroRM = (n, odoo) => odoo || numero('RM', n)  // las traídas de Odoo, con su nombre de Odoo
 export const numeroRC = n => numero('RC', n)
 
 // Cantidades y descuentos: "2", "1,5" o "1.5" → número (aquí el punto es decimal, no de miles)

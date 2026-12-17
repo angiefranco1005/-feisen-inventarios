@@ -38,7 +38,8 @@ export const ultimoDiaMes = iso => {
   return `${iso.slice(0, 7)}-${String(new Date(y, m, 0).getDate()).padStart(2, '0')}`
 }
 export const nombreMes = iso => new Date(`${iso.slice(0, 7)}-15T12:00:00`).toLocaleDateString('es-CO', { month: 'long', year: 'numeric' })
-export const numeroComprobante = c => c?.numero ? `${c.tipo}-${String(c.numero).padStart(4, '0')}` : 'Borrador'
+// Los traídos de Odoo (tipo OD) se muestran con su nombre de Odoo, p. ej. CF/2026/00832
+export const numeroComprobante = c => c?.odoo_nombre || (c?.numero ? `${c.tipo}-${String(c.numero).padStart(4, '0')}` : 'Borrador')
 
 // Clase del PUC → nombre corto, para agrupar
 export const CLASES = { 1: 'Activo', 2: 'Pasivo', 3: 'Patrimonio', 4: 'Ingresos', 5: 'Gastos', 6: 'Costos de ventas', 7: 'Costos de producción', 8: 'Cuentas de orden deudoras', 9: 'Transitorias' }

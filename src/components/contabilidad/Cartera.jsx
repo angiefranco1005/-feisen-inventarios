@@ -31,7 +31,7 @@ export default function Cartera() {
     if (!datos) return []
     const deben = new Set(datos.remisiones.map(r => r.tercero_id))
     return [
-      ...datos.remisiones.map(r => ({ ...r, numero: numeroRM(r.numero), valor: Number(r.saldo), a: `/contabilidad/remisiones/${r.id}` })),
+      ...datos.remisiones.map(r => ({ ...r, numero: numeroRM(r.numero, r.odoo_nombre), valor: Number(r.saldo), a: `/contabilidad/remisiones/${r.id}` })),
       ...datos.favores.map(f => ({ ...f, numero: numeroRC(f.numero), detalle: 'saldo a favor', vence: f.fecha, valor: -Number(f.disponible), a: `/contabilidad/recibos/${f.id}`, accion: registra && deben.has(f.tercero_id) && ['Aplicar', `/contabilidad/recibos/nuevo?favor=${f.id}`] })),
       ...datos.notas,
     ]

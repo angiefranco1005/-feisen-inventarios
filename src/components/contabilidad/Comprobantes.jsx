@@ -32,7 +32,7 @@ export default function Comprobantes() {
     const desde = primerDiaMes(`${mes}-01`), hasta = ultimoDiaMes(`${mes}-01`)
     const [r, b] = await Promise.all([
       fetchAllPages((d, h) => supabase.from('conta_comprobantes')
-        .select('id, tipo, numero, fecha, concepto, estado, total, created_at, tercero:conta_terceros(nombre), conta_lineas(debito)')
+        .select('id, tipo, numero, odoo_nombre, fecha, concepto, estado, total, created_at, tercero:conta_terceros(nombre), conta_lineas(debito)')
         .gte('fecha', desde).lte('fecha', hasta).order('fecha', { ascending: false }).order('numero', { ascending: false }).range(d, h)),
       supabase.from('conta_comprobantes').select('fecha').eq('estado', 'borrador').or(`fecha.lt.${desde},fecha.gt.${hasta}`),
     ])

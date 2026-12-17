@@ -10,7 +10,7 @@ import { numeroCE, numeroCP, redondear } from './comunCompras'
 import { Etiqueta } from '../ventas/comun'
 import ModalMotivo from '../ventas/ModalMotivo'
 
-const CAMPOS = `*, proveedor:conta_terceros(${CAMPOS_PERSONA}), cuenta:conta_cuentas(codigo, nombre), creador:profiles!conta_egresos_creado_por_fkey(nombre), anulador:profiles!conta_egresos_anulado_por_fkey(nombre), conta_egreso_aplicaciones(id, valor, compra:conta_compras(id, numero, fecha))`
+const CAMPOS = `*, proveedor:conta_terceros(${CAMPOS_PERSONA}), cuenta:conta_cuentas(codigo, nombre), creador:profiles!conta_egresos_creado_por_fkey(nombre), anulador:profiles!conta_egresos_anulado_por_fkey(nombre), conta_egreso_aplicaciones(id, valor, compra:conta_compras(id, numero, odoo_nombre, fecha))`
 
 export default function Pago() {
   const { id } = useParams()
@@ -42,7 +42,7 @@ export default function Pago() {
       {anulado && <Anulado por={r.anulador?.nombre} fecha={r.anulado_at} motivo={r.motivo_anulacion} />}
       <Tarjeta><Persona titulo="Proveedor" nombre={r.proveedor?.nombre} tercero={r.proveedor} /></Tarjeta>
       <Tarjeta titulo={anulado ? 'Compras que pagaba' : 'Compras que pagó'} className="!py-1">
-        {aplicaciones.map(a => <Renglon key={a.id} valor={pesos(a.valor)}><Link className={enlaceFino} to={`/contabilidad/compras/${a.compra?.id}`}>{numeroCP(a.compra?.numero)}</Link>{a.compra && <span className="text-feisen-texto-2"> · {fechaCorta(a.compra.fecha)}</span>}</Renglon>)}
+        {aplicaciones.map(a => <Renglon key={a.id} valor={pesos(a.valor)}><Link className={enlaceFino} to={`/contabilidad/compras/${a.compra?.id}`}>{numeroCP(a.compra?.numero, a.compra?.odoo_nombre)}</Link>{a.compra && <span className="text-feisen-texto-2"> · {fechaCorta(a.compra.fecha)}</span>}</Renglon>)}
         {anulado ? !aplicaciones.length && <Renglon gris>Nada.</Renglon> : disponible > 0 && <Renglon total={aplicaciones.length > 0} valor={pesos(disponible)}>Anticipo sin aplicar</Renglon>}
       </Tarjeta>
       <TarjetaNotas texto={r.notas} />

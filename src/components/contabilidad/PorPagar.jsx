@@ -31,7 +31,7 @@ export default function PorPagar() {
     if (!datos) return []
     const deben = new Set(datos.compras.map(c => c.tercero_id))
     return [
-      ...datos.compras.map(c => ({ ...c, numero: numeroCP(c.numero), detalle: c.factura && `factura ${c.factura}`, valor: Number(c.saldo), a: `/contabilidad/compras/${c.id}` })),
+      ...datos.compras.map(c => ({ ...c, numero: numeroCP(c.numero, c.odoo_nombre), detalle: c.factura && `factura ${c.factura}`, valor: Number(c.saldo), a: `/contabilidad/compras/${c.id}` })),
       ...datos.anticipos.map(a => ({ ...a, numero: numeroCE(a.numero), detalle: 'anticipo', vence: a.fecha, valor: -Number(a.disponible), a: `/contabilidad/pagos/${a.id}`, accion: registra && deben.has(a.tercero_id) && ['Aplicar', `/contabilidad/pagos/nuevo?anticipo=${a.id}`] })),
       ...datos.notas,
     ]

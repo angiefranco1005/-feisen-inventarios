@@ -10,7 +10,7 @@ import { redondear } from './comunCompras'
 import { Etiqueta, numeroRC, numeroRM } from '../ventas/comun'
 import ModalMotivo from '../ventas/ModalMotivo'
 
-const CAMPOS = `*, cliente:conta_terceros(${CAMPOS_PERSONA}), cuenta:conta_cuentas(codigo, nombre), creador:profiles!ventas_recibos_creado_por_fkey(nombre), anulador:profiles!ventas_recibos_anulado_por_fkey(nombre), ventas_recibo_aplicaciones(id, valor, remision:ventas_remisiones(id, numero, fecha))`
+const CAMPOS = `*, cliente:conta_terceros(${CAMPOS_PERSONA}), cuenta:conta_cuentas(codigo, nombre), creador:profiles!ventas_recibos_creado_por_fkey(nombre), anulador:profiles!ventas_recibos_anulado_por_fkey(nombre), ventas_recibo_aplicaciones(id, valor, remision:ventas_remisiones(id, numero, odoo_nombre, fecha))`
 
 export default function Recibo() {
   const { id } = useParams()
@@ -42,7 +42,7 @@ export default function Recibo() {
       {anulado && <Anulado por={r.anulador?.nombre} fecha={r.anulado_at} motivo={r.motivo_anulacion} />}
       <Tarjeta><Persona titulo="Cliente" nombre={r.cliente?.nombre} tercero={r.cliente} /></Tarjeta>
       <Tarjeta titulo={anulado ? 'Remisiones que pagaba' : 'Remisiones que pagó'} className="!py-1">
-        {aplicaciones.map(a => <Renglon key={a.id} valor={pesos(a.valor)}><Link className={enlaceFino} to={`/contabilidad/remisiones/${a.remision?.id}`}>{numeroRM(a.remision?.numero)}</Link>{a.remision && <span className="text-feisen-texto-2"> · {fechaCorta(a.remision.fecha)}</span>}</Renglon>)}
+        {aplicaciones.map(a => <Renglon key={a.id} valor={pesos(a.valor)}><Link className={enlaceFino} to={`/contabilidad/remisiones/${a.remision?.id}`}>{numeroRM(a.remision?.numero, a.remision?.odoo_nombre)}</Link>{a.remision && <span className="text-feisen-texto-2"> · {fechaCorta(a.remision.fecha)}</span>}</Renglon>)}
         {anulado ? !aplicaciones.length && <Renglon gris>Nada.</Renglon> : disponible > 0 && <Renglon total={aplicaciones.length > 0} valor={pesos(disponible)}>Saldo a favor sin aplicar</Renglon>}
       </Tarjeta>
       <TarjetaNotas texto={r.notas} />

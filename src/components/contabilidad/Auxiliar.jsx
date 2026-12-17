@@ -41,7 +41,7 @@ export default function Auxiliar() {
       const ids = cuentaId ? cuentas.filter(c => c.codigo.startsWith(cuentaPorId[cuentaId]?.codigo ?? '~')).map(c => c.id) : null
       const { data, error } = await fetchAllPages((d, h) => {
         let q = supabase.from('conta_lineas')
-          .select('id, cuenta_id, tercero_id, centro_costo, detalle, debito, credito, orden, comp:conta_comprobantes!inner(id, tipo, numero, fecha, concepto, estado)')
+          .select('id, cuenta_id, tercero_id, centro_costo, detalle, debito, credito, orden, comp:conta_comprobantes!inner(id, tipo, numero, odoo_nombre, fecha, concepto, estado)')
           .eq('comp.estado', 'contabilizado').lte('comp.fecha', hasta)
         if (ids) q = q.in('cuenta_id', ids)
         if (terceroId) q = q.eq('tercero_id', terceroId)

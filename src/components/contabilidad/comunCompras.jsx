@@ -6,7 +6,7 @@ import { fetchAllPages } from '../../utils/fetchAllPages'
 import { mensajeError, textoCuenta, textoTercero, useTerceros } from './comun'
 
 const numero = (prefijo, n) => n ? `${prefijo}-${String(n).padStart(4, '0')}` : ''
-export const numeroCP = n => numero('CP', n)
+export const numeroCP = (n, odoo) => odoo || numero('CP', n)  // las traídas de Odoo, con su nombre de Odoo
 export const numeroCE = n => numero('CE', n)
 export const redondear = n => Math.round(Number(n || 0) * 100) / 100
 

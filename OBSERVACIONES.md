@@ -3759,3 +3759,14 @@ Pedido de Angie: lo que sale de la fundición de aluminio (poleas de la coquilla
 - Tocar un mes en la gráfica lo elige. Barras/Curvas se recuerda en el navegador (`ventas-rz-vista`). En curvas el eje no arranca en cero, para que se vea más el movimiento; en barras sí.
 - Colores: azul = Feisen, rojo = FC (como ya estaba), rojo también en "Requiere atención". Cifras en millones con separador ($6.120,8 M).
 - Probado con una página local (`revisiones/prueba-tablero.html`, totales reales por mes y clientes de ejemplo), escritorio y celular. No se vio dentro de la app con sesión iniciada.
+
+## 2026-12-17 · Contabilidad › Traer de Odoo FC (prueba de la fase 4)
+- Pedido de Angie: "probemos corriendo toda la info que tiene odoo". Decidió: todo el historial asiento por asiento, como **prueba que se borra de un golpe**, y las facturas pendientes con su número de Odoo en Cartera y Por pagar.
+- Pantalla `/contabilidad/odoo` (nivel `todo`): trae terceros → asientos (páginas de 200, sigue donde iba si se corta) → pendientes, y compara saldo por cuenta contra Odoo. Botón «Borrar lo traído» (`conta_borrar_odoo`).
+- Lee Odoo con la edge function `odoo-fc-historial` (solo lectura). Escribe con `conta_traer_terceros_odoo`, `conta_traer_asientos_odoo`, `conta_traer_pendientes_odoo` (migraciones `2026-12-17_traer_odoo_fc*.sql`). Todo lo traído es tipo **OD**, `origen='odoo'`, con `odoo_id`/`odoo_nombre`; en pantalla sale con su nombre de Odoo (CF/2026/…).
+- Cuentas que el ERP no tiene, llevadas a otras (decisión de Angie): 111001/111003/111004 → 11100101 «Banco Odoo FC»; 133003 → 130500; 233506 → 220500; 510510 → 720511; 513504 y 523500 → 733505; 999999 → 370500. Renglones sin tercero → FC S.A.S.
+- **Gotcha:** en Odoo hay contactos repetidos con el mismo NIT, y el ERP no deja dos terceros con el mismo documento: el enlace va en `conta_odoo_terceros` (varios contactos de Odoo → un tercero). La cabecera de una factura a veces trae un contacto que no está en ningún renglón: lo pendiente toma el tercero del renglón 13 / 22-23.
+- Resultado 17/12: 18.325 asientos, 40.843 renglones, 1.050 contactos (1.007 terceros nuevos), todo contabilizado, débitos = créditos. Las 21 cuentas cuadran peso a peso con Odoo. Pendientes: 42 facturas de venta ($85,1 M) y 87 compras ($145,2 M).
+- **Ojo cartera:** por documentos da $85,1 M, pero la cuenta 130500 en Odoo (y en el ERP) dice $29,1 M: hay abonos en Odoo sin conciliar contra su factura. Revisar antes de confiar en Cartera.
+- **Gotcha de velocidad:** las políticas RLS llamaban `conta_nivel_minimo()` por fila; con el historial, contar comprobantes pasaba de 8 s y se cortaba. Arreglo: envolverlas en `(SELECT …)` (`2026-12-17_politicas_select_una_vez.sql`, 22 s → 0,04 s). Pendiente de correr con el OK de Angie.
+- Ese mismo día se borró lo de prueba de diciembre (RM-1, RC-1, CP-1, CE-1 y sus asientos) y los contadores volvieron a 1. CT-0001 se dejó.

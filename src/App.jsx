@@ -84,6 +84,7 @@ import AuxiliarConta            from './components/contabilidad/Auxiliar'
 import { BalanceGeneral, EstadoResultados } from './components/contabilidad/Informes'
 import BalancePrueba            from './components/contabilidad/BalancePrueba'
 import CierreMes                from './components/contabilidad/CierreMes'
+import TraerOdoo               from './components/contabilidad/TraerOdoo'
 import RecibosCaja              from './components/contabilidad/Recibos'
 import CarteraClientes          from './components/contabilidad/Cartera'
 import ComprasConta             from './components/contabilidad/Compras'
@@ -169,7 +170,7 @@ function AppRoutes() {
     '/rrhh/desempeno': <Desempeno />, '/rrhh/desempeno/plan-jefes': <PlanJefes />, '/rrhh/desempeno/:cicloId': <CicloDesempeno />, '/rrhh/desempeno/:cicloId/:evalId': <EvaluacionPersona />, '/rrhh/dotacion': <EntregasDotacion />,
     '/finanzas/posicion': <PosicionFinanzas />, '/finanzas/flujo': <FlujoCaja />, '/finanzas/eeff': <Eeff />, '/finanzas/impuestos': <Impuestos />,
     '/contabilidad/comprobantes': <ComprobantesConta />, '/contabilidad/comprobantes/:id': <ComprobanteConta />, '/contabilidad/plan': <PlanCuentas />,
-    '/contabilidad/terceros': <TercerosConta />, '/contabilidad/auxiliar': <AuxiliarConta />, '/contabilidad/balance': <BalancePrueba />, '/contabilidad/balance-general': <BalanceGeneral />, '/contabilidad/resultados': <EstadoResultados />, '/contabilidad/cierre': <CierreMes />,
+    '/contabilidad/terceros': <TercerosConta />, '/contabilidad/auxiliar': <AuxiliarConta />, '/contabilidad/balance': <BalancePrueba />, '/contabilidad/balance-general': <BalanceGeneral />, '/contabilidad/resultados': <EstadoResultados />, '/contabilidad/cierre': <CierreMes />, '/contabilidad/odoo': <TraerOdoo />,
     '/contabilidad/recibos': <RecibosCaja />, '/contabilidad/recibos/nuevo': <NuevoRecibo />, '/contabilidad/recibos/:id': <Recibo />, '/contabilidad/cartera': <CarteraClientes />,
     '/contabilidad/compras': <ComprasConta />, '/contabilidad/compras/nueva': <NuevaCompra />, '/contabilidad/compras/:id': <Compra />, '/contabilidad/pagos': <PagosProveedores />, '/contabilidad/pagos/nuevo': <NuevoPago />, '/contabilidad/pagos/:id': <Pago />, '/contabilidad/por-pagar': <PorPagar />, '/contabilidad/cuentas/:id': <EstadoCuenta />,
     '/ventas/cotizaciones': <Cotizaciones />, '/ventas/cotizaciones/:id': <Cotizacion />, '/contabilidad/remisiones': <Remisiones />, '/contabilidad/remisiones/nueva': <NuevaRemision />, '/contabilidad/remisiones/:id': <Remision />, '/ventas/precios': <ListaPrecios />,
