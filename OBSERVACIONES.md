@@ -3745,3 +3745,9 @@ Pedido de Angie: lo que sale de la fundición de aluminio (poleas de la coquilla
 - En escritorio (lg) hay un panel a la izquierda: Todas, cada clase con su flecha, y al desplegarla sus grupos de 2 dígitos. El número al lado es cuántas cuentas de movimiento tiene. Clic en una clase o grupo filtra la lista; otro clic en el mismo vuelve al nivel de arriba. Archivadas va abajo, aparte.
 - En celular el panel no cabe: siguen los chips de clase y, al escoger una, sale una segunda fila con sus grupos.
 - El filtro es por prefijo del código (`filtro`: '' | '5' | '51'), así que también recoge subcuentas y auxiliares. No hubo cambios en la base.
+
+### Todas las cuentas piden tercero (17/12/2026)
+- Angie: "recuerda, todas las cuentas piden tercero". Migración `2026-12-17_todas_cuentas_piden_tercero.sql` CORRIDA el 17/12: `exige_tercero` en true en las 75 cuentas y por defecto en las nuevas. Antes solo la tenían 130500, 136500, 220500 y 510500.
+- Remisión, compra, recibo y pago ya ponían tercero en cada renglón (revisado en `ventas_remisionar`, `conta_registrar_compra`, `ventas_registrar_recibo` y `conta_egreso_interno`), así que no cambian. En notas contables cada renglón toma el tercero del encabezado.
+- Plan de cuentas: se quitaron la casilla y la etiqueta «Pide tercero» (ya no distinguen nada). Al guardar siempre manda `exige_tercero: true`.
+- Ojo: las notas de cierre (utilidad del ejercicio) también piden tercero: FC misma o los socios.

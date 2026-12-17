@@ -65,14 +65,14 @@ export default function PlanCuentas() {
   ), [cuentas, verArchivadas, filtro, busqueda])
 
   const nuevaCuenta = padre => setAbierta({
-    nueva: true, codigo: padre ? siguienteCodigo(padre, cuentas) : '', nombre: '', exige_tercero: false, exige_centro: deResultado(padre?.codigo),
+    nueva: true, codigo: padre ? siguienteCodigo(padre, cuentas) : '', nombre: '', exige_tercero: true, exige_centro: deResultado(padre?.codigo),
     banco: '', tipo_cuenta_banco: '', numero_cuenta_banco: '', notas: '', activa: true, padre,
   })
 
   return (
     <div className="space-y-4">
       <EncabezadoPagina modulo="Contabilidad" titulo="Plan de cuentas"
-        subtitulo="Las cuentas de FC. Las que dicen «Resumen» suman lo de sus subcuentas y no reciben movimientos.">
+        subtitulo="Las cuentas de FC. Todas piden tercero. Las que dicen «Resumen» suman lo de sus subcuentas y no reciben movimientos.">
         {todo && <button type="button" className={botonPrincipal} onClick={() => nuevaCuenta(null)}><Plus size={16} /> Nueva cuenta</button>}
       </EncabezadoPagina>
 
@@ -170,7 +170,6 @@ export default function PlanCuentas() {
                       )}
                     </span>
                     {!c.acepta_movimiento && c.nivel > 2 && <span className="hidden sm:inline rounded-md px-2 py-0.5 text-xs font-medium bg-feisen-fondo text-feisen-texto-2">Resumen</span>}
-                    {c.exige_tercero && <span className="hidden sm:inline rounded-md px-2 py-0.5 text-xs font-medium bg-feisen-azul-suave text-feisen-azul">Pide tercero</span>}
                     {c.exige_centro && <span className="hidden sm:inline rounded-md px-2 py-0.5 text-xs font-medium bg-feisen-azul-suave text-feisen-azul">Pide centro</span>}
                     <ChevronRight size={16} className="text-gray-300 shrink-0" />
                   </button>
@@ -239,7 +238,7 @@ function PanelCuenta({ cuenta, cuentas, puedeEditar, onCerrar, onNuevaSub, onGua
     const v = validar(); if (v) { setError(v); return }
     setGuardando(true); setError('')
     const fila = {
-      codigo: f.codigo, nombre: f.nombre.trim(), exige_tercero: f.exige_tercero, exige_centro: f.exige_centro, notas: f.notas.trim() || null,
+      codigo: f.codigo, nombre: f.nombre.trim(), exige_tercero: true /* todas las cuentas de FC piden tercero (Angie, 17/12/2026) */, exige_centro: f.exige_centro, notas: f.notas.trim() || null,
       banco: f.banco.trim() || null, tipo_cuenta_banco: f.tipo_cuenta_banco || null, numero_cuenta_banco: f.numero_cuenta_banco.trim() || null,
     }
     const { error } = nueva
@@ -285,12 +284,7 @@ function PanelCuenta({ cuenta, cuentas, puedeEditar, onCerrar, onNuevaSub, onGua
           <span className={etiqueta}>Nombre</span>
           <input className={campo} value={f.nombre} disabled={soloLectura} onChange={e => cambiar('nombre', e.target.value)} autoFocus={nueva} />
         </label>
-        <label className="flex items-start gap-3 py-1">
-          <input type="checkbox" className="mt-1 w-4 h-4" checked={f.exige_tercero} disabled={soloLectura} onChange={e => cambiar('exige_tercero', e.target.checked)} />
-          <span className="text-sm text-feisen-texto">Pide tercero
-            <span className="block text-xs text-feisen-texto-2">Ningún comprobante se contabiliza con esta cuenta sin decir el cliente, proveedor o trabajador.</span>
-          </span>
-        </label>
+        <p className="text-xs text-feisen-texto-2">Todas las cuentas piden tercero: ningún renglón se contabiliza sin decir el cliente, proveedor o trabajador.</p>
         <label className="flex items-start gap-3 py-1">
           <input type="checkbox" className="mt-1 w-4 h-4" checked={f.exige_centro} disabled={soloLectura} onChange={e => cambiar('exige_centro', e.target.checked)} />
           <span className="text-sm text-feisen-texto">Pide centro de costo
