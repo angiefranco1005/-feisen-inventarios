@@ -13,8 +13,8 @@ const SEIS = `${CINCO} lg:grid-cols-[minmax(0,1fr)_minmax(0,.9fr)_minmax(0,2.2fr
 const TONOS = { rojo: 'text-feisen-rojo', ambar: 'text-amber-700', gris: 'text-gray-400' }
 export const botonFino = `${botonPrincipal} !font-medium !text-[13px] min-h-[44px] sm:min-h-0 sm:!py-2`
 
-// «15 dic»; el año solo si no es el actual
-export const fechaBreve = iso => new Date(`${iso}T12:00:00`).toLocaleDateString('es-CO', { day: 'numeric', month: 'short', ...(iso.slice(0, 4) !== hoy().slice(0, 4) && { year: 'numeric' }) }).replace(/ de /g, ' ').replace('.', '')
+// «15 dic»; el año solo si no es el actual, o si se pide (conAnio === true)
+export const fechaBreve = (iso, conAnio) => new Date(`${iso}T12:00:00`).toLocaleDateString('es-CO', { day: 'numeric', month: 'short', ...((conAnio === true || iso.slice(0, 4) !== hoy().slice(0, 4)) && { year: 'numeric' }) }).replace(/ de /g, ' ').replace('.', '')
 
 // filtros: [[clave, nombre, cumple]] · columnas: { persona, detalle?, ultima } (títulos)
 // fila: r => ({ numero, persona, detalle?, marca?, valor, ultima: { texto, movil?, tono? }, apagada? })

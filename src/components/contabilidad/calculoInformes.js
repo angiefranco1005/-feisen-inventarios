@@ -62,3 +62,45 @@ export function calcularBalance(filas) {
   return { activo, pasivo, patrimonio, transitorias, ejercicio, anteriores, totalActivo, totalPasivo, totalPatrimonio, totalTransitorias,
     descuadre: redondo(totalActivo + totalTransitorias - totalPasivo - totalPatrimonio) }
 }
+
+// Cortes del balance (Modelo B, escogido por Angie el 17/12/2026). modo: 'fecha' (un día), 'mes' (cierre de los 4 meses
+// que terminan en el escogido, AAAA-MM) o 'anio' (cierre del año anterior y del escogido). Un corte futuro va a hoy.
+// Devuelve [{ corte: AAAA-MM-DD, enero: AAAA-01-01 del corte, titulo: 'mes' | 'anio' | 'fecha' }] de lo más viejo a lo más nuevo.
+export function cortesBalance(modo, valor, hoy) {
+  const fin = (a, m) => { const d = new Date(a, m, 0); return `${a}-${String(m).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}` }
+  const tope = f => (f > hoy ? hoy : f)
+  let cortes
+  if (modo === 'mes') {
+    const [a, m] = valor.split('-').map(Number)
+    cortes = [3, 2, 1, 0].map(k => { const t = a * 12 + (m - 1) - k; return tope(fin(Math.floor(t / 12), (t % 12) + 1)) })
+  } else if (modo === 'anio') cortes = [`${Number(valor) - 1}-12-31`, tope(`${valor}-12-31`)]
+  else cortes = [valor]
+  return cortes.map(corte => ({ corte, enero: `${corte.slice(0, 4)}-01-01` }))
+}
+
+// Une varios balances (uno por corte) en filas para la tabla. Cada fila trae valores: [uno por columna].
+// columnas: [{ b: calcularBalance(...), centros: { centro: resultado } }]
+export function matrizBalance(columnas) {
+  const lado = clave => {
+    const grupos = new Map()
+    columnas.forEach(({ b }, i) => b[clave].forEach(g => {
+      if (!grupos.has(g.codigo)) grupos.set(g.codigo, { codigo: g.codigo, nombre: g.nombre, valores: columnas.map(() => 0), cuentas: new Map() })
+      const G = grupos.get(g.codigo)
+      G.valores[i] = g.valor
+      g.cuentas.forEach(c => {
+        if (!G.cuentas.has(c.codigo)) G.cuentas.set(c.codigo, { codigo: c.codigo, nombre: c.nombre, valores: columnas.map(() => 0) })
+        G.cuentas.get(c.codigo).valores[i] = c.valor
+      })
+    }))
+    return [...grupos.values()].sort((a, z) => a.codigo.localeCompare(z.codigo))
+      .map(g => ({ ...g, cuentas: [...g.cuentas.values()].sort((a, z) => a.codigo.localeCompare(z.codigo)) }))
+  }
+  const por = f => columnas.map(c => f(c.b))
+  const centros = [...new Set(columnas.flatMap(c => Object.keys(c.centros)))]
+  return {
+    activo: lado('activo'), pasivo: lado('pasivo'), patrimonio: lado('patrimonio'), transitorias: lado('transitorias'),
+    totalActivo: por(b => b.totalActivo), totalTransitorias: por(b => b.totalTransitorias), totalPasivo: por(b => b.totalPasivo), totalPatrimonio: por(b => b.totalPatrimonio),
+    ejercicio: por(b => b.ejercicio), anteriores: por(b => b.anteriores), descuadre: por(b => b.descuadre),
+    centros: centros.map(k => ({ centro: k, valores: columnas.map(c => c.centros[k] || 0) })),
+  }
+}
