@@ -107,6 +107,10 @@ import FichaProyectoInnovacion  from './components/innovacion/FichaProyecto'
 import Manuales                 from './components/manuales/Manuales'
 import Reuniones                from './components/reuniones/Reuniones'
 import Reunion                  from './components/reuniones/Reunion'
+import CrmMarketing             from './components/marketing/Crm'
+import InversionMarketing       from './components/marketing/Inversion'
+import CampanasMarketing        from './components/marketing/Campanas'
+import ContenidoMarketing       from './components/marketing/Contenido'
 import { MODULOS }              from './permisos/modulos'
 
 // Al pasar de "Editar OF" (/of/nueva?editar=...) a "Nueva OF" React reutilizaba el formulario
@@ -171,6 +175,7 @@ function AppRoutes() {
     '/innovacion': <ProyectosInnovacion />, '/innovacion/:id': <FichaProyectoInnovacion />,
     '/manuales': <Manuales />,
     '/reuniones': <Reuniones />, '/reuniones/:id': <Reunion />,
+    '/marketing/crm': <CrmMarketing />, '/marketing/inversion': <InversionMarketing />, '/marketing/campanas': <CampanasMarketing />, '/marketing/contenido': <ContenidoMarketing />,
     '/config': <GestionConfig />,
   }
   const permitidos = MODULOS.filter(m => puede(m.clave))
@@ -195,6 +200,7 @@ function AppRoutes() {
       <Route path="/dashboard" element={inicio} />
       {/* Analítica quedó dentro del Inicio de gerencia (2026-10-28) */}
       <Route path="/analitica" element={<Navigate to="/dashboard" replace />} />
+      <Route path="/marketing" element={<Navigate to="/marketing/inversion" replace />} />
       <Route path="/ventas/remisiones" element={<Navigate to="/contabilidad/remisiones" replace />} />
       <Route path="/contabilidad/ventas-centro" element={<Navigate to="/contabilidad/resultados?columnas=centro" replace />} />
       {rutasPermitidas.map(ruta => PANTALLAS[ruta] &&

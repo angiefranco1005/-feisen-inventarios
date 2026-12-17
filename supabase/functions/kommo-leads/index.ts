@@ -2,6 +2,9 @@
 // Solo LEE de Kommo (API v4): leads, usuarios y embudos. Devuelve una fila por lead SIN datos
 // del cliente (ni nombre, ni teléfono, ni correo): fecha de creación, vendedor, tipo de cliente,
 // embudo, etapa, grupo (Ganado/Perdido/Basura/Abierto) y días sin movimiento.
+// Para Marketing (2026-12-17) además: valor del lead (p), fecha de cierre (c) y fuente u origen (o),
+// sacada de los campos de Kommo cuyo nombre o código habla de fuente/origen/canal/UTM. `campos` lista
+// los nombres de campos que tienen los leads, para saber qué hay si la fuente sale vacía.
 // Permiso: el mismo de los informes de ventas (rpc ventas_puede_ver: ADMIN y JEFE_VENTAS).
 // Token: secreto KOMMO_TOKEN (token de larga duración de la integración privada de Kommo).
 // Caché en memoria de 10 minutos por instancia, para no golpear la API de Kommo (7 req/s).
@@ -56,6 +59,20 @@ async function todas(token: string, ruta: string, clave: string) {
 // Fecha 'YYYY-MM-DD' en hora de Colombia (UTC-5, sin horario de verano)
 const fechaCol = (seg: number) => new Date(seg * 1000 - 5 * 3600 * 1000).toISOString().slice(0, 10)
 
+// ¿El campo dice de dónde vino el lead? Primero los que nombran la fuente; UTM como respaldo.
+const FUENTE = [/fuente|origen|canal|medio por|c[oó]mo (nos )?(conoci|encontr|supo)/i, /utm_source|^source$/i]
+function fuente(l: any): string {
+  const cf: any[] = l.custom_fields_values ?? []
+  for (const re of FUENTE) {
+    for (const c of cf) {
+      if (!re.test(String(c.field_name ?? '')) && !re.test(String(c.field_code ?? ''))) continue
+      const v = c.values?.map((x: any) => x.value).filter((x: unknown) => x != null && String(x).trim() !== '').join(', ')
+      if (v) return String(v).trim()
+    }
+  }
+  return ''
+}
+
 async function armar(token: string) {
   const [leads, usuarios, embudos] = await Promise.all([
     todas(token, '/api/v4/leads', 'leads'),
@@ -71,7 +88,9 @@ async function armar(token: string) {
   }
   const ahora = Date.now() / 1000
   const filas = []
+  const campos: Record<string, number> = {}
   for (const l of leads) {
+    for (const c of l.custom_fields_values ?? []) { const k = String(c.field_name ?? c.field_code ?? ''); campos[k] = (campos[k] ?? 0) + 1 }
     const e = emb[l.pipeline_id] ?? String(l.pipeline_id)
     if (EXCLUIR.has(e)) continue
     const et = etapa[`${l.pipeline_id}:${l.status_id}`] ?? String(l.status_id)
@@ -83,6 +102,9 @@ async function armar(token: string) {
       e: et,
       g: GRUPO[et] ?? 'Abierto',
       d: Math.max(0, Math.floor((ahora - l.updated_at) / 86400)),
+      p: Number(l.price) || 0,
+      c: l.closed_at ? fechaCol(l.closed_at) : null,
+      o: fuente(l),
     })
   }
   filas.sort((a, b) => (a.f < b.f ? -1 : a.f > b.f ? 1 : 0))
@@ -93,7 +115,7 @@ async function armar(token: string) {
     if (EXCLUIR.has(n)) continue
     orden[n === FIDELIZADOS ? 'Clientes fidelizados' : n] = (p._embedded?.statuses ?? []).map((s: any) => String(s.name).trim())
   }
-  return { corte: fechaCol(ahora), generado: new Date().toISOString(), filas, orden }
+  return { corte: fechaCol(ahora), generado: new Date().toISOString(), filas, orden, campos }
 }
 
 serve(async (req) => {
