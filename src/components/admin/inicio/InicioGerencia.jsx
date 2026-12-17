@@ -6,6 +6,7 @@ import { TIPOS_NOVEDAD, motivoRetiroLabel } from '../../rrhh/catalogosRRHH'
 import { cargarFoto, cargarPeriodo, rangoPeriodo, opcionesMeses, rotacionPeriodo, retirosPorMotivo, valorPorCategoria } from './datosInicio'
 import { Warehouse, Truck, Wrench, Flame, HardHat, ShieldAlert, RefreshCw, Target, LogOut } from '../../shared/iconos'
 import DashboardVentas from '../../of/ventas/DashboardVentas'
+import LeadsKommo from '../../of/ventas/LeadsKommo'
 import DashboardOF from '../../of/Dashboard'
 import InformeSinRotacion from './InformeSinRotacion'
 import DashboardLogistica from '../../logistica/Dashboard'
@@ -23,6 +24,8 @@ import FinanzasInicio from './FinanzasInicio'
 
 const VISTAS = [
   { id: 'ventas',      texto: 'Ventas' },
+  // Leads de Kommo (17/12/2026): conversión, basura y carga por vendedor, consultado en el momento
+  { id: 'leads',       texto: 'Leads Kommo' },
   { id: 'of',          texto: 'Pedidos OF' },
   { id: 'inventarios', texto: 'Inventarios' },
   { id: 'logistica',   texto: 'Logística' },
@@ -329,6 +332,7 @@ export default function InicioGerencia({ modo = 'gerencia' }) {
 
 
       {vista === 'ventas' && <DashboardVentas />}
+      {vista === 'leads' && <LeadsKommo />}
       {vista === 'of' && <DashboardOF />}
       {vista === 'fundicion' && <AnaliticaFundicion enInicio />}
       {vista === 'finanzas' && <FinanzasInicio />}

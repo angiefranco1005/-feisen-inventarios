@@ -8,11 +8,13 @@ import { formatoOF, formatFecha, hoyISO, nombreTransporte } from './shared/forma
 import { useAutoRefrescar } from './shared/useAutoRefrescar'
 import { FilePlus, Truck, ChevronRight } from '../shared/iconos'
 import DashboardVentas from './ventas/DashboardVentas'
+import LeadsKommo from './ventas/LeadsKommo'
 import DashboardOF from './Dashboard'
 
 const VISTAS = [
   { id: 'hoy',     texto: 'Hoy' },
   { id: 'ventas',  texto: 'Dashboard de ventas' },
+  { id: 'leads',   texto: 'Leads Kommo' },
   { id: 'pedidos', texto: 'Pedidos y demoras' },
 ]
 
@@ -42,7 +44,7 @@ export default function InicioVentas() {
           </button>
         ))}
       </div>
-      {vista === 'hoy' ? <SalenHoy /> : vista === 'ventas' ? <DashboardVentas /> : <DashboardOF />}
+      {vista === 'hoy' ? <SalenHoy /> : vista === 'ventas' ? <DashboardVentas /> : vista === 'leads' ? <LeadsKommo /> : <DashboardOF />}
     </div>
   )
 }
