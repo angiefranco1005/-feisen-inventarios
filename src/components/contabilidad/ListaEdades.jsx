@@ -10,8 +10,9 @@ import { Cargando, Error as Aviso, fechaCorta, hoy, numeroComprobante, pesos } f
 // Cuentas por edades, como el informe de Odoo (opción A, Angie 15/12/2026): un renglón por tercero con su deuda
 // repartida por días de vencida, y la flechita abre sus documentos. La usan Cuentas por pagar y Cartera.
 export const EDADES = ['En fecha', '1-30', '31-60', '61-90', '91-120', 'Antiguos']
-export const diasVencido = iso => Math.round((Date.parse(hoy()) - Date.parse(iso)) / 864e5)
-const edad = iso => { const d = diasVencido(iso); return d <= 0 ? 0 : d <= 30 ? 1 : d <= 60 ? 2 : d <= 90 ? 3 : d <= 120 ? 4 : 5 }
+// Días de vencida contados al corte (hoy, o la fecha que se escoja arriba)
+export const diasVencido = (iso, corte = hoy()) => Math.round((Date.parse(corte) - Date.parse(iso)) / 864e5)
+const edad = (iso, corte) => { const d = diasVencido(iso, corte); return d <= 0 ? 0 : d <= 30 ? 1 : d <= 60 ? 2 : d <= 90 ? 3 : d <= 120 ? 4 : 5 }
 const redondo = n => Math.round(n * 100) / 100
 const suma = (filas, f) => redondo(filas.reduce((t, x) => t + f(x), 0))
 // Sin centavos, para que quepan las columnas; el valor exacto está en el documento y en el estado de cuenta
@@ -21,10 +22,10 @@ const enlace = 'inline-flex items-center min-h-[44px] lg:min-h-0 text-xs text-fe
 
 // Notas contables hechas a mano que tocan la cuenta (ajustes, cruces, saldos iniciales). No son un documento, pero sin
 // ellas el informe no cuadraría con la contabilidad. `signo`: 1 si el débito suma (clientes), −1 si resta (proveedores).
-export async function cargarNotas(codigo, signo) {
+export async function cargarNotas(codigo, signo, corte = hoy()) {
   const { data, error } = await fetchAllPages((d, h) => supabase.from('conta_lineas')
     .select('id, tercero_id, debito, credito, cuenta:conta_cuentas!inner(codigo), comp:conta_comprobantes!inner(id, tipo, numero, odoo_nombre, fecha, concepto, estado, origen)')
-    .like('cuenta.codigo', `${codigo}%`).eq('comp.estado', 'contabilizado').eq('comp.origen', 'manual').order('id').range(d, h))
+    .like('cuenta.codigo', `${codigo}%`).eq('comp.estado', 'contabilizado').eq('comp.origen', 'manual').lte('comp.fecha', corte).order('id').range(d, h))
   const m = new Map()
   for (const l of data || []) {
     const k = `${l.comp.id}·${l.tercero_id}`, v = signo * (Number(l.debito) - Number(l.credito))
@@ -36,7 +37,8 @@ export async function cargarNotas(codigo, signo) {
 
 // docs: [{ id, tercero_id, numero, detalle?, fecha, vence, valor (negativo = a favor), a?: ruta, accion?: [texto, ruta] }]
 // acciones: t => [[texto, ruta]], que se abren en otra ventana, además de «Estado de cuenta» y «Apuntes contables»
-export default function ListaEdades({ modulo, titulo, persona, personas, docs, terceros, cargando, error, acciones, vacio }) {
+// corte: fecha del informe (las edades se cuentan a ese día); filtros: el selector de fecha, mes o año
+export default function ListaEdades({ modulo, titulo, persona, personas, docs, terceros, cargando, error, acciones, vacio, corte = hoy(), filtros }) {
   const buscarRef = useRef(null)
   useAtajoBuscar(buscarRef)
   const [busqueda, setBusqueda] = useState('')
@@ -47,12 +49,12 @@ export default function ListaEdades({ modulo, titulo, persona, personas, docs, t
     const nombres = new Map(terceros.map(t => [t.id, t.nombre])), m = new Map()
     for (const d of docs) {
       const f = m.get(d.tercero_id) || { id: d.tercero_id, nombre: nombres.get(d.tercero_id) || 'Sin tercero', docs: [], edades: [0, 0, 0, 0, 0, 0], total: 0 }
-      const e = edad(d.vence)
+      const e = edad(d.vence, corte)
       f.docs.push({ ...d, edad: e }); f.edades[e] = redondo(f.edades[e] + d.valor); f.total = redondo(f.total + d.valor); m.set(d.tercero_id, f)
     }
     m.forEach(f => f.docs.sort((a, b) => a.vence.localeCompare(b.vence) || a.numero.localeCompare(b.numero)))
     return [...m.values()].sort((a, b) => a.nombre.localeCompare(b.nombre, 'es'))
-  }, [docs, terceros])
+  }, [docs, terceros, corte])
   useEffect(() => { if (filas.length === 1) setAbiertos(new Set([filas[0].id])) }, [filas])
   const valor = (f, k) => k === 6 ? f.total : f.edades[k]
   const lista = filas.filter(f => coincideBusqueda(f.nombre, busqueda))
@@ -79,15 +81,16 @@ export default function ListaEdades({ modulo, titulo, persona, personas, docs, t
     <>
       <p className="text-xs text-gray-400">{modulo}</p>
       <Aviso mensaje={error} />
-      {cargando ? <Cargando /> : (
+      {(
         <div className="bg-white border border-feisen-borde rounded-xl overflow-hidden">
           <div className="px-4 lg:px-6 pt-5 pb-3 lg:pb-0 flex flex-wrap items-end justify-between gap-x-6 gap-y-2">
             <div><h1 className="text-xl font-normal tracking-tight text-feisen-texto">{titulo}</h1>
-              <p className="text-xs text-feisen-texto-2 tabular-nums">Al {fechaCorta(hoy())} · {lista.length} {lista.length === 1 ? persona.toLowerCase() : personas} · {pesos(totales[6])}</p></div>
+              <p className="text-xs text-feisen-texto-2 tabular-nums">Al {fechaCorta(corte)}{!cargando && <> · {lista.length} {lista.length === 1 ? persona.toLowerCase() : personas} · {pesos(totales[6])}</>}</p></div>
+            <div className="w-full sm:w-auto flex flex-wrap items-end gap-x-5 gap-y-2">{filtros}
             <input ref={buscarRef} type="search" aria-label={`Buscar ${persona.toLowerCase()}`} placeholder={`Buscar ${persona.toLowerCase()}`} value={busqueda} onChange={e => setBusqueda(e.target.value)}
-              className="w-full sm:w-52 min-h-[44px] sm:min-h-0 sm:py-1.5 text-base sm:!text-[13px] bg-transparent border-0 border-b border-feisen-borde rounded-none placeholder:text-gray-400 focus:outline-none focus:border-feisen-azul" />
+              className="w-full sm:w-52 min-h-[44px] sm:min-h-0 sm:py-1.5 text-base sm:!text-[13px] bg-transparent border-0 border-b border-feisen-borde rounded-none placeholder:text-gray-400 focus:outline-none focus:border-feisen-azul" /></div>
           </div>
-          {lista.length === 0 ? <p className="px-5 py-14 text-center text-sm text-feisen-texto-2">{filas.length ? `Ningún ${persona.toLowerCase()} se llama así.` : vacio}</p> : <>
+          {cargando ? <div className="px-4 lg:px-6 py-6"><Cargando /></div> : lista.length === 0 ? <p className="px-5 py-14 text-center text-sm text-feisen-texto-2">{filas.length ? `Ningún ${persona.toLowerCase()} se llama así.` : vacio}</p> : <>
             {/* Computador: las columnas de Odoo */}
             <div className="hidden lg:block overflow-x-auto">
               <table className="w-full min-w-[900px] table-fixed text-[13px] text-feisen-texto tabular-nums">
@@ -129,7 +132,7 @@ export default function ListaEdades({ modulo, titulo, persona, personas, docs, t
                     <div className="flex flex-wrap gap-x-5"><Acciones f={f} /></div>
                     <p className="pb-2 text-xs text-feisen-texto-2 flex flex-wrap gap-x-4 gap-y-1">{f.edades.map((v, k) => v !== 0 && <span key={k}>{EDADES[k]}: <Cifra v={v} /></span>)}</p>
                     {f.docs.map(d => <div key={d.id} className="py-2.5 border-t border-feisen-borde-suave flex justify-between gap-3"><div className="min-w-0"><Documento d={d} />
-                      <p className="text-xs text-feisen-texto-2">{fechaCorta(d.fecha)}{d.edad > 0 && d.valor > 0 && ` · vencida hace ${diasVencido(d.vence)} días`}</p></div>
+                      <p className="text-xs text-feisen-texto-2">{fechaCorta(d.fecha)}{d.edad > 0 && d.valor > 0 && ` · vencida hace ${diasVencido(d.vence, corte)} días`}</p></div>
                       <div className="shrink-0 text-right"><Cifra v={d.valor} />{d.accion && <Link className={`${enlace} !flex justify-end`} to={d.accion[1]} target="_blank">{d.accion[0]}</Link>}</div></div>)}
                   </div>}
                 </li>)
