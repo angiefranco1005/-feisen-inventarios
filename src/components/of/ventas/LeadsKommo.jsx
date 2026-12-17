@@ -212,7 +212,7 @@ export default function LeadsKommo() {
       {/* Filtros */}
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <h2 className="text-base font-semibold text-feisen-texto">Leads de Kommo</h2>
+          <h2 className="text-base font-semibold text-feisen-texto">CRM</h2>
           <p className="text-xs text-feisen-texto-2 mt-0.5">Consultado en Kommo hoy, {fechaLarga(datos.corte)}{generado && `, a las ${generado}`} · sin datos de los clientes</p>
         </div>
         <div className="flex flex-wrap items-center gap-2">

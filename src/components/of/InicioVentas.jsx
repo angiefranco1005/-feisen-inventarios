@@ -14,7 +14,7 @@ import DashboardOF from './Dashboard'
 const VISTAS = [
   { id: 'hoy',     texto: 'Hoy' },
   { id: 'ventas',  texto: 'Dashboard de ventas' },
-  { id: 'leads',   texto: 'Leads Kommo' },
+  { id: 'leads',   texto: 'CRM' },
   { id: 'pedidos', texto: 'Pedidos y demoras' },
 ]
 

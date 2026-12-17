@@ -25,7 +25,7 @@ import FinanzasInicio from './FinanzasInicio'
 const VISTAS = [
   { id: 'ventas',      texto: 'Ventas' },
   // Leads de Kommo (17/12/2026): conversión, basura y carga por vendedor, consultado en el momento
-  { id: 'leads',       texto: 'Leads Kommo' },
+  { id: 'leads',       texto: 'CRM' },
   { id: 'of',          texto: 'Pedidos OF' },
   { id: 'inventarios', texto: 'Inventarios' },
   { id: 'logistica',   texto: 'Logística' },
