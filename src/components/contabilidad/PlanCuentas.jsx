@@ -4,7 +4,7 @@ import AvisoBorrador from '../shared/AvisoBorrador'
 import { supabase } from '../../lib/supabase'
 import { coincideBusqueda } from '../../utils/busqueda'
 import { EncabezadoPagina, PanelLateral, useAviso, useAtajoBuscar } from '../shared/ui'
-import { Bank, ChevronRight, Plus } from '../shared/iconos'
+import { Bank, ChevronDown, ChevronRight, Plus } from '../shared/iconos'
 import {
   Buscador, Cargando, Chip, CLASES, Error, NIVELES_CUENTA, botonPrincipal, botonSecundario, campo, etiqueta,
   mensajeError, useCuentas, usePermisoConta,
@@ -34,22 +34,35 @@ export default function PlanCuentas() {
   const buscarRef = useRef(null)
   useAtajoBuscar(buscarRef)
   const [busqueda, setBusqueda] = useState('')
-  const [clase, setClase] = useState(null)
+  const [filtro, setFiltro] = useState('') // '' = todas; '5' = una clase; '51' = un grupo (como el panel de la izquierda de Odoo)
+  const [abiertas, setAbiertas] = useState({}) // clases desplegadas en el panel
   const [verArchivadas, setVerArchivadas] = useState(false)
   const [abierta, setAbierta] = useState(null) // cuenta (o { nueva: true, ... })
 
-  const conteoClase = useMemo(() => {
+  // Cuentas que reciben movimiento, por clase y por grupo (1 y 2 primeros dígitos)
+  const conteo = useMemo(() => {
     const m = {}
-    for (const c of cuentas) if (c.activa && c.acepta_movimiento) m[c.codigo[0]] = (m[c.codigo[0]] || 0) + 1
+    for (const c of cuentas) if (c.activa && c.acepta_movimiento) {
+      m[c.codigo[0]] = (m[c.codigo[0]] || 0) + 1
+      m[c.codigo.slice(0, 2)] = (m[c.codigo.slice(0, 2)] || 0) + 1
+    }
     return m
   }, [cuentas])
+  const arbol = useMemo(() => Object.entries(CLASES).filter(([k]) => cuentas.some(c => c.codigo === k)).map(([k, nombre]) => ({
+    codigo: k, nombre, grupos: cuentas.filter(c => c.codigo.length === 2 && c.codigo[0] === k && c.activa),
+  })), [cuentas])
+  const escoger = codigo => {
+    setFiltro(codigo); setVerArchivadas(false)
+    if (codigo) setAbiertas(a => ({ ...a, [codigo[0]]: true }))
+  }
+  const claseActiva = arbol.find(k => k.codigo === filtro[0])
   const archivadas = cuentas.filter(c => !c.activa).length
 
   const lista = useMemo(() => cuentas.filter(c =>
     (verArchivadas ? !c.activa : c.activa)
-    && (!clase || c.codigo[0] === clase)
+    && (verArchivadas || c.codigo.startsWith(filtro))
     && coincideBusqueda(`${c.codigo} ${c.nombre} ${c.banco || ''} ${c.numero_cuenta_banco || ''}`, busqueda)
-  ), [cuentas, verArchivadas, clase, busqueda])
+  ), [cuentas, verArchivadas, filtro, busqueda])
 
   const nuevaCuenta = padre => setAbierta({
     nueva: true, codigo: padre ? siguienteCodigo(padre, cuentas) : '', nombre: '', exige_tercero: false, exige_centro: deResultado(padre?.codigo),
@@ -68,21 +81,79 @@ export default function PlanCuentas() {
       <div className="flex flex-wrap gap-2 items-center">
         <Buscador refInput={buscarRef} valor={busqueda} onCambiar={setBusqueda} placeholder="Buscar por código, nombre o banco  ( / )" />
       </div>
-      <div className="flex flex-wrap gap-2">
-        <Chip activo={!clase && !verArchivadas} onClick={() => { setClase(null); setVerArchivadas(false) }}>Todas</Chip>
-        {Object.entries(CLASES).filter(([k]) => cuentas.some(c => c.codigo === k)).map(([k, n]) => (
-          <Chip key={k} activo={clase === k && !verArchivadas} onClick={() => { setClase(clase === k ? null : k); setVerArchivadas(false) }}>
-            {k} {n} · {conteoClase[k] || 0}
-          </Chip>
-        ))}
-        {archivadas > 0 && <Chip activo={verArchivadas} onClick={() => setVerArchivadas(v => !v)}>Archivadas · {archivadas}</Chip>}
+      {/* En celular: chips de clase y, al escoger una, chips de sus grupos */}
+      <div className="lg:hidden space-y-2">
+        <div className="flex flex-wrap gap-2">
+          <Chip activo={!filtro && !verArchivadas} onClick={() => escoger('')}>Todas</Chip>
+          {arbol.map(k => (
+            <Chip key={k.codigo} activo={filtro[0] === k.codigo && !verArchivadas} onClick={() => escoger(filtro[0] === k.codigo ? '' : k.codigo)}>
+              {k.codigo} {k.nombre} · {conteo[k.codigo] || 0}
+            </Chip>
+          ))}
+          {archivadas > 0 && <Chip activo={verArchivadas} onClick={() => setVerArchivadas(v => !v)}>Archivadas · {archivadas}</Chip>}
+        </div>
+        {claseActiva && !verArchivadas && claseActiva.grupos.length > 0 && (
+          <div className="flex flex-wrap gap-2 pl-3 border-l border-feisen-borde">
+            {claseActiva.grupos.map(g => (
+              <Chip key={g.id} activo={filtro === g.codigo} onClick={() => escoger(filtro === g.codigo ? g.codigo[0] : g.codigo)}>
+                {g.codigo} {g.nombre}
+              </Chip>
+            ))}
+          </div>
+        )}
       </div>
+
+      <div className="lg:grid lg:grid-cols-[240px_minmax(0,1fr)] lg:gap-4 lg:items-start">
+        {/* En escritorio: panel de clases y grupos a la izquierda, como en Odoo */}
+        <nav aria-label="Clases y grupos" className="hidden lg:block sticky top-4 bg-white border border-feisen-borde rounded-xl py-2 text-sm max-h-[calc(100vh-2rem)] overflow-y-auto">
+          <FilaArbol activa={!filtro && !verArchivadas} onClick={() => escoger('')}>
+            <span className="flex-1">Todas</span>
+          </FilaArbol>
+          {arbol.map(k => {
+            const abierta = !!abiertas[k.codigo]
+            return (
+              <div key={k.codigo}>
+                <div className="flex items-center">
+                  <button type="button" aria-label={abierta ? `Cerrar ${k.nombre}` : `Abrir ${k.nombre}`} aria-expanded={abierta}
+                    disabled={!k.grupos.length} onClick={() => setAbiertas(a => ({ ...a, [k.codigo]: !abierta }))}
+                    className="w-7 h-8 shrink-0 flex items-center justify-center text-feisen-texto-2 disabled:opacity-0">
+                    {abierta ? <ChevronDown size={12} /> : <ChevronRight size={12} />}
+                  </button>
+                  <FilaArbol activa={filtro === k.codigo && !verArchivadas} onClick={() => escoger(filtro === k.codigo ? '' : k.codigo)} sinSangria>
+                    <span className="tabular-nums w-5 shrink-0">{k.codigo}</span>
+                    <span className="flex-1 truncate">{k.nombre}</span>
+                    <span className="tabular-nums text-xs text-feisen-texto-2">{conteo[k.codigo] || 0}</span>
+                  </FilaArbol>
+                </div>
+                {abierta && (
+                  <div className="ml-[18px] border-l border-feisen-borde-suave">
+                    {k.grupos.map(g => (
+                      <FilaArbol key={g.id} activa={filtro === g.codigo && !verArchivadas} onClick={() => escoger(filtro === g.codigo ? k.codigo : g.codigo)}>
+                        <span className="tabular-nums w-6 shrink-0">{g.codigo}</span>
+                        <span className="flex-1 truncate" title={g.nombre}>{g.nombre}</span>
+                        <span className="tabular-nums text-xs text-feisen-texto-2">{conteo[g.codigo] || 0}</span>
+                      </FilaArbol>
+                    ))}
+                  </div>
+                )}
+              </div>
+            )
+          })}
+          {archivadas > 0 && (
+            <div className="mt-2 pt-2 border-t border-feisen-borde-suave">
+              <FilaArbol activa={verArchivadas} onClick={() => setVerArchivadas(v => !v)}>
+                <span className="flex-1">Archivadas</span>
+                <span className="tabular-nums text-xs text-feisen-texto-2">{archivadas}</span>
+              </FilaArbol>
+            </div>
+          )}
+        </nav>
 
       {cargando ? <Cargando /> : (
         <div className="bg-white border border-feisen-borde rounded-xl overflow-hidden">
           {lista.length === 0 ? (
             <p className="px-5 py-10 text-center text-sm text-feisen-texto-2">
-              {busqueda ? `Ninguna cuenta coincide con «${busqueda}».` : verArchivadas ? 'No hay cuentas archivadas.' : 'No hay cuentas en esta clase.'}
+              {busqueda ? `Ninguna cuenta coincide con «${busqueda}».` : verArchivadas ? 'No hay cuentas archivadas.' : 'No hay cuentas en este grupo.'}
             </p>
           ) : (
             <ul className="divide-y divide-feisen-borde-suave">
@@ -109,6 +180,7 @@ export default function PlanCuentas() {
           )}
         </div>
       )}
+      </div>
 
       {abierta && (
         <PanelCuenta key={abierta.id || `nueva-${abierta.codigo}`} cuenta={abierta} cuentas={cuentas} puedeEditar={todo}
@@ -118,6 +190,16 @@ export default function PlanCuentas() {
       )}
       {aviso}
     </div>
+  )
+}
+
+// Renglón del panel de clases y grupos: letra fina, el escogido en azul suave
+function FilaArbol({ activa, onClick, sinSangria, children }) {
+  return (
+    <button type="button" onClick={onClick} aria-pressed={activa}
+      className={`flex-1 w-full min-w-0 flex items-center gap-2 h-8 pr-3 ${sinSangria ? '' : 'pl-3'} text-left rounded-md ${activa ? 'bg-feisen-azul-suave text-feisen-azul font-medium' : 'text-feisen-texto hover:bg-feisen-fondo'}`}>
+      {children}
+    </button>
   )
 }
 

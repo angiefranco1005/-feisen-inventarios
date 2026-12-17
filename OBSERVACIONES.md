@@ -3739,3 +3739,9 @@ Pedido de Angie: lo que sale de la fundición de aluminio (poleas de la coquilla
 - Pantalla `/marketing/google`: gasto, clics, CTR, costo por clic, conversiones, leads de Google en Kommo y costo por lead; campañas; palabras clave y búsquedas reales (top 300 por gasto) con filtro «gastan sin convertir».
 - Inversión y retorno suma sola la pauta de Google por mes (desde la API). Los gastos manuales con canal Google se siguen sumando: ahí van solo agencia, diseño, etc., no la pauta (el formulario lo avisa).
 - Google cambió a dos versiones de API al mes desde la v26; las mayores dejan de funcionar ~1 año después (la v22 murió el 07/10/2026). Revisar `VERSION` en la función cada año.
+
+### Plan de cuentas: panel de clases y grupos como en Odoo (17/12/2026)
+- Pedido de Angie, con pantallazo de Odoo: "yo puedo seleccionar en el plan de cuentas así como en odoo? es para que me quede más fácil mirar".
+- En escritorio (lg) hay un panel a la izquierda: Todas, cada clase con su flecha, y al desplegarla sus grupos de 2 dígitos. El número al lado es cuántas cuentas de movimiento tiene. Clic en una clase o grupo filtra la lista; otro clic en el mismo vuelve al nivel de arriba. Archivadas va abajo, aparte.
+- En celular el panel no cabe: siguen los chips de clase y, al escoger una, sale una segunda fila con sus grupos.
+- El filtro es por prefijo del código (`filtro`: '' | '5' | '51'), así que también recoge subcuentas y auxiliares. No hubo cambios en la base.
