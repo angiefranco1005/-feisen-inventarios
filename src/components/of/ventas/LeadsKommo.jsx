@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
-import { BarChart, Bar, XAxis, YAxis, Tooltip, CartesianGrid, ResponsiveContainer } from 'recharts'
+import { BarChart, Bar, Cell, XAxis, YAxis, Tooltip, CartesianGrid, ResponsiveContainer } from 'recharts'
 import { supabase } from '../../../lib/supabase'
 import Spinner from '../../shared/Spinner'
 import { RefreshCw, AlertTriangle, X } from '../../shared/iconos'
@@ -12,6 +12,7 @@ const PERIODOS = [['30d', '30 días', 30], ['90d', '90 días', 90], ['12m', '12 
 const TIPOS = [['', 'Todos'], ['Nuevo', 'Nuevos'], ['Fidelizado', 'Fidelizados']]
 const GRUPOS = ['Ganado', 'Perdido', 'Basura', 'Abierto']
 const COLOR = { Ganado: '#064794', Perdido: '#9CA3AF', Basura: '#B4271D', Abierto: '#A9BCDB' }
+const MESES_L = ['Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio', 'Julio', 'Agosto', 'Septiembre', 'Octubre', 'Noviembre', 'Diciembre']
 const MESES_C = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic']
 const ETIQUETA = { 'Closed - won': 'Cerrado ganado', 'Closed - lost': 'Cerrado perdido', 'Incoming leads': 'Leads entrantes', 'INDESEADOS': 'Indeseados (basura)' }
 
@@ -22,6 +23,7 @@ const pct = v => (v == null ? '—' : `${n1.format(v)} %`)
 const r1 = x => Math.round(x * 10) / 10
 const etiqueta = s => ETIQUETA[s] || (s === s.toUpperCase() ? s.charAt(0) + s.slice(1).toLowerCase() : s)
 const mesCorto = ym => `${MESES_C[Number(ym.slice(5, 7)) - 1]} ${ym.slice(2, 4)}`
+const mesLargo = ym => `${MESES_L[Number(ym.slice(5, 7)) - 1]} ${ym.slice(0, 4)}`
 const fechaLarga = iso => { const [y, m, d] = iso.split('-'); return `${d}/${m}/${y}` }
 
 function leer(clave, def) { try { const v = localStorage.getItem(clave); return v == null ? def : v } catch { return def } }
@@ -30,7 +32,21 @@ function guardar(clave, v) { try { localStorage.setItem(clave, v) } catch { /* s
 // Suma días a 'YYYY-MM-DD' (en UTC para no correr el día)
 function sumarDias(iso, n) { const d = new Date(iso + 'T00:00:00Z'); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10) }
 
+// 'YYYY-MM' movido n meses
+function moverMes(ym, n) { const d = new Date(Date.UTC(Number(ym.slice(0, 4)), Number(ym.slice(5, 7)) - 1 + n, 1)); return d.toISOString().slice(0, 7) }
+const finMes = ym => sumarDias(moverMes(ym, 1) + '-01', -1)
+
+// periodo: '30d' | '90d' | '12m' | 'todo' | 'm:YYYY-MM' (un mes calendario)
 function ventana(periodo, corte) {
+  if (periodo.startsWith('m:')) {
+    const mes = periodo.slice(2), ant = moverMes(mes, -1)
+    // Mes en curso: se compara contra los mismos días del mes anterior
+    if (mes === corte.slice(0, 7)) {
+      const dia = corte.slice(8, 10), finAnt = finMes(ant)
+      return { mes, enCurso: true, desde: mes + '-01', hasta: corte, prev: { desde: ant + '-01', hasta: `${ant}-${dia}` > finAnt ? finAnt : `${ant}-${dia}` } }
+    }
+    return { mes, desde: mes + '-01', hasta: finMes(mes), prev: { desde: ant + '-01', hasta: finMes(ant) } }
+  }
   const dias = PERIODOS.find(p => p[0] === periodo)?.[2]
   if (!dias) return { desde: '0000-00-00', hasta: corte, prev: null }
   const desde = sumarDias(corte, -(dias - 1))
@@ -154,12 +170,14 @@ export default function LeadsKommo() {
     const nVend = vendedor ? (cur.length ? 1 : 0) : new Set(cur.map(r => r.v)).size
 
     // Mes a mes, con los meses vacíos (se ven los huecos)
-    const primero = w.prev ? w.desde.slice(0, 7) : (filas[0]?.f.slice(0, 7) ?? datos.corte.slice(0, 7))
+    // Con un mes elegido, la gráfica muestra ese mes y los 5 anteriores para tener contexto
+    const ultimo = w.mes || datos.corte.slice(0, 7)
+    const primero = w.mes ? moverMes(w.mes, -5) : w.prev ? w.desde.slice(0, 7) : (filas[0]?.f.slice(0, 7) ?? datos.corte.slice(0, 7))
     const meses = []
-    for (let [y, m] = primero.split('-').map(Number); `${y}-${String(m).padStart(2, '0')}` <= datos.corte.slice(0, 7); m === 12 ? (y++, m = 1) : m++)
-      meses.push(`${y}-${String(m).padStart(2, '0')}`)
+    for (let ym = primero; ym <= ultimo; ym = moverMes(ym, 1)) meses.push(ym)
+    const enGrafica = w.mes ? sel.filter(r => r.f.slice(0, 7) >= primero && r.f.slice(0, 7) <= ultimo) : cur
     const porMes = {}
-    for (const r of cur) (porMes[r.f.slice(0, 7)] ??= []).push(r)
+    for (const r of enGrafica) (porMes[r.f.slice(0, 7)] ??= []).push(r)
     const mensual = meses.map(mes => { const x = stats(porMes[mes] || []); return { mes, Ganado: x.ganados, Perdido: x.perdidos, Basura: x.basura, Abierto: x.abiertos, total: x.leads, conversion: x.conversion } })
 
     // Etapas en el orden de Kommo
@@ -190,6 +208,7 @@ export default function LeadsKommo() {
       dBasura: pv && s.pctBasura != null && pv.pctBasura != null ? r1(s.pctBasura - pv.pctBasura) : null,
       huecos: mensual.filter(m => m.total === 0).map(m => mesCorto(m.mes)),
       todosVend: [...new Set(filas.map(r => r.v))].sort(),
+      todosMeses: [...new Set(filas.map(r => r.f.slice(0, 7)))].sort().reverse(),
     }
   }, [datos, periodo, vendedor, tipo])
 
@@ -203,7 +222,10 @@ export default function LeadsKommo() {
   if (!calc) return <Spinner texto="Trayendo los leads de Kommo..." />
 
   const { s } = calc
-  const textoCmp = { '30d': 'vs. 30 días anteriores', '90d': 'vs. 90 días anteriores', '12m': 'vs. 12 meses anteriores' }[periodo] || ''
+  const mesSel = calc.w.mes || ''
+  const textoCmp = mesSel
+    ? (calc.w.enCurso ? `vs. 1 al ${Number(calc.w.prev.hasta.slice(8, 10))} de ${MESES_L[Number(calc.w.prev.desde.slice(5, 7)) - 1].toLowerCase()}` : `vs. ${MESES_L[Number(calc.w.prev.desde.slice(5, 7)) - 1].toLowerCase()}`)
+    : { '30d': 'vs. 30 días anteriores', '90d': 'vs. 90 días anteriores', '12m': 'vs. 12 meses anteriores' }[periodo] || ''
   const chip = (activo) => `px-3 py-1.5 text-[13px] ${activo ? 'bg-feisen-azul-suave text-feisen-azul font-semibold' : 'text-feisen-texto-2 hover:bg-feisen-fondo'}`
   const generado = datos.generado ? new Date(datos.generado).toLocaleTimeString('es-CO', { hour: 'numeric', minute: '2-digit' }) : ''
 
@@ -223,6 +245,11 @@ export default function LeadsKommo() {
           <div className="inline-flex border border-feisen-borde rounded-lg overflow-hidden bg-white" role="group" aria-label="Periodo">
             {PERIODOS.map(([k, t]) => <button key={k} onClick={() => setPeriodo(k)} aria-pressed={periodo === k} className={chip(periodo === k)}>{t}</button>)}
           </div>
+          <select value={mesSel} onChange={e => setPeriodo(e.target.value ? `m:${e.target.value}` : '12m')} aria-label="Mes"
+            className={`border rounded-lg px-2.5 py-1.5 text-[13px] ${mesSel ? 'border-feisen-azul bg-feisen-azul-suave text-feisen-azul font-semibold' : 'border-feisen-borde bg-white text-feisen-texto-2'}`}>
+            <option value="">Por mes…</option>
+            {[...new Set([...(mesSel ? [mesSel] : []), ...calc.todosMeses])].sort().reverse().map(m => <option key={m} value={m}>{mesLargo(m)}</option>)}
+          </select>
           <select value={vendedor} onChange={e => setVendedor(e.target.value)} aria-label="Vendedor"
             className={`border rounded-lg px-2.5 py-1.5 text-[13px] ${vendedor ? 'border-feisen-azul bg-feisen-azul-suave text-feisen-azul font-semibold' : 'border-feisen-borde bg-white text-feisen-texto-2'}`}>
             <option value="">Todos los vendedores</option>
@@ -234,10 +261,19 @@ export default function LeadsKommo() {
         </div>
       </div>
       {error && <p className="text-xs text-feisen-rojo">No se pudo actualizar: {error}. Se muestran los datos anteriores.</p>}
-      {vendedor && (
+      {(mesSel || vendedor) && (
+        <div className="flex flex-wrap gap-2">
+          {mesSel && (
+            <button onClick={() => setPeriodo('12m')} className="inline-flex items-center gap-1.5 rounded-md bg-feisen-azul-suave text-feisen-azul text-xs font-medium px-2 py-1">
+              Mes: {mesLargo(mesSel)}{calc.w.enCurso && ' (va al día de hoy)'} <X size={13} />
+            </button>
+          )}
+          {vendedor && (
         <button onClick={() => setVendedor('')} className="inline-flex items-center gap-1.5 rounded-md bg-feisen-azul-suave text-feisen-azul text-xs font-medium px-2 py-1">
           Vendedor: {vendedor} <X size={13} />
         </button>
+          )}
+        </div>
       )}
 
       {/* Requiere atención */}
@@ -283,7 +319,7 @@ export default function LeadsKommo() {
         <div className="flex flex-wrap items-baseline justify-between gap-2 mb-3">
           <div>
             <h3 className="text-sm font-semibold text-feisen-texto">Leads por mes y cómo terminaron</h3>
-            <p className="text-xs text-feisen-texto-2">Por el mes en que entró el lead, según la etapa en que está hoy.</p>
+            <p className="text-xs text-feisen-texto-2">Por el mes en que entró el lead, según la etapa en que está hoy.{mesSel && ` Resaltado ${mesLargo(mesSel).toLowerCase()}, con los 5 meses anteriores.`}</p>
           </div>
           <div className="flex flex-wrap gap-3 text-xs text-feisen-texto-2">
             {GRUPOS.map(k => <span key={k} className="flex items-center gap-1.5"><span className="w-2.5 h-2.5 rounded-sm" style={{ background: COLOR[k] }} />{k}</span>)}
@@ -296,7 +332,11 @@ export default function LeadsKommo() {
               <XAxis dataKey="mes" tickFormatter={mesCorto} tick={{ fontSize: 11, fill: '#5B6472' }} tickLine={false} axisLine={{ stroke: '#E3E6EB' }} interval="preserveStartEnd" minTickGap={12} />
               <YAxis allowDecimals={false} tick={{ fontSize: 11, fill: '#5B6472' }} tickLine={false} axisLine={false} tickFormatter={fmt} />
               <Tooltip content={<TooltipMes />} cursor={{ fill: '#F7F8FA' }} />
-              {GRUPOS.map(k => <Bar key={k} dataKey={k} stackId="a" fill={COLOR[k]} maxBarSize={36} />)}
+              {GRUPOS.map(k => (
+                <Bar key={k} dataKey={k} stackId="a" fill={COLOR[k]} maxBarSize={36}>
+                  {calc.mensual.map(m => <Cell key={m.mes} fillOpacity={mesSel && m.mes !== mesSel ? 0.35 : 1} />)}
+                </Bar>
+              ))}
             </BarChart>
           </ResponsiveContainer>
         </div>
@@ -344,7 +384,7 @@ export default function LeadsKommo() {
         <h3 className="text-sm font-semibold text-feisen-texto">Vendedores</h3>
         <p className="text-xs text-feisen-texto-2">Toca un vendedor para ver todo el tablero solo con sus leads.</p>
         {calc.vendedores.length === 0
-          ? <p className="text-sm text-gray-400 mt-3">No entraron leads en este periodo. Prueba con un periodo más largo.</p>
+          ? <p className="text-sm text-gray-400 mt-3">{mesSel ? `No entraron leads en ${mesLargo(mesSel).toLowerCase()}.` : 'No entraron leads en este periodo. Prueba con un periodo más largo.'}</p>
           : <div className="overflow-x-auto mt-2">
             <table className="w-full text-[13px] tabular-nums">
               <thead><tr className="text-[11px] uppercase tracking-wide text-feisen-texto-2 border-b border-feisen-borde">
