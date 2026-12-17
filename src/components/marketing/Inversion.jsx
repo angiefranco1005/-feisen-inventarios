@@ -4,7 +4,7 @@ import { useAviso } from '../shared/ui'
 import { Cargando, Error as Aviso, hoy } from '../contabilidad/comun'
 import { botonFino, fechaBreve } from '../contabilidad/ListaFina'
 import FormularioPanel from './FormularioPanel'
-import { CANALES, Cabecera, canalDeFuente, enlaceFino, mesCorto, mesLargo, millones, moverMes, normalizarCanal, pestana, useKommo, useTabla } from './comun'
+import { CANALES, Cabecera, canalDeFuente, enlaceFino, mesCorto, mesLargo, millones, moverMes, normalizarCanal, pestana, useGoogleAds, useKommo, useTabla } from './comun'
 
 // ¿Cuánto se invierte en marketing y qué trae? Inversión = gastos registrados aquí (mkt_gastos).
 // Leads = leads NUEVOS de Kommo (sin el embudo de clientes fidelizados) creados en el mes.
@@ -13,8 +13,10 @@ import { CANALES, Cabecera, canalDeFuente, enlaceFino, mesCorto, mesLargo, millo
 const RANGOS = [[1, 'Último mes'], [3, '3 meses'], [6, '6 meses'], [12, '12 meses']]
 const veces = v => v == null ? '—' : `${v.toLocaleString('es-CO', { maximumFractionDigits: 1 })}×`
 
-function sumar(gastos, leads, desde, hasta, clave) {
+function sumar(gastos, leads, desde, hasta, clave, google = []) {
   const fila = { inversion: 0, leads: 0, basura: 0, ganados: 0, ventas: 0 }
+  // La pauta de Google Ads entra sola desde la API (no se registra a mano)
+  if (!clave || clave === 'Google') for (const m of google) if (m.mes >= desde && m.mes <= hasta) fila.inversion += m.costo
   for (const g of gastos) if (g.fecha.slice(0, 7) >= desde && g.fecha.slice(0, 7) <= hasta && (!clave || normalizarCanal(g.canal) === clave)) fila.inversion += Number(g.valor)
   for (const l of leads) {
     if (clave && canalDeFuente(l.o) !== clave) continue
@@ -66,6 +68,9 @@ export default function Inversion() {
   const gastos = useTabla('mkt_gastos', 'fecha')
   const campanas = useTabla('mkt_campanas', 'inicio')
   const kommo = useKommo()
+  const google = useGoogleAds()
+  const gMeses = google.datos?.meses || []
+  const googleConectado = !!google.datos && !google.datos.sinConfigurar
   const [rango, setRango] = useState(3)
   const [abierto, setAbierto] = useState(null) // {} nuevo · fila para editar
   const [aviso, avisar] = useAviso()
@@ -73,15 +78,15 @@ export default function Inversion() {
 
   const nuevos = useMemo(() => (kommo.datos?.filas || []).filter(l => l.t === 'Nuevo'), [kommo.datos])
   const meses = useMemo(() => Array.from({ length: 12 }, (_, i) => moverMes(corte, -i)), [corte])
-  const porMes = meses.map(m => ({ nombre: m === corte ? `${mesCorto(m)} (en curso)` : mesCorto(m), ...sumar(gastos.filas, nuevos, m, m) }))
+  const porMes = meses.map(m => ({ nombre: m === corte ? `${mesCorto(m)} (en curso)` : mesCorto(m), ...sumar(gastos.filas, nuevos, m, m, null, gMeses) }))
   const desde = moverMes(corte, -(rango - 1))
   const canales = [...new Set([...CANALES, 'Otro', 'Sin fuente'])]
-    .map(c => ({ nombre: c, ...sumar(gastos.filas, nuevos, desde, corte, c) }))
+    .map(c => ({ nombre: c, ...sumar(gastos.filas, nuevos, desde, corte, c, gMeses) }))
     .filter(f => f.inversion || f.leads || f.ganados)
     .map(f => ({ ...f, apagada: f.nombre === 'Sin fuente' }))
   const enRango = nuevos.filter(l => l.f.slice(0, 7) >= desde)
   const sinFuente = enRango.length ? Math.round(enRango.filter(l => !l.o).length / enRango.length * 100) : 0
-  const totalRango = gastos.filas.filter(g => g.fecha.slice(0, 7) >= desde).reduce((s, g) => s + Number(g.valor), 0)
+  const totalRango = gastos.filas.filter(g => g.fecha.slice(0, 7) >= desde).reduce((s, g) => s + Number(g.valor), 0) + gMeses.filter(m => m.mes >= desde).reduce((s, m) => s + m.costo, 0)
   const nombreCampana = Object.fromEntries(campanas.filas.map(c => [c.id, c.nombre]))
 
   const campos = [
@@ -115,7 +120,7 @@ export default function Inversion() {
     <div className="space-y-5">
       <div className="flex items-center justify-between gap-3 min-h-[36px]"><p className="text-xs text-gray-400">Marketing</p>
         <button type="button" onClick={() => setAbierto({ fecha: hoy() })} className={botonFino}>Registrar gasto</button></div>
-      <Aviso mensaje={gastos.error || kommo.error && `Kommo: ${kommo.error}`} />
+      <Aviso mensaje={gastos.error || kommo.error && `Kommo: ${kommo.error}` || google.error && `Google Ads: ${google.error}`} />
 
       <div className="bg-white border border-feisen-borde rounded-xl overflow-hidden">
         <Cabecera titulo="Inversión y retorno"
@@ -131,7 +136,7 @@ export default function Inversion() {
         <>
           <TablaRetorno titulo="Por canal" filas={canales.length ? canales : [{ nombre: 'Sin datos en el periodo', apagada: true }]} nota={notaCanal} />
           <TablaRetorno titulo="Mes a mes" filas={porMes}
-            nota="Leads: leads nuevos creados en el mes (sin clientes fidelizados). Clientes: leads nuevos ganados, en el mes en que se cerraron. Ventas: valor del lead en Kommo. Retorno: ventas ÷ inversión." />
+            nota={`${googleConectado ? 'Inversión incluye el gasto de Google Ads que llega solo desde la cuenta. ' : ''}Leads: leads nuevos creados en el mes (sin clientes fidelizados). Clientes: leads nuevos ganados, en el mes en que se cerraron. Ventas: valor del lead en Kommo. Retorno: ventas ÷ inversión.`} />
         </>
       )}
 
@@ -151,7 +156,7 @@ export default function Inversion() {
       </div>
 
       {abierto && (
-        <FormularioPanel titulo={abierto.id ? abierto.concepto : 'Nuevo gasto'} subtitulo="Inversión en marketing" campos={campos} inicial={abierto}
+        <FormularioPanel titulo={abierto.id ? abierto.concepto : 'Nuevo gasto'} subtitulo={googleConectado ? 'Inversión en marketing · la pauta de Google Ads entra sola: aquí solo agencia, diseño u otros costos' : 'Inversión en marketing'} campos={campos} inicial={abierto}
           onGuardar={guardar} onBorrar={abierto.id ? borrar : null} onCerrar={() => setAbierto(null)} />
       )}
       {aviso}

@@ -108,6 +108,7 @@ import Manuales                 from './components/manuales/Manuales'
 import Reuniones                from './components/reuniones/Reuniones'
 import Reunion                  from './components/reuniones/Reunion'
 import CrmMarketing             from './components/marketing/Crm'
+import GoogleAdsMarketing       from './components/marketing/GoogleAds'
 import InversionMarketing       from './components/marketing/Inversion'
 import CampanasMarketing        from './components/marketing/Campanas'
 import ContenidoMarketing       from './components/marketing/Contenido'
@@ -175,7 +176,7 @@ function AppRoutes() {
     '/innovacion': <ProyectosInnovacion />, '/innovacion/:id': <FichaProyectoInnovacion />,
     '/manuales': <Manuales />,
     '/reuniones': <Reuniones />, '/reuniones/:id': <Reunion />,
-    '/marketing/crm': <CrmMarketing />, '/marketing/inversion': <InversionMarketing />, '/marketing/campanas': <CampanasMarketing />, '/marketing/contenido': <ContenidoMarketing />,
+    '/marketing/crm': <CrmMarketing />, '/marketing/google': <GoogleAdsMarketing />, '/marketing/inversion': <InversionMarketing />, '/marketing/campanas': <CampanasMarketing />, '/marketing/contenido': <ContenidoMarketing />,
     '/config': <GestionConfig />,
   }
   const permitidos = MODULOS.filter(m => puede(m.clave))

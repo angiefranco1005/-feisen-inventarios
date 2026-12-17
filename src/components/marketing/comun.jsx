@@ -48,6 +48,27 @@ export function useKommo() {
   return { ...estado, recargar: () => cargar(true) }
 }
 
+// Google Ads (función google-ads). Guarda por rango en la sesión de la pestaña; la función tiene caché de 30 min.
+// Respuesta: { cuenta, meses[], dias[], palabras[], busquedas[] } o { sinConfigurar, faltan[] }
+const memoGoogle = new Map()
+export function useGoogleAds(desde, hasta) {
+  const clave = `${desde || ''}|${hasta || ''}`
+  const [estado, setEstado] = useState({ datos: memoGoogle.get(clave) || null, cargando: !memoGoogle.has(clave), error: '' })
+  const cargar = useCallback(async (forzar = false) => {
+    setEstado(s => ({ ...s, cargando: true, error: '' }))
+    const { data, error } = await supabase.functions.invoke('google-ads', { body: { desde, hasta, forzar } })
+    const msg = error ? (await error.context?.json?.().catch(() => null))?.error || error.message : data?.error
+    if (msg) { setEstado(s => ({ ...s, cargando: false, error: msg })); return }
+    memoGoogle.set(clave, data)
+    setEstado({ datos: data, cargando: false, error: '' })
+  }, [clave, desde, hasta])
+  useEffect(() => {
+    if (memoGoogle.has(clave)) setEstado({ datos: memoGoogle.get(clave), cargando: false, error: '' })
+    else cargar()
+  }, [cargar, clave])
+  return { ...estado, recargar: () => cargar(true) }
+}
+
 // Tabla de marketing completa (son pocas filas)
 export function useTabla(tabla, orden) {
   const [filas, setFilas] = useState([])

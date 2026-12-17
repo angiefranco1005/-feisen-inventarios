@@ -97,8 +97,8 @@ export const MODULOS = [
   // Marketing (2026-12-17): CRM de Kommo, inversión y retorno, campañas y calendario de contenido.
   // Por ahora solo Angie (como Reuniones); la base lo cuida en marketing_puede_ver(). Más adelante: la persona de
   // marketing registra y gerencia/comercial ven (ver supabase/migraciones/2026-12-17_marketing.sql).
-  { clave: 'marketing',      grupo: 'Administración', nombre: 'Marketing', detalle: 'CRM, inversión y retorno, campañas y contenido · solo Angie', niveles: [], soloAdmin: true, soloUsuario: 'ef361cdc-5333-4e22-a93e-89d50d2a2e1e',
-    rutas: ['/marketing/crm', '/marketing/inversion', '/marketing/campanas', '/marketing/contenido'] },
+  { clave: 'marketing',      grupo: 'Administración', nombre: 'Marketing', detalle: 'CRM, Google Ads, inversión y retorno, campañas y contenido · solo Angie', niveles: [], soloAdmin: true, soloUsuario: 'ef361cdc-5333-4e22-a93e-89d50d2a2e1e',
+    rutas: ['/marketing/crm', '/marketing/google', '/marketing/inversion', '/marketing/campanas', '/marketing/contenido'] },
   { clave: 'config',         grupo: 'Administración', nombre: 'Configuración', detalle: 'usuarios, bodegas, roles y permisos', niveles: [], soloAdmin: true,
     rutas: ['/config'] },
 ]

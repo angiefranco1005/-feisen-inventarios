@@ -2,7 +2,7 @@ import ErrorPantalla from './ErrorPantalla'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { useAuth } from '../../contexts/AuthContext'
 import { supabase } from '../../lib/supabase'
-import { LayoutDashboard, Package, ArrowUpDown, ShoppingCart, Settings, LogOut, Menu, X, KeyRound, RefreshCw, CalendarDays, Eye, Flame, Layers, Factory, FileSpreadsheet, PackageCheck, Download, Upload, ClipboardList, TrendingUp, Activity, Wrench, ShieldAlert, Boxes, FileText, Users, Warehouse, Truck, ChevronDown, ChevronRight, ClipboardCheck, Scale, HardHat, Network, CalendarClock, Wallet, Target, FilePlus, ListChecks, Building2, Calculator, Cog, History, ArrowsLeftRight, Table, CalendarCheck, Swap, MoveRight, TreeStructure, Money, ChartLine, TrayArrowDown, Invoice, BookOpenText, BookOpen, Files, CalendarDots, Tag, Engine, UsersThree, Shirt, SealCheck, Handshake, Toolbox, Bank, Percent, Storefront, Lightbulb, Disc, Hash, Receipt, ListTree, Lock, HandCoins, UserList, Megaphone } from './iconos'
+import { LayoutDashboard, Package, ArrowUpDown, ShoppingCart, Settings, LogOut, Menu, X, KeyRound, RefreshCw, CalendarDays, Eye, Flame, Layers, Factory, FileSpreadsheet, PackageCheck, Download, Upload, ClipboardList, TrendingUp, Activity, Wrench, ShieldAlert, Boxes, FileText, Users, Warehouse, Truck, ChevronDown, ChevronRight, ClipboardCheck, Scale, HardHat, Network, CalendarClock, Wallet, Target, FilePlus, ListChecks, Building2, Calculator, Cog, History, ArrowsLeftRight, Table, CalendarCheck, Swap, MoveRight, TreeStructure, Money, ChartLine, TrayArrowDown, Invoice, BookOpenText, BookOpen, Files, CalendarDots, Tag, Engine, UsersThree, Shirt, SealCheck, Handshake, Toolbox, Bank, Percent, Storefront, Lightbulb, Disc, Hash, Receipt, ListTree, Lock, HandCoins, UserList, Megaphone, GoogleLogo } from './iconos'
 import { useUpdateAvailable } from '../../hooks/useUpdateAvailable'
 import { pantallaNueva, queHayAMedias } from '../../lib/actualizacion'
 import { Fragment, useEffect, useState } from 'react'
@@ -98,6 +98,7 @@ const NAV_ADMIN = [
   { to: '/contabilidad/auxiliar',             icon: BookOpen,      label: 'Libro auxiliar',       modulo: 'Contabilidad', seccion: 'Reportes' },
   { to: '/innovacion',                       icon: Lightbulb,     label: 'Proyectos',          modulo: 'Innovación' },
   { to: '/marketing/crm',                    icon: UsersThree,    label: 'CRM',                modulo: 'Marketing' },
+  { to: '/marketing/google',                 icon: GoogleLogo,    label: 'Google Ads',         modulo: 'Marketing' },
   { to: '/marketing/inversion',              icon: ChartLine,     label: 'Inversión y retorno', modulo: 'Marketing' },
   { to: '/marketing/campanas',               icon: Target,        label: 'Campañas',           modulo: 'Marketing' },
   { to: '/marketing/contenido',              icon: CalendarDots,  label: 'Calendario de contenido', modulo: 'Marketing' },
