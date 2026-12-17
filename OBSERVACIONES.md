@@ -3656,7 +3656,7 @@ Pedido de Angie: lo que sale de la fundición de aluminio (poleas de la coquilla
 ## 2026-12-15 · Fundida: ladrillos y vaceadero consumido descuentan inventario
 - Pedido de Angie. En Registrar fundida, "Peso vaceadero" (solo se anotaba) pasó a **"Vaceadero consumido"** dentro de "Consumo del horno", y se agregó **"Ladrillos"** (unidades). Los dos revisan existencias y salen de Fundición con la referencia `FUN-xxxx`, junto con los demás materiales.
 - Columna nueva `fundidas.ladrillos`; el vaceadero sigue en `peso_vaceadero`. SQL en `supabase/migraciones/2026-12-15_fundidas_ladrillos_y_vaceadero.sql`, aplicado con OK de Angie.
-- La **FUN-0006** (04/12) anotó 1.415,35 kg de vaceadero que no salieron del stock. Angie decidió no descontarlos (15/12).
+- La **FUN-0006** (04/12) anotó 1.415,35 kg de vaceadero que no salieron del stock. Angie decidió no descontarlos (15/12); el 17/12 sí se descontaron con la tabla de consumos (SAL-AF-0306, ver abajo).
 - El vaceadero que SALE de la fundida se sigue pesando en la Recogida (entrada).
 - **Ojo:** la merma (Inicio, Analítica, Recogida, Balance de hierro) se calcula solo con el hierro colado; no cuenta el vaceadero que se cargó al horno.
 
@@ -3694,3 +3694,9 @@ Pedido de Angie: lo que sale de la fundición de aluminio (poleas de la coquilla
 
 ## 2026-12-15 — Estado de cuenta en Excel
 - En `contabilidad/EstadoCuenta.jsx` hay dos descargas: PDF y Excel. Llevan los mismos datos (año escogido, saldo anterior, documentos y saldo). El Excel está en `utils/estadoCuentaExcel.js`, con fechas y valores como fecha y número de verdad. «Apuntes contables» sigue sin descarga: es interno.
+
+## 2026-12-17 · Consumos de la FUN-0006 (fundida del 04/12) que faltaban
+- Tabla de Fundición enviada por Angie. Con su OK salió **SAL-AF-0306** (fecha 04/12, referencia `FUN-0006`): carbón molido 650 kg, bentonita 750 kg, caolín 275 kg (motivo «Consumo moldeo»), ladrillos 140 und y vaceadero 1.415,35 kg («Consumo horno fundición»). También se anotaron los 140 ladrillos en la fundida (`fundidas.ladrillos`). SQL en `supabase/migraciones/2026-12-16_consumos_fun_0006.sql`.
+- Lo demás de esa fundida (hierro, coke, caliza, ferromolido, slax) ya había salido con SAL-JA-0122.
+- Fundición quedó con carbón molido 250 kg, bentonita 100 kg, caolín 225 kg, ladrillos 65 und y vaceadero 1.778 kg (= lo pesado aparte en la recogida de la ORD-MOL-0014).
+- **Ojo:** bentonita y ladrillos quedan por debajo de lo que gastó cualquiera de las tres fundidas registradas.
