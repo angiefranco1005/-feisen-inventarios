@@ -3548,6 +3548,14 @@ Pedido de Angie: lo que sale de la fundición de aluminio (poleas de la coquilla
 - **Pendiente de Angie:** crear los bancos de FC en Plan de cuentas (auxiliares de 111001); hasta entonces solo se paga en efectivo. Cuentas por pagar no trae lo que se debe en Odoo: eso es la fase 4.
 - Estos formularios no tienen borrador automático (`useBorrador`).
 
+## Casillas para escoger qué se abona en recibos y pagos (17/12/2026)
+- Pedido de Angie: al ver lo que debe el tercero, marcar con una casilla lo que se abona. Está en `contabilidad/Reparto.jsx` (recibos de caja y pagos a proveedores), con una casilla arriba para marcar o desmarcar todos.
+- Marcar pone lo que debe ese documento; para un abono parcial se cambia el valor de «Se aplica». Desmarcar lo deja en cero.
+- **El valor recibido sigue a la lista mientras no se escriba a mano** (`valorSigue`): marcar o cambiar una fila lo recalcula. Si se escribió el valor, se reparte como antes, empezando por lo que vence primero, y marcar solo pone lo que alcance (`tope`). Si ya no alcanza nada, pone lo que debe y el aviso dice que se aplica de más. Al aplicar un saldo a favor o un anticipo, el tope es lo disponible.
+- «Registrar pago» de una remisión abre el recibo con `&remision=id`: esa remisión va primera, marcada, y el valor es su saldo, como ya hacía «Pagar» en la compra (`?compra=id`). No cuenta como borrador mientras no se cambie.
+- Ver con qué se pagó ya existía: la remisión y la compra tienen la tarjeta «Pagos» con enlace a cada recibo o pago, y el recibo y el pago muestran qué documentos cubrieron.
+- Probado con datos inventados, sin base, a 1280 y 375 px. Falta probar con datos reales y la aplicación de un saldo a favor o un anticipo con casillas.
+
 ## Centro de costo en compras y gastos (16/12/2026)
 - Pedido de Angie, para que el PyG por centro traiga también los costos. Va en cada renglón de la compra y pasa al asiento; un gasto compartido se parte en varios renglones.
 - Lo piden las cuentas de movimiento de las clases 5, 6 y 7 (casilla «Pide centro de costo» en Plan de cuentas), también en notas contables. No lo piden 539500 Ajuste al peso ni inventario y equipos (clase 1). Una cuenta nueva de clase 4 a 7 nace con la casilla encendida.

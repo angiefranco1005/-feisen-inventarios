@@ -6,7 +6,7 @@ import AvisoBorrador from '../shared/AvisoBorrador'
 import { supabase } from '../../lib/supabase'
 import { Cargando, Error as Aviso, Selector, campo, etiqueta, fechaCorta, formatoEntrada, hoy, leerPesos, mensajeError, pesos, useCuentas } from './comun'
 import { DE_DINERO, datosProveedor, idTercero, numeroCE, numeroCP, opcionesCuenta, useProveedores } from './comunCompras'
-import Reparto, { cuentasReparto, repartir } from './Reparto'
+import Reparto, { cuentasReparto, repartir, sumaDe } from './Reparto'
 import { Campo } from './VentanaRegistro'
 import FormatoDocumento, { Persona, Resumen, Tarjeta, alRegistrar, botonAncho, useProximo } from './FormatoDocumento'
 
@@ -53,6 +53,7 @@ function Formulario({ anticipo, compra, proveedorInicial, formato }) {
   const [trabajando, setTrabajando] = useState(false)
   const tercero = idTercero(proveedor)
   const valorActual = useRef(0)
+  const valorSigue = useRef(true)       // mientras no se escriba el valor, sigue a lo que se marque
   valorActual.current = anticipo ? Number(anticipo.disponible) : leerPesos(valor)
   const repartoRecuperado = useRef(null) // se aplica cuando lleguen las compras pendientes
   const inicial = useRef({ proveedor, valor }).current
@@ -63,6 +64,7 @@ function Formulario({ anticipo, compra, proveedorInicial, formato }) {
       if (pendientes.length && d.proveedor === proveedor) setAplicado(descartado ? repartir(leerPesos(d.valor), pendientes) : d.aplicado)
       else repartoRecuperado.current = !descartado && d.proveedor ? d.aplicado : null
       setProveedor(d.proveedor); setFecha(d.fecha); setCuenta(d.cuenta); setValor(d.valor); setNotas(d.notas)
+      valorSigue.current = descartado || leerPesos(d.valor) === sumaDe(d.aplicado || {})
     },
   })
 
@@ -108,6 +110,10 @@ function Formulario({ anticipo, compra, proveedorInicial, formato }) {
   }
 
   const sinAplicar = Math.max(sobra, 0)
+  const alRepartir = (nuevo, aMano) => {
+    setAplicado(nuevo)
+    if (aMano && !anticipo && valorSigue.current) { const s = sumaDe(nuevo); setValor(s > 0 ? formatoEntrada(s) : '') }
+  }
   return (
     <FormatoDocumento {...formato} persona={nombre} antes={<AvisoBorrador borrador={borrador} />}
       etapas={[['Pagado', anticipo ? fechaCorta(anticipo.fecha) : 'Al registrar', !!anticipo], ['Aplicado', suma <= 0 ? 'Pendiente' : sinAplicar > 0 ? 'En parte' : 'Completo', false]]} lateral={
@@ -121,13 +127,13 @@ function Formulario({ anticipo, compra, proveedorInicial, formato }) {
         <Persona titulo="Proveedor" nombre={nombre}>{!anticipo && <Selector opciones={proveedores} valor={proveedor} onCambiar={setProveedor} placeholder="Buscar por nombre o NIT…" vacio="No hay un proveedor con ese nombre" />}</Persona>
         {!anticipo && <div className="grid grid-cols-2 gap-3 pt-4 border-t border-feisen-borde-suave">
           <Campo titulo="Valor pagado"><input className={`${campo} text-right tabular-nums`} inputMode="decimal" placeholder="0" value={valor}
-            onChange={e => { setValor(e.target.value); setAplicado(repartir(leerPesos(e.target.value), pendientes)) }} onBlur={e => setValor(formatoEntrada(leerPesos(e.target.value)))} /></Campo>
+            onChange={e => { valorSigue.current = !leerPesos(e.target.value); setValor(e.target.value); setAplicado(repartir(leerPesos(e.target.value), pendientes)) }} onBlur={e => setValor(formatoEntrada(leerPesos(e.target.value)))} /></Campo>
           <Campo titulo="Fecha"><input type="date" className={campo} value={fecha} onChange={e => setFecha(e.target.value)} /></Campo>
           <div className="col-span-2 min-w-0"><span className={etiqueta}>Salió de</span><Selector opciones={dinero} valor={cuenta} onCambiar={setCuenta} placeholder="Efectivo o banco…" vacio="No está: créalo en Plan de cuentas" /></div>
           <Campo titulo="Notas" className="col-span-2"><input className={campo} value={notas} placeholder="Número de transferencia, cheque…" onChange={e => setNotas(e.target.value)} /></Campo>
         </div>}
       </Tarjeta>
-      {proveedor && <Reparto titulo="A qué compras se aplica" numero={numeroCP} pendientes={pendientes} aplicado={aplicado} onCambiar={setAplicado} valor={sale} cargando={buscando}
+      {proveedor && <Reparto titulo="A qué compras se aplica" numero={numeroCP} pendientes={pendientes} aplicado={aplicado} onCambiar={alRepartir} valor={sale} tope={anticipo || !valorSigue.current ? sale : null} cargando={buscando}
         vacio={`No hay compras por pagar a este proveedor.${anticipo ? '' : ' El pago queda como anticipo.'}`} />}
     </FormatoDocumento>
   )

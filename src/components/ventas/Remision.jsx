@@ -49,7 +49,7 @@ export default function Remision() {
           veContabilidad && ['Asiento', <Link className={enlaceFino} to={`/contabilidad/comprobantes/${r.comprobante_id}`}>Ver asiento</Link>]]}>
           <Aviso mensaje={error} />
           <button type="button" className={botonAncho} disabled={bajando} onClick={pdf}><FileDown size={16} /> {bajando ? 'Un momento…' : 'Descargar PDF'}</button>
-          {!anulada && !pagada && puedeRuta('/contabilidad/recibos/nuevo') && <Link target="_blank" className={botonAnchoSecundario} to={`/contabilidad/recibos/nuevo?cliente=${r.tercero_id}`}>Registrar pago</Link>}
+          {!anulada && !pagada && puedeRuta('/contabilidad/recibos/nuevo') && <Link target="_blank" className={botonAnchoSecundario} to={`/contabilidad/recibos/nuevo?cliente=${r.tercero_id}&remision=${r.id}`}>Registrar pago</Link>}
           {anulaRemision && !anulada && <button type="button" className={`${botonAnchoSecundario} !text-feisen-rojo`} onClick={() => setAnulando(true)}>Anular</button>}
         </Resumen>
         <Historial documento="remision" id={r.id} version={r} puedeNota={registra} className={`${tarjeta} p-4`} />

@@ -6,16 +6,16 @@ import AvisoBorrador from '../shared/AvisoBorrador'
 import { supabase } from '../../lib/supabase'
 import { Cargando, Error as Aviso, Selector, campo, etiqueta, fechaCorta, formatoEntrada, hoy, leerPesos, mensajeError, pesos, useCuentas, useTerceros } from './comun'
 import { DE_DINERO, opcionesCuenta } from './comunCompras'
-import Reparto, { cuentasReparto, repartir } from './Reparto'
+import Reparto, { cuentasReparto, repartir, sumaDe } from './Reparto'
 import { Campo } from './VentanaRegistro'
 import FormatoDocumento, { Persona, Resumen, Tarjeta, alRegistrar, botonAncho, useProximo } from './FormatoDocumento'
 import { numeroRC, numeroRM } from '../ventas/comun'
 import { esDelErp, useClientes } from '../ventas/clientes'
 
-// Recibo de caja nuevo (?cliente=id, opcional), o ?favor=id: aplicar un saldo a favor que ya se había recibido.
+// Recibo de caja nuevo (?cliente=id, opcional; con &remision=id llega esa remisión marcada), o ?favor=id: aplicar un saldo a favor que ya se había recibido.
 export default function NuevoRecibo() {
   const [params] = useSearchParams()
-  const favorId = params.get('favor'), clienteId = params.get('cliente')
+  const favorId = params.get('favor'), clienteId = params.get('cliente'), remisionId = params.get('remision')
   const [favor, setFavor] = useState(null)
   const [error, setError] = useState('')
   const [proximo] = useProximo('RC')
@@ -30,10 +30,10 @@ export default function NuevoRecibo() {
   const formato = { volver: '/contabilidad/recibos', lista: 'Recibos de caja',
     ...(favorId ? { sobre: 'Aplicar saldo a favor', numero: favor ? numeroRC(favor.numero) : 'Aplicar saldo a favor' } : { nuevo: { tipo: 'Recibo de caja nuevo', probable: proximo && numeroRC(proximo) } }) }
   if (favorId && !favor) return <FormatoDocumento {...formato}>{error ? <Aviso mensaje={error} /> : <Cargando />}</FormatoDocumento>
-  return <Formulario key={favorId || clienteId || ''} favor={favor} clienteInicial={clienteId} formato={formato} />
+  return <Formulario key={favorId || `${clienteId || ''}:${remisionId || ''}`} favor={favor} clienteInicial={clienteId} remisionInicial={remisionId} formato={formato} />
 }
 
-function Formulario({ favor, clienteInicial, formato }) {
+function Formulario({ favor, clienteInicial, remisionInicial, formato }) {
   const navigate = useNavigate()
   const { perfil } = useAuth()
   const { cuentas } = useCuentas()
@@ -50,17 +50,20 @@ function Formulario({ favor, clienteInicial, formato }) {
   const [trabajando, setTrabajando] = useState(false)
   const repartoRecuperado = useRef(null) // se aplica cuando lleguen las remisiones pendientes
   const valorActual = useRef(0)
+  const valorSigue = useRef(true)       // mientras no se escriba el valor, sigue a lo que se marque
+  const propuesto = useRef('')          // el valor que se llenó solo desde la remisión
   valorActual.current = favor ? Number(favor.disponible) : leerPesos(valor)
 
   const borrador = useBorrador({
-    clave: favor ? null : `recibo-nuevo:${clienteInicial || ''}`, datos: { tercero, fecha, cuenta, valor, notas, aplicado },
-    hayDatos: !!(valor || notas.trim() || cuenta || tercero !== clienteInicial),
+    clave: favor ? null : `recibo-nuevo:${clienteInicial || ''}${remisionInicial ? `:${remisionInicial}` : ''}`, datos: { tercero, fecha, cuenta, valor, notas, aplicado },
+    hayDatos: !!((valor && valor !== propuesto.current) || notas.trim() || cuenta || tercero !== clienteInicial),
     alRecuperar: d => {
       if (d.tercero && d.tercero !== tercero) { repartoRecuperado.current = d.aplicado; setTercero(d.tercero) } else if (pendientes.length) setAplicado(d.aplicado)
       else if (d.tercero) repartoRecuperado.current = d.aplicado
       setFecha(d.fecha); setCuenta(d.cuenta); setValor(d.valor); setNotas(d.notas)
+      valorSigue.current = leerPesos(d.valor) === sumaDe(d.aplicado || {})
     },
-    alDescartar: () => { repartoRecuperado.current = null; setTercero(clienteInicial); setFecha(hoy()); setCuenta(null); setValor(''); setNotas(''); setAplicado({}) },
+    alDescartar: () => { repartoRecuperado.current = null; valorSigue.current = true; propuesto.current = ''; setTercero(clienteInicial); setFecha(hoy()); setCuenta(null); setValor(''); setNotas(''); setAplicado({}) },
   })
 
   useEffect(() => {
@@ -72,10 +75,17 @@ function Formulario({ favor, clienteInicial, formato }) {
       if (!vivo) return
       setBuscando(false)
       if (error) { setError(mensajeError(error)); return }
-      setPendientes(data)
+      const desde = remisionInicial && data.find(p => p.id === remisionInicial) // la remisión desde la que se abrió va primero y marcada
+      const orden = desde ? [desde, ...data.filter(p => p !== desde)] : data
+      setPendientes(orden)
       const previo = repartoRecuperado.current
       repartoRecuperado.current = null
-      setAplicado(previo ? Object.fromEntries(data.map(p => [p.id, previo[p.id] ?? ''])) : repartir(valorActual.current, data)) // pudo escribirse el valor mientras llegaban
+      if (previo) { setAplicado(Object.fromEntries(orden.map(p => [p.id, previo[p.id] ?? '']))); return }
+      if (desde && !favor && !valorActual.current) {
+        propuesto.current = formatoEntrada(Number(desde.saldo))
+        setValor(propuesto.current); setAplicado(repartir(Number(desde.saldo), orden)); return
+      }
+      setAplicado(repartir(valorActual.current, orden)) // pudo escribirse el valor mientras llegaban
     })
     return () => { vivo = false }
     // al cambiar el valor se reparte en el propio campo
@@ -108,6 +118,10 @@ function Formulario({ favor, clienteInicial, formato }) {
   }
 
   const sinAplicar = Math.max(sobra, 0)
+  const alRepartir = (nuevo, aMano) => {
+    setAplicado(nuevo)
+    if (aMano && !favor && valorSigue.current) { const s = sumaDe(nuevo); setValor(s > 0 ? formatoEntrada(s) : '') }
+  }
   return (
     <FormatoDocumento {...formato} persona={nombre} antes={<AvisoBorrador borrador={borrador} />}
       etapas={[['Recibido', favor ? fechaCorta(favor.fecha) : 'Al registrar', !!favor], ['Aplicado', suma <= 0 ? 'Pendiente' : sinAplicar > 0 ? 'En parte' : 'Completo', false]]} lateral={
@@ -121,13 +135,13 @@ function Formulario({ favor, clienteInicial, formato }) {
         <Persona titulo="Cliente" nombre={nombre} tercero={ficha}>{!favor && <Selector opciones={clientes} valor={tercero} onCambiar={setTercero} placeholder="Buscar por nombre o NIT…" vacio={cargandoClientes ? 'Cargando clientes…' : 'No hay un cliente con ese nombre'} />}</Persona>
         {!favor && <div className="grid grid-cols-2 gap-3 pt-4 border-t border-feisen-borde-suave">
           <Campo titulo="Valor recibido"><input className={`${campo} text-right tabular-nums`} inputMode="decimal" placeholder="0" value={valor}
-            onChange={e => { setValor(e.target.value); setAplicado(repartir(leerPesos(e.target.value), pendientes)) }} onBlur={e => setValor(formatoEntrada(leerPesos(e.target.value)))} /></Campo>
+            onChange={e => { valorSigue.current = !leerPesos(e.target.value); setValor(e.target.value); setAplicado(repartir(leerPesos(e.target.value), pendientes)) }} onBlur={e => setValor(formatoEntrada(leerPesos(e.target.value)))} /></Campo>
           <Campo titulo="Fecha"><input type="date" className={campo} value={fecha} onChange={e => setFecha(e.target.value)} /></Campo>
           <div className="col-span-2 min-w-0"><span className={etiqueta}>Entró a</span><Selector opciones={dinero} valor={cuenta} onCambiar={setCuenta} placeholder="Efectivo o banco…" vacio="No está: créalo en Plan de cuentas" /></div>
           <Campo titulo="Notas" className="col-span-2"><input className={campo} value={notas} placeholder="Número de consignación, cheque…" onChange={e => setNotas(e.target.value)} /></Campo>
         </div>}
       </Tarjeta>
-      {tercero && <Reparto titulo="A qué remisiones se aplica" numero={numeroRM} pendientes={pendientes} aplicado={aplicado} onCambiar={setAplicado} valor={entra} cargando={buscando}
+      {tercero && <Reparto titulo="A qué remisiones se aplica" numero={numeroRM} pendientes={pendientes} aplicado={aplicado} onCambiar={alRepartir} valor={entra} tope={favor || !valorSigue.current ? entra : null} cargando={buscando}
         vacio={`El cliente no debe ninguna remisión.${favor ? '' : ' El pago queda como saldo a favor.'}`} />}
     </FormatoDocumento>
   )
