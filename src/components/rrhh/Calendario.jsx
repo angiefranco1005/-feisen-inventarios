@@ -5,7 +5,7 @@ import { useAuth } from '../../contexts/AuthContext'
 import { fetchAllPages } from '../../utils/fetchAllPages'
 import Spinner from '../shared/Spinner'
 import Alerta from '../shared/Alerta'
-import { ChevronLeft, ChevronRight, Cake, Plus, FileText, BellRing, CheckCircle2 } from '../shared/iconos'
+import { ChevronLeft, ChevronRight, Cake, Plus, FileText, BellRing, CheckCircle2, ClipboardCheck } from '../shared/iconos'
 import * as E from './estilos'
 import ModalNovedad from './ModalNovedad'
 import ModalPreaviso from './ModalPreaviso'
@@ -13,6 +13,7 @@ import {
   TIPOS_NOVEDAD, nombreCompleto, formatoFecha, hoyISO, festivosColombia, cumpleEnAnio, proximosCumpleanos,
   preavisoDe, preavisosPendientes, DIAS_RECORDATORIO_PREAVISO,
 } from './catalogosRRHH'
+import { proximasEvaluaciones, NOTA_PERIODO_PRUEBA } from './desempeno/desempenoCalculo'
 
 const MESES = ['Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio', 'Julio', 'Agosto', 'Septiembre', 'Octubre', 'Noviembre', 'Diciembre']
 const DIAS = ['Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb', 'Dom']
@@ -24,7 +25,11 @@ const CAPAS = [
   { id: 'novedades',  label: 'Novedades',       punto: 'bg-feisen-azul' },
   { id: 'cumpleanos', label: 'Cumpleaños',      punto: 'bg-pink-500' },
   { id: 'contratos',  label: 'Contratos',       punto: 'bg-amber-500' },   // preaviso y fin de contrato
+  { id: 'evaluaciones', label: 'Evaluaciones',  punto: 'bg-violet-500' },  // próxima evaluación de desempeño
 ]
+const DIAS_AVISO_EVALUACION = 30
+const diasEntre = (a, b) => Math.round((new Date(b + 'T00:00') - new Date(a + 'T00:00')) / 86400000)
+const numero = (v) => String(v).replace('.', ',')
 
 // Calendario de RRHH: novedades (ausencias), cumpleaños y vencimientos de contrato.
 export default function Calendario() {
@@ -34,6 +39,8 @@ export default function Calendario() {
   const [mes,       setMes]       = useState(() => ({ a: Number(hoy.slice(0, 4)), m: Number(hoy.slice(5, 7)) - 1 }))
   const [empleados, setEmpleados] = useState([])
   const [novedades, setNovedades] = useState([])
+  const [cargos,    setCargos]    = useState([])
+  const [evals,     setEvals]     = useState([])
   const [cargando,  setCargando]  = useState(true)
   const [msg,       setMsg]       = useState(null)
   const [capas,     setCapas]     = useState(() => new Set(CAPAS.map(c => c.id)))
@@ -45,19 +52,37 @@ export default function Calendario() {
 
   async function cargar() {
     setCargando(true)
-    const [{ data: emps, error }, { data: novs }] = await Promise.all([
+    const [{ data: emps, error }, { data: novs }, { data: cars }, { data: evs }] = await Promise.all([
       supabase.from('empleados')
-        .select('id, nombres, apellidos, cargo, estado, fecha_nacimiento, fecha_fin_contrato, tipo_contrato, eps, arl, foto_path, preaviso_fecha_entrega, preaviso_para_fin, preaviso_documento_id')
+        .select('id, nombres, apellidos, cargo, cargo_id, estado, fecha_ingreso, fecha_nacimiento, fecha_fin_contrato, tipo_contrato, eps, arl, foto_path, preaviso_fecha_entrega, preaviso_para_fin, preaviso_documento_id')
         .order('nombres'),
       fetchAllPages((d, h) => supabase.from('novedades').select('*').order('fecha_inicio').range(d, h)),
+      supabase.from('cargos').select('id, nombre, evaluacion_periodicidad'),
+      fetchAllPages((d, h) => supabase.from('desempeno_evaluaciones')
+        .select('id, ciclo_id, empleado_id, estado, fecha_evaluacion, completada_en, resultado, resultado_calibrado, ciclo:desempeno_ciclos(escala, fecha_inicio, fecha_fin)')
+        .order('id').range(d, h)),
     ])
     if (error) setMsg({ tipo: 'error', texto: error.message })
     setEmpleados(emps || [])
     setNovedades(novs || [])
+    setCargos(cars || [])
+    setEvals(evs || [])
     setCargando(false)
   }
 
   const empPorId = useMemo(() => new Map(empleados.map(e => [e.id, e])), [empleados])
+  // Próxima evaluación de desempeño de cada persona según la periodicidad de su cargo
+  const proxEval = useMemo(() => proximasEvaluaciones(empleados, cargos, evals), [empleados, cargos, evals])
+  const evalPorHacer = useMemo(() => proxEval
+    .filter(p => diasEntre(hoy, p.fecha) <= DIAS_AVISO_EVALUACION)
+    .map(p => ({ ...p, dias: diasEntre(hoy, p.fecha) })), [proxEval, hoy])
+  const sinPeriodicidad = useMemo(() => !cargos.some(c => c.evaluacion_periodicidad), [cargos])
+  function abrirEvaluacion(p) {
+    navigate(p.enCurso ? `/rrhh/desempeno/${p.enCurso.ciclo_id}/${p.enCurso.id}` : '/rrhh/desempeno?vista=individuales')
+  }
+  const textoEval = (p) => p.prueba
+    ? `Periodo de prueba: sacó ${numero(p.nota)} (menos de ${numero(NOTA_PERIODO_PRUEBA)}) el ${formatoFecha(p.ultima)}; se vuelve a evaluar al mes.`
+    : p.ultima ? `Última evaluación: ${formatoFecha(p.ultima)}${p.nota !== null ? ` · ${numero(p.nota)}` : ''}.` : `Sin evaluaciones; se cuenta desde su ingreso (${formatoFecha(p.empleado.fecha_ingreso)}).`
 
   // Celdas del mes (semanas de lunes a domingo, con días del mes anterior/siguiente)
   const celdas = useMemo(() => {
@@ -96,6 +121,9 @@ export default function Calendario() {
         if (p && p.aviso >= desde && p.aviso <= hasta) add(p.aviso, { tipo: 'preaviso', e, ...p })
       }
     }
+    if (capas.has('evaluaciones')) {
+      for (const p of proxEval) if (p.fecha >= desde && p.fecha <= hasta) add(p.fecha, { tipo: 'evaluacion', e: p.empleado, p })
+    }
     if (capas.has('novedades')) {
       for (const n of novedades) {
         if (n.fecha_fin < desde || n.fecha_inicio > hasta) continue
@@ -103,10 +131,10 @@ export default function Calendario() {
       }
     }
     // Orden dentro del día: cumpleaños, contratos y luego novedades
-    const peso = { preaviso: 0, cumple: 1, contrato: 2, novedad: 3 }
+    const peso = { preaviso: 0, evaluacion: 1, cumple: 2, contrato: 3, novedad: 4 }
     for (const lista of m.values()) lista.sort((a, b) => peso[a.tipo] - peso[b.tipo])
     return m
-  }, [celdas, empleados, novedades, capas, empPorId])
+  }, [celdas, empleados, novedades, capas, empPorId, proxEval])
 
   // Festivos de Colombia visibles en el mes: fecha → nombre
   const festivos = useMemo(() => {
@@ -135,6 +163,11 @@ export default function Calendario() {
         <BellRing size={10} strokeWidth={2} className="flex-shrink-0" /> {compacto ? `Preaviso ${corto(ev.e)}` : `Dar preaviso · ${corto(ev.e)}`}
       </span>
     )
+    if (ev.tipo === 'evaluacion') return (
+      <span className={`flex items-center gap-1 text-[11px] leading-4 rounded px-1 truncate ${ev.p.prueba ? 'text-red-700 bg-red-50' : 'text-violet-700 bg-violet-50'}`}>
+        <ClipboardCheck size={10} strokeWidth={2} className="flex-shrink-0" /> {compacto ? `Evaluar ${corto(ev.e)}` : `Evaluación · ${corto(ev.e)}`}
+      </span>
+    )
     if (ev.tipo === 'cumple') return (
       <span className="flex items-center gap-1 text-[11px] leading-4 text-pink-700 bg-pink-50 rounded px-1 truncate">
         <Cake size={10} strokeWidth={2} className="flex-shrink-0" /> {corto(ev.e)}
@@ -161,7 +194,7 @@ export default function Calendario() {
       <div className="flex items-end justify-between gap-3 flex-wrap">
         <div>
           <h1 className={E.tituloPagina}>Calendario</h1>
-          <p className={E.subtituloPagina}>Novedades, cumpleaños, preavisos y vencimientos de contrato</p>
+          <p className={E.subtituloPagina}>Novedades, cumpleaños, preavisos, vencimientos de contrato y evaluaciones</p>
         </div>
         <div className="flex flex-wrap gap-1.5">
           {CAPAS.map(c => (
@@ -214,7 +247,7 @@ export default function Calendario() {
                       {evs.length > 0 && (
                         <div className="sm:hidden flex flex-wrap gap-0.5 mt-0.5 px-0.5">
                           {evs.slice(0, 4).map((ev, j) => (
-                            <span key={j} className={`w-1.5 h-1.5 rounded-full ${ev.tipo === 'cumple' ? 'bg-pink-500' : ev.tipo === 'contrato' ? 'bg-amber-500' : ev.tipo === 'preaviso' ? 'bg-orange-600' : TIPOS_NOVEDAD[ev.n.tipo]?.punto}`} />
+                            <span key={j} className={`w-1.5 h-1.5 rounded-full ${ev.tipo === 'cumple' ? 'bg-pink-500' : ev.tipo === 'contrato' ? 'bg-amber-500' : ev.tipo === 'preaviso' ? 'bg-orange-600' : ev.tipo === 'evaluacion' ? (ev.p.prueba ? 'bg-red-500' : 'bg-violet-500') : TIPOS_NOVEDAD[ev.n.tipo]?.punto}`} />
                           ))}
                         </div>
                       )}
@@ -234,6 +267,7 @@ export default function Calendario() {
                 <span className="inline-flex items-center gap-1.5"><Cake size={11} strokeWidth={2} className="text-pink-500" /> Cumpleaños</span>
                 <span className="inline-flex items-center gap-1.5"><BellRing size={11} strokeWidth={2} className="text-orange-600" /> Preaviso (35 días antes)</span>
                 <span className="inline-flex items-center gap-1.5"><FileText size={11} strokeWidth={2} className="text-amber-500" /> Fin de contrato</span>
+                <span className="inline-flex items-center gap-1.5"><ClipboardCheck size={11} strokeWidth={2} className="text-violet-500" /> Evaluación de desempeño</span>
               </div>
             </>
           )}
@@ -276,6 +310,15 @@ export default function Calendario() {
                               ? `Entregado el ${formatoFecha(ev.entregado.fecha)}${ev.entregado.aTiempo ? '' : ' (fuera de plazo)'}${ev.entregado.conCarta ? '' : ' · falta la carta'}. Contrato vence el ${formatoFecha(ev.fin)}.`
                               : `Su contrato a término fijo vence el ${formatoFecha(ev.fin)}. El preaviso de no prórroga debe entregarse a más tardar el ${formatoFecha(ev.limite)} (30 días antes). Toca para registrarlo.`}
                           </p>
+                        </div>
+                      </button>
+                    )
+                    if (ev.tipo === 'evaluacion') return (
+                      <button key={j} onClick={() => abrirEvaluacion(ev.p)} className="w-full flex items-start gap-3 px-5 py-2.5 hover:bg-feisen-fondo text-left">
+                        <ClipboardCheck size={16} strokeWidth={1.8} className={`flex-shrink-0 mt-0.5 ${ev.p.prueba ? 'text-red-500' : 'text-violet-500'}`} />
+                        <div className="min-w-0 flex-1">
+                          <p className="text-sm text-feisen-texto truncate">Evaluar a {nombreCompleto(ev.e)}</p>
+                          <p className="text-xs text-feisen-gris-medio">{textoEval(ev.p)}{ev.p.enCurso && ' Ya tiene una evaluación abierta.'}</p>
                         </div>
                       </button>
                     )
@@ -329,6 +372,37 @@ export default function Calendario() {
               </div>
               <p className="px-5 py-2 text-[11px] text-feisen-gris-medio border-t border-feisen-borde-suave">
                 Se avisa {DIAS_RECORDATORIO_PREAVISO} días antes del vencimiento; la ley exige el preaviso con mínimo 30 días. Al registrarlo como entregado sale de esta lista.
+              </p>
+            </div>
+          )}
+
+          {!cargando && (evalPorHacer.length > 0 || sinPeriodicidad) && (
+            <div className={`${E.tarjeta} border-violet-200`}>
+              <div className={E.cabTarjeta}>
+                <h2 className={E.tituloTarj}><ClipboardCheck {...E.ICONO} className="text-violet-500" /> Evaluaciones por hacer</h2>
+                <span className={E.etiqueta}>{DIAS_AVISO_EVALUACION} días</span>
+              </div>
+              {evalPorHacer.length === 0
+                ? <p className="px-5 py-4 text-sm text-feisen-gris-medio">Ningún cargo tiene periodicidad de evaluación. Se define en la ficha del cargo, pestaña Evaluación de desempeño.</p>
+                : <div className="divide-y divide-feisen-borde-suave">
+                    {evalPorHacer.map(p => (
+                      <button key={p.empleado.id} onClick={() => abrirEvaluacion(p)}
+                        className="w-full flex items-center gap-3 px-5 py-2.5 hover:bg-feisen-fondo text-left">
+                        <div className="min-w-0 flex-1">
+                          <p className="text-sm text-feisen-texto truncate">{nombreCompleto(p.empleado)}</p>
+                          <p className="text-xs text-feisen-gris-medio">
+                            {p.prueba ? `Periodo de prueba · sacó ${numero(p.nota)}` : p.ultima ? `Última: ${formatoFecha(p.ultima)}` : 'Primera evaluación'} · toca el {formatoFecha(p.fecha)}
+                          </p>
+                          {p.enCurso && <p className="text-xs text-feisen-azul">Evaluación abierta</p>}
+                        </div>
+                        <span className={`text-xs whitespace-nowrap ${p.dias < 0 ? 'text-feisen-rojo font-medium' : p.dias <= 7 ? 'text-orange-600 font-medium' : 'text-feisen-texto-2'}`}>
+                          {p.dias < 0 ? `Vencida hace ${-p.dias} d` : p.dias === 0 ? 'Hoy' : `En ${p.dias} días`}
+                        </span>
+                      </button>
+                    ))}
+                  </div>}
+              <p className="px-5 py-2 text-[11px] text-feisen-gris-medio border-t border-feisen-borde-suave">
+                Según la periodicidad del cargo, desde la última evaluación (o el ingreso). Con menos de {numero(NOTA_PERIODO_PRUEBA)} queda en periodo de prueba y se vuelve a evaluar al mes siguiente.
               </p>
             </div>
           )}

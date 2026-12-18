@@ -149,6 +149,8 @@ export const COLOR_CUADRANTE = {
 
 // Fecha con la que se ordena una evaluación: la suya o, si no tiene, el fin del periodo evaluado
 export const fechaEvaluacion = (ev) => ev?.fecha_evaluacion || ev?.ciclo?.fecha_fin || ''
+// Para quedarse con la más reciente: sin fecha cuenta como la más antigua (antes «|» quedaba por encima de cualquier fecha)
+const claveOrden = (x) => `${fechaEvaluacion(x) || '0000-00-00'}|${x.completada_en || ''}`
 
 // Matriz general: cada persona activa con su última evaluación completa (grupal o individual).
 // evals: evaluaciones con su `ciclo`. Quien no tiene Proyección o evaluación completa va en listas aparte.
@@ -157,8 +159,7 @@ export function matrizGeneral(evals, empleados) {
   for (const ev of evals || []) {
     if (ev.estado !== 'completa' || resultadoFinal(ev) === null) continue
     const otra = ultima.get(ev.empleado_id)
-    const clave = (x) => `${fechaEvaluacion(x)}|${x.completada_en || ''}`
-    if (!otra || clave(ev) > clave(otra)) ultima.set(ev.empleado_id, ev)
+    if (!otra || claveOrden(ev) > claveOrden(otra)) ultima.set(ev.empleado_id, ev)
   }
   const ubicadas = [], sinProyeccion = [], sinEvaluar = []
   for (const emp of empleados || []) {
@@ -210,3 +211,51 @@ export function itemsParaJefe(kpis, competencias, conEncuesta) {
 
 // % del indicador (promedio ÷ 5 × 100) → nota de 1 a 5 (con decimales)
 export const notaDePorcentaje = (pct) => (pct === null || pct === undefined || pct === '' ? null : Math.round(Math.min(100, Math.max(0, Number(pct))) / 20 * 100) / 100)
+
+// ── Recordatorio de la próxima evaluación (calendario de RRHH, pedido de Angie 2026-12-18) ──
+// Cada cargo tiene su periodicidad (cargos.evaluacion_periodicidad). La próxima evaluación de una
+// persona es su última evaluación completa + la periodicidad; si sacó menos de 3,5 (en escala de 1 a 5)
+// queda en periodo de prueba y se vuelve a evaluar al mes siguiente. Sin evaluaciones: ingreso + periodicidad.
+export const MESES_PERIODICIDAD = { Mensual: 1, Trimestral: 3, Semestral: 6, Anual: 12 }
+export const NOTA_PERIODO_PRUEBA = 3.5
+
+export function sumarMeses(fechaISO, meses) {
+  const [a, m, d] = fechaISO.slice(0, 10).split('-').map(Number)
+  const ultimo = new Date(a, m - 1 + meses + 1, 0).getDate()      // 31-ene + 1 mes → 28/29-feb
+  const f = new Date(a, m - 1 + meses, Math.min(d, ultimo))
+  return `${f.getFullYear()}-${String(f.getMonth() + 1).padStart(2, '0')}-${String(f.getDate()).padStart(2, '0')}`
+}
+
+// Nota llevada a la escala de 1 a 5 (por si un ciclo usa otra escala)
+export const notaSobre5 = (valor, escala) => (valor === null || valor === undefined ? null : Number(valor) / maxEscala(escala) * 5)
+
+// empleados: { id, estado, cargo_id, fecha_ingreso } · cargos: { id, evaluacion_periodicidad }
+// evals: evaluaciones con su `ciclo` (escala, fecha_fin). Devuelve una fila por persona con periodicidad.
+export function proximasEvaluaciones(empleados, cargos, evals) {
+  const periodo = new Map((cargos || []).map(c => [c.id, MESES_PERIODICIDAD[c.evaluacion_periodicidad] || null]))
+  const ultima = new Map(), abierta = new Map()
+  for (const ev of evals || []) {
+    if (ev.estado === 'completa' && resultadoFinal(ev) !== null) {
+      const otra = ultima.get(ev.empleado_id)
+      if (!otra || claveOrden(ev) > claveOrden(otra)) ultima.set(ev.empleado_id, ev)
+    } else if (ev.estado !== 'completa') abierta.set(ev.empleado_id, ev)
+  }
+  const filas = []
+  for (const emp of empleados || []) {
+    const meses = periodo.get(emp.cargo_id)
+    if (emp.estado === 'retirado' || !meses) continue
+    const ev = ultima.get(emp.id)
+    const nota = ev ? notaSobre5(resultadoFinal(ev), ev.ciclo?.escala) : null
+    const base = ev ? fechaEvaluacion(ev) : emp.fecha_ingreso
+    if (!base) continue
+    const prueba = nota !== null && nota < NOTA_PERIODO_PRUEBA
+    const en = abierta.get(emp.id)
+    filas.push({
+      empleado: emp, fecha: sumarMeses(base, prueba ? 1 : meses), prueba,
+      nota: nota === null ? null : Math.round(nota * 100) / 100, ultima: ev ? base : null,
+      // Ya hay una evaluación abierta (pendiente o en curso) posterior a la última completa
+      enCurso: en && (!ev || (en.fecha_evaluacion || en.ciclo?.fecha_inicio || '') >= base) ? en : null,
+    })
+  }
+  return filas.sort((a, b) => a.fecha.localeCompare(b.fecha))
+}

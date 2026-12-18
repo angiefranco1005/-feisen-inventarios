@@ -3776,3 +3776,11 @@ Pedido de Angie: lo que sale de la fundición de aluminio (poleas de la coquilla
 - Pedido de Angie: ver las dos listas a una fecha exacta, al cierre de un mes o de un año. Selector Fecha · Mes · Año arriba de la lista (queda en la dirección: `?modo=mes&mes=2026-11`, `?modo=anio&anio=2025`, `?corte=2026-12-10`). El mes o el año en curso se ven a hoy.
 - Se calcula en el navegador con los documentos (`corteCuentas.jsx`), no con las vistas de saldo de hoy: entra lo fechado hasta el corte; lo anulado después del corte todavía cuenta; un abono cuenta desde la fecha del recibo/pago si se aplicó al hacerlo (menos de 1 h de diferencia), o desde el día en que se aplicó si fue un saldo a favor o anticipo aplicado después. Las notas contables manuales entran por su fecha. Las edades se cuentan al corte.
 - Con un corte pasado no se ofrece «Aplicar» en los saldos a favor (es una foto, no se trabaja sobre ella).
+
+## 2026-12-18 · RRHH › Calendario: recordatorio de la próxima evaluación de desempeño
+- Nueva capa «Evaluaciones» en el calendario de RRHH y tarjeta «Evaluaciones por hacer» (vencidas y las de los próximos 30 días).
+- Cálculo en `proximasEvaluaciones` (`desempenoCalculo.js`): periodicidad del cargo (`cargos.evaluacion_periodicidad`: Mensual 1, Trimestral 3, Semestral 6, Anual 12 meses) contada desde la última evaluación completa (grupal o individual); sin evaluaciones, desde `fecha_ingreso`.
+- Pedido de Angie: si la última nota es menor a 3,5 (llevada a escala 1–5) la persona queda en **periodo de prueba** y la siguiente evaluación es al mes siguiente, no según la periodicidad. Queda en rojo en el calendario.
+- Solo aparecen personas cuyo cargo tiene periodicidad: al 18-12-2026 solo 1 de 33 cargos la tiene; se define en la ficha del cargo › Evaluación de desempeño.
+- Al tocar el aviso: si ya hay una evaluación abierta va a ella; si no, a Desempeño › Individuales para crearla.
+- Corregido de paso: al buscar la última evaluación de una persona, una evaluación sin fecha quedaba por encima de las fechadas (el separador «|» ordena después de los dígitos). Afectaba también a la Matriz de talento. Ahora sin fecha cuenta como la más antigua.
