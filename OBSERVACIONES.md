@@ -3843,3 +3843,7 @@ Migración `supabase/migraciones/2026-12-19_contactos_paso3_por_area.sql`.
 - **19-dic, decisiones de Angie:** a los clientes de FC (remisiones del ERP) la encuesta dice "Soy Angie Franco, de FC"; a los de Feisen, "de Feisen". A un mismo celular le llega máximo una encuesta cada 15 días (`CADA = 15`), y si tiene varias ventas el mismo día, una sola. `vista_previa` marca con `omitir` a quién no le tocaría y por qué.
 - **19-dic, aviso a Angie por WhatsApp:** si un cliente califica Mal, a Angie le llega "⚠️ {cliente} ({contacto}) calificó Mal {Feisen/FC · documento}", y si después escribe, otro con su comentario. Va al secreto `POSTVENTA_AVISO_A` (por defecto su id del sandbox). Con el número real: el aviso es un mensaje fuera de la ventana de 24 h, así que necesita su propia plantilla aprobada por Meta (o que Angie le haya escrito al número ese día). Si el aviso falla, no afecta la respuesta al cliente (queda en el log).
 
+
+## 2026-12-19 — Paquetes: lista a la izquierda, detalle a la derecha
+- Angie escogió la opción B entre tres. `mecanizados/GestionPaquetes.jsx`: lista con buscador (piezas y «alcanza para N» o «falta en bodega») y el paquete escogido al lado, con sus piezas, cantidad editable, existencia en la bodega y, solo para ADMIN, el costo (precio_costo × cantidad) y el total. En celular: lista y, al tocar, el detalle con «‹ Paquetes».
+- «Alcanza para» = mínimo de existencia ÷ cantidad entre las piezas, en la bodega dueña del paquete (tabla `stock`). Desactivar y eliminar quedaron como texto al pie del detalle (antes punto verde y basurera).
