@@ -39,6 +39,7 @@ export default function NuevaOrden() {
 
   // Paso 1
   const [cliente, setCliente] = useState('')
+  const [nitNuevo, setNitNuevo] = useState('') // Contactos (19-dic-2026): un cliente nuevo entra con su NIT o cédula
   const [clientes, setClientes] = useState([])
   const [fechaOrden, setFechaOrden] = useState(hoyISO())
   const [fechaPromesa, setFechaPromesa] = useState('')
@@ -207,14 +208,32 @@ export default function NuevaOrden() {
     const sinMotor = lineas.find(l => l.motorCambiado && l.motor === 'feisen' && !l.motor_item_id)
     if (sinMotor) { setMsg({ tipo: 'error', texto: `Elige cuál motor de Feisen lleva ${sinMotor.producto}.` }); setPaso(2); return }
     if (!ciudad.trim()) { setMsg({ tipo: 'error', texto: 'La ciudad de destino es obligatoria.' }); setPaso(3); return }
+    const [docNuevo, dvNuevo] = nitNuevo.replace(/[^\d-]/g, '').split('-')
+    if (clienteNuevo && (!docNuevo || docNuevo.length < 5)) { setMsg({ tipo: 'error', texto: `«${cliente.trim()}» es un cliente nuevo: escribe su NIT o cédula para crearlo en Contactos.` }); setPaso(1); return }
 
     setGuardando(true)
     try {
       if (!editando && await borrador.yaQuedo()) { borrador.borrar(); navigate('/of/ordenes'); return }
-      // Guarda el cliente en el catálogo si es nuevo (no existía antes), para que la próxima vez ya salga sugerido
-      const clienteTrim = cliente.trim()
-      if (!clientes.some(c => c.toLowerCase() === clienteTrim.toLowerCase())) {
-        await supabase.from('of_clientes').upsert({ nombre: clienteTrim, creado_por: perfil.id }, { onConflict: 'nombre', ignoreDuplicates: true })
+      // Cliente nuevo: se crea en Contactos con su NIT y la base lo pone en el catálogo de OF.
+      // Si ese NIT ya existe (p. ej. era proveedor o el cliente estaba con otro nombre), se usa ese contacto.
+      let clienteTrim = cliente.trim()
+      if (clienteNuevo) {
+        const ya = await supabase.from('conta_terceros').select('id, es_cliente').eq('numero_documento', docNuevo).limit(1)
+        if (ya.error) throw ya.error
+        let contactoId = ya.data?.[0]?.id
+        if (contactoId && !ya.data[0].es_cliente) {
+          const u = await supabase.from('conta_terceros').update({ es_cliente: true }).eq('id', contactoId)
+          if (u.error) throw u.error
+        } else if (!contactoId) {
+          const n = await supabase.from('conta_terceros').insert({
+            nombre: clienteTrim, es_cliente: true, numero_documento: docNuevo, dv: dvNuevo || null,
+            tipo_documento: dvNuevo || /^[89]\d{8}$/.test(docNuevo) ? 'NIT' : 'CC',
+          }).select('id').single()
+          if (n.error) throw n.error
+          contactoId = n.data.id
+        }
+        const oc = await supabase.from('of_clientes').select('nombre').eq('contacto_id', contactoId).limit(1)
+        if (oc.data?.[0]?.nombre) clienteTrim = oc.data[0].nombre
       }
 
       let archivoUrl = archivoActual?.url || null
@@ -232,7 +251,7 @@ export default function NuevaOrden() {
       }
 
       const payload = {
-        cliente: cliente.trim(),
+        cliente: clienteTrim,
         fecha_orden: fechaOrden,
         fecha_promesa: fechaPromesa,
         numero_cotizacion: numeroCotizacion.trim() || null,
@@ -318,6 +337,7 @@ export default function NuevaOrden() {
 
   const totalUnidades = lineas.reduce((s, l) => s + Number(l.cantidad || 0), 0)
   const mostrar = n => editando || paso === n
+  const clienteNuevo = !!cliente.trim() && clientes.length > 0 && !clientes.some(c => c.toLowerCase() === cliente.trim().toLowerCase())
 
   // OJO: las secciones son variables JSX (no componentes) para que los campos no pierdan el foco al escribir
   const seccionCliente = (
@@ -332,6 +352,14 @@ export default function NuevaOrden() {
           />
         </Campo>
       </div>
+      {clienteNuevo && (
+        <div className="sm:col-span-2">
+          <Campo label="NIT o cédula del cliente nuevo *">
+            <input value={nitNuevo} onChange={e => setNitNuevo(e.target.value)} inputMode="numeric" placeholder="Ej: 900123456-7" className={INPUT} />
+          </Campo>
+          <p className="text-xs text-feisen-texto-2 mt-1">«{cliente.trim()}» no está en la lista: al guardar la OF queda creado en Contactos con este documento.</p>
+        </div>
+      )}
       <Campo label="Fecha de la orden">
         <input type="date" value={fechaOrden} onChange={e => setFechaOrden(e.target.value)} className={INPUT} />
       </Campo>

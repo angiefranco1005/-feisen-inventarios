@@ -3804,4 +3804,4 @@ Pedido de Angie: lo que sale de la fundición de aluminio (poleas de la coquilla
   - Clientes de OF (`ClientesOF.jsx`): se crean en Contactos con su NIT y la base los pasa a OF.
   - Compra de Contabilidad (`NuevaCompra.jsx`): pide documento.
   - RRHH ya pedía la cédula como obligatoria.
-- Queda abierto: la OF nueva (`NuevaOrden.jsx`) sigue guardando el cliente escrito a mano solo con nombre. Ese contacto entra con «Faltan datos» hasta que Angie decida si la OF debe pedir NIT.
+- OF nueva (`NuevaOrden.jsx`, decidido por Angie el 19-dic): si el cliente escrito no está en la lista, pide su NIT o cédula. Al guardar lo crea en Contactos y la base lo pasa al catálogo de OF. Si ese NIT ya existía, usa ese contacto y el nombre que tiene en OF.
