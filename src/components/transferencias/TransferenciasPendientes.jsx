@@ -246,7 +246,7 @@ export default function TransferenciasPendientes() {
         </p>
         {/* Admin: acceso directo al informe de transferencias internas (11/18, Angie no lo encontraba) */}
         {rolEfectivo === 'ADMIN' && (
-          <Link to="/reportes/transferencias-internas"
+          <Link to="/reportes?ver=transferencias"
             className="mt-3 inline-flex items-center gap-2 bg-feisen-azul text-white px-4 py-2 rounded-xl font-semibold text-sm hover:opacity-90">
             <Download size={16} /> Informe y Excel de transferencias internas
           </Link>

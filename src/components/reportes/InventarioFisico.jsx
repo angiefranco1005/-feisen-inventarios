@@ -81,7 +81,7 @@ function TituloEditable({ valor, onGuardar }) {
   )
 }
 
-export default function InventarioFisico() {
+export default function InventarioFisico({ enInformes = false }) {
   const { perfil, esAdmin } = useAuth()
 
   const [vista,       setVista]       = useState('lista')   // 'lista' | 'editor'
@@ -684,7 +684,7 @@ export default function InventarioFisico() {
     return (
       <div className="space-y-5 max-w-5xl mx-auto">
         {aviso}
-        <EncabezadoPagina modulo="Inventarios" titulo="Inventario físico"
+        <EncabezadoPagina modulo={enInformes ? null : 'Inventarios'} titulo={enInformes ? null : 'Inventario físico'}
           subtitulo="Cuenta lo que hay en las bodegas y corrige el sistema con las diferencias.">
           <button onClick={abrirPlanilla}
             className="inline-flex items-center gap-1.5 border border-feisen-borde bg-white text-feisen-texto rounded-lg px-4 py-2.5 text-sm font-semibold hover:bg-feisen-fondo active:scale-[.98] transition">

@@ -35,7 +35,7 @@ export const MODULOS = [
     rutas: ['/transferencias'] },
   { clave: 'paquetes',       grupo: 'Inventario', nombre: 'Paquetes por máquina', detalle: 'kits para sacar de una vez · solo los de su bodega', niveles: ['todo'], usaBodega: true, rlsPorMatriz: true,
     rutas: ['/mecanizados/paquetes'] },
-  { clave: 'reportes',       grupo: 'Inventario', nombre: 'Inventario físico, kardex y corte', detalle: 'reportes de inventario', niveles: ['ve'], usaBodega: true,
+  { clave: 'reportes',       grupo: 'Inventario', nombre: 'Inventario físico, kardex y corte', detalle: 'Inventarios › Informes', niveles: ['ve'], usaBodega: true,
     rutas: ['/reportes', '/reportes/corte', '/reportes/inventario-fisico', '/reportes/kardex'] },
 
   { clave: 'pedidos',        grupo: 'Compras', nombre: 'Pedidos internos', detalle: 'Registra: los suyos · Todo: gestiona los de todos', niveles: ['registra', 'todo'], usaBodega: true,

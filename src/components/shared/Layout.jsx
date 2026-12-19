@@ -39,10 +39,7 @@ const NAV_ADMIN = [
   { to: '/mecanizados/paquetes',              icon: Boxes,           label: 'Paquetes',           modulo: 'Inventarios' },
   { to: '/movimientos',                       icon: History,       label: 'Historial',          modulo: 'Inventarios' },
   { to: '/motores',                           icon: Engine,          label: 'Motores por serial', modulo: 'Inventarios' },
-  { to: '/reportes/inventario-fisico',        icon: ClipboardCheck,  label: 'Inventario físico',  modulo: 'Inventarios' },
-  { to: '/reportes/kardex',                   icon: Table, label: 'Kardex',             modulo: 'Inventarios' },
-  { to: '/reportes/transferencias-internas',  icon: MoveRight, label: 'Transferencias internas', modulo: 'Inventarios' },
-  { to: '/reportes/corte',                    icon: CalendarCheck,    label: 'Corte de inventario', modulo: 'Inventarios' },
+  { to: '/reportes',                         icon: FileSpreadsheet, label: 'Informes',           modulo: 'Inventarios' }, // físico, kardex, corte y transferencias internas, en pestañas
   { to: '/pedidos',                           icon: ShoppingCart,    label: 'Pedidos',            modulo: 'Logística' },
   { to: '/ordenes-compra',                    icon: FileText,        label: 'Órdenes de compra',  modulo: 'Logística' },
   { to: '/mecanizados/registro',              icon: Wrench,          label: 'Registro',           modulo: 'Mecanizados' },
@@ -383,7 +380,6 @@ export default function Layout({ children }) {
     const ruta = location.pathname
     if (to.includes('?')) return ruta + location.search === to
     if (ruta === to) return true
-    if (to === '/reportes' && ruta.startsWith('/reportes')) return true
     return ruta.startsWith(to + '/') && !navItems.some(i => i.to === ruta)
   }
   const moduloActual = navItems.find(i => i.modulo && esActivo(i.to))?.modulo

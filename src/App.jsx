@@ -17,7 +17,7 @@ import Historial          from './components/movimientos/Historial'
 import MotoresSerial      from './components/movimientos/MotoresSerial'
 import ListaPedidos       from './components/pedidos/ListaPedidos'
 import GestionConfig      from './components/config/GestionConfig'
-import HubReportes        from './components/reportes/HubReportes'
+import Informes, { IrAInforme } from './components/reportes/Informes'
 import CorteInventario    from './components/reportes/CorteInventario'
 import InventarioFisico   from './components/reportes/InventarioFisico'
 import InformeKardex      from './components/reportes/InformeKardex'
@@ -152,14 +152,14 @@ function AppRoutes() {
   const PANTALLAS = {
     '/productos': <GestionProductos />, '/movimientos/nuevo': registrarMov, '/movimientos': <Historial />, '/motores': <MotoresSerial />,
     '/transferencias': <TransferenciasPendientes />, '/mecanizados/paquetes': <GestionPaquetes />,
-    '/reportes': <HubReportes />, '/reportes/corte': <CorteInventario />, '/reportes/inventario-fisico': <InventarioFisico />, '/reportes/kardex': <InformeKardex />,
+    '/reportes': <Informes />, '/reportes/corte': <IrAInforme clave="corte" />, '/reportes/inventario-fisico': <IrAInforme clave="fisico" />, '/reportes/kardex': <IrAInforme clave="kardex" />,
     '/pedidos': <ListaPedidos />, '/ordenes-compra': <OrdenesCompra />, '/proveedores': <Navigate to="/contactos?ver=proveedores" replace />,
     '/fundidas': <ListaFundidas />, '/fundidas/nueva': <RegistrarFundida />, '/moldeo': <ListaOrdenesMoldeo />, '/moldeo/nueva': <CrearOrdenMoldeo />,
     // El BOM de Fundición vive en Paquetes › Fundición desde el 09/12/2026 (un solo lugar)
     '/moldeo/catalogo': <Navigate to="/mecanizados/paquetes?bodega=fundicion" replace />, '/recogida': <RecogidaFundida />, '/coquillada': <Coquillada />, '/nomina/fundicion': <InformeNomina />, '/analitica/fundicion': <AnaliticaFundicion />,
     '/reportes/balance-hierro': <InformeBalanceHierro />, // Ventas internas salió del menú el 19/12/2026 (Angie): lo da Transferencias internas
     '/reportes/ventas-internas-fundicion': <Navigate to="/reportes/transferencias-internas" replace />,
-    '/reportes/transferencias-internas': <InformeTransferenciasInternas />,
+    '/reportes/transferencias-internas': <IrAInforme clave="transferencias" />,
     '/mecanizados/registro': <RegistroMecanizado />, '/ensamble': <PlanillasProduccion />, '/ensamble/seriales': <SerialesMaquina />,
     '/calidad': <NoConformidades />, '/mantenimiento': <Mantenimiento />,
     '/of/nueva': <NuevaOrdenOFConClave />, '/of/ordenes': <ListaOrdenesOF />, '/of/alistar': <AlistarDespachos />, '/of/resumen': <ResumenPlaneacionOF />, '/of/calendario': <CalendarioOF />,

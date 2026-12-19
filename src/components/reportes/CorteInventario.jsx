@@ -10,7 +10,7 @@ import { fetchAllPages } from '../../utils/fetchAllPages'
 // Fecha de hoy en hora Colombia (UTC-5); toISOString() solo da UTC y después de las 7 p.m. ya marcaría mañana
 const HOY = new Date(Date.now() - 5 * 3600 * 1000).toISOString().split('T')[0]
 
-export default function CorteInventario() {
+export default function CorteInventario({ enInformes = false }) {
   const [fecha,          setFecha]          = useState(HOY)
   const [cargando,       setCargando]       = useState(false)
   const [resultado,      setResultado]      = useState(null)
@@ -223,7 +223,7 @@ export default function CorteInventario() {
 
   return (
     <div className="max-w-5xl mx-auto space-y-4">
-      <EncabezadoPagina modulo="Inventarios" titulo="Inventario a una fecha"
+      <EncabezadoPagina modulo={enInformes ? null : 'Inventarios'} titulo={enInformes ? null : 'Inventario a una fecha'}
         subtitulo="El stock y su valor tal como estaban un día puntual, para cierres y auditorías.">
         {resultado && (
           <button onClick={() => exportarCorteInventario(visible, [resultado.bodegaNombre, categoriaNombre && `Categoría: ${categoriaNombre}`].filter(Boolean).join(' · ') || null)}

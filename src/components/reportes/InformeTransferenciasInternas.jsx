@@ -40,7 +40,7 @@ const fmt = (n) => `$${Math.round(n || 0).toLocaleString('es-CO')}`
 const fmtNum = (n) => (Math.round((n || 0) * 100) / 100).toLocaleString('es-CO')
 const sinTildes = (s) => (s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toUpperCase()
 
-export default function InformeTransferenciasInternas({ origenFundicion = false }) {
+export default function InformeTransferenciasInternas({ origenFundicion = false, enInformes = false }) {
   const { esAdmin } = useAuth()
   const [fechaInicio, setFechaInicio] = useState(primerDiaMes())
   const [fechaFin,    setFechaFin]    = useState(ultimoDiaMes())
@@ -201,9 +201,9 @@ export default function InformeTransferenciasInternas({ origenFundicion = false 
   return (
     <div className="max-w-6xl mx-auto space-y-5">
       <div>
-        <h1 className="text-2xl font-bold text-feisen-azul flex items-center gap-2">
+        {!enInformes && <h1 className="text-2xl font-bold text-feisen-azul flex items-center gap-2">
           <MoveRight size={24} /> Transferencias internas
-        </h1>
+        </h1>}
         <p className="text-sm text-gray-500 mt-1">
           Lo que cada bodega le pasó a otra en el período: productos, cantidades y valor al costo de cada movimiento.
           Cuenta la salida de la bodega que entrega (no la entrada del destino, para no contar doble) y no incluye movimientos revertidos.

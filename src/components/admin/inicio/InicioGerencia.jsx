@@ -423,7 +423,7 @@ export default function InicioGerencia({ modo = 'gerencia' }) {
                   {porCategoria.length > 8
                     ? <button onClick={() => setVerTodasCat(v => !v)} className="text-[13px] font-medium text-feisen-azul hover:underline">{verTodasCat ? 'Ver solo las 8 primeras' : `Ver todas (${porCategoria.length})`}</button>
                     : <span />}
-                  <button onClick={() => navigate('/reportes/corte')} className="text-[13px] font-medium text-feisen-azul hover:underline">Ver a una fecha en Corte de inventario →</button>
+                  <button onClick={() => navigate('/reportes?ver=corte')} className="text-[13px] font-medium text-feisen-azul hover:underline">Ver a una fecha en Corte de inventario →</button>
                 </div>
               </div>
             </div>

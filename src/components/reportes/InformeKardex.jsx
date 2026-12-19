@@ -18,7 +18,7 @@ function ultimoDiaMes() {
   return ultimo.toISOString().split('T')[0]
 }
 
-export default function InformeKardex() {
+export default function InformeKardex({ enInformes = false }) {
   const [fechaInicio,  setFechaInicio]  = useState(primerDiaMes())
   const [fechaFin,     setFechaFin]     = useState(ultimoDiaMes())
   const [bodegaId,     setBodegaId]     = useState('')   // '' = todas
@@ -326,7 +326,7 @@ export default function InformeKardex() {
 
   return (
     <div className="max-w-5xl mx-auto space-y-4">
-      <EncabezadoPagina modulo="Inventarios" titulo="Kardex"
+      <EncabezadoPagina modulo={enInformes ? null : 'Inventarios'} titulo={enInformes ? null : 'Kardex'}
         subtitulo="Cuánto había al inicio de un periodo, qué entró, qué salió y cuánto quedó.">
         {resultado && (
           <button onClick={descargar}
