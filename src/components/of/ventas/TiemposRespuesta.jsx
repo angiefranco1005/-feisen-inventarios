@@ -182,7 +182,7 @@ export default function TiemposRespuesta({ ventana, vendedor, tipo, setVendedor 
       <p className="text-xs text-feisen-texto-2">
         {calc.recortado && <>Kommo se consulta solo desde el {calc.desde.split('-').reverse().join('/')} (últimos 90 días). </>}
         Cada vez que el cliente escribe después de una respuesta empieza un turno; se mide hasta el siguiente mensaje del equipo.
-        Las respuestas automáticas (las que salen en menos de 20 segundos) no cuentan como respuesta. Noches y domingos no suman; los festivos sí cuentan como día laboral.
+        Las respuestas automáticas (las que salen en menos de 20 segundos) no cuentan como respuesta. Noches y fines de semana no suman; los festivos sí cuentan como día laboral.
         El vendedor es el responsable del lead hoy en Kommo.
       </p>
     </div>

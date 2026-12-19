@@ -147,7 +147,8 @@ async function armar(token: string) {
 const DIAS_RESP = 90
 const BOT_SEG = 20
 // [día de la semana 0=domingo]: [hora inicio, hora fin] en horas decimales
-const HORARIO: Record<number, [number, number]> = { 1: [7, 17], 2: [7, 17], 3: [7, 17], 4: [7, 17], 5: [7, 17], 6: [7, 12] }
+// Horario de Feisen (Angie, 19/12/2026): lunes a jueves 7:30–5:30, viernes 7:30–4:00; sábado y domingo no
+const HORARIO: Record<number, [number, number]> = { 1: [7.5, 17.5], 2: [7.5, 17.5], 3: [7.5, 17.5], 4: [7.5, 17.5], 5: [7.5, 16] }
 function segHabiles(a: number, b: number) {
   if (b <= a) return 0
   let total = 0
@@ -197,7 +198,7 @@ async function tiempos(token: string, diagnostico = false) {
     const info = leadsInfo![x.lead] ?? { v: 'Sin asignar', t: 'Nuevo' }
     return { f: fechaCol(x.ini), v: info.v, t: info.t, s: x.fin == null ? null : segHabiles(x.ini, x.fin), n: x.n, a: x.fin == null ? segHabiles(x.ini, ahora) : undefined }
   }).sort((x, y) => (x.f < y.f ? -1 : x.f > y.f ? 1 : 0))
-  const out: any = { desde: fechaCol(desde), generado: new Date().toISOString(), eventos: ev.length, truncado, horario: 'lunes a viernes 7 a.m.–5 p.m., sábado 7 a.m.–12 m.', filas }
+  const out: any = { desde: fechaCol(desde), generado: new Date().toISOString(), eventos: ev.length, truncado, horario: 'lunes a jueves 7:30 a.m.–5:30 p.m., viernes 7:30 a.m.–4:00 p.m.', filas }
   if (diagnostico) {
     const cortes = [5, 10, 20, 30, 60, 300, 900, 3600, 4 * 3600, 24 * 3600, 1e12]
     out.dist = cortes.map((c, i) => [c, brutos.filter(g => g < c && g >= (cortes[i - 1] ?? 0)).length])
