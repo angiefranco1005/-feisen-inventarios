@@ -106,6 +106,7 @@ import ListaPrecios             from './components/ventas/ListaPrecios'
 import ProyectosInnovacion      from './components/innovacion/ProyectosInnovacion'
 import FichaProyectoInnovacion  from './components/innovacion/FichaProyecto'
 import Manuales                 from './components/manuales/Manuales'
+import Contactos, { Contacto, NuevoContacto } from './components/contactos/Contactos'
 import Reuniones                from './components/reuniones/Reuniones'
 import Reunion                  from './components/reuniones/Reunion'
 import CrmMarketing             from './components/marketing/Crm'
@@ -176,6 +177,7 @@ function AppRoutes() {
     '/ventas/cotizaciones': <Cotizaciones />, '/ventas/cotizaciones/:id': <Cotizacion />, '/contabilidad/remisiones': <Remisiones />, '/contabilidad/remisiones/nueva': <NuevaRemision />, '/contabilidad/remisiones/:id': <Remision />, '/ventas/precios': <ListaPrecios />,
     '/innovacion': <ProyectosInnovacion />, '/innovacion/:id': <FichaProyectoInnovacion />,
     '/manuales': <Manuales />,
+    '/contactos': <Contactos />, '/contactos/nuevo': <NuevoContacto />, '/contactos/:id': <Contacto />,
     '/reuniones': <Reuniones />, '/reuniones/:id': <Reunion />,
     '/marketing/crm': <CrmMarketing />, '/marketing/google': <GoogleAdsMarketing />, '/marketing/inversion': <InversionMarketing />, '/marketing/campanas': <CampanasMarketing />, '/marketing/contenido': <ContenidoMarketing />,
     '/config': <GestionConfig />,

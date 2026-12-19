@@ -99,6 +99,11 @@ export const MODULOS = [
   // marketing registra y gerencia/comercial ven (ver supabase/migraciones/2026-12-17_marketing.sql).
   { clave: 'marketing',      grupo: 'Administración', nombre: 'Marketing', detalle: 'CRM, Google Ads, inversión y retorno, campañas y contenido · solo Angie', niveles: [], soloAdmin: true, soloUsuario: 'ef361cdc-5333-4e22-a93e-89d50d2a2e1e',
     rutas: ['/marketing/crm', '/marketing/google', '/marketing/inversion', '/marketing/campanas', '/marketing/contenido'] },
+  // Contactos (19-dic-2026): una sola lista de clientes, proveedores y empleados (conta_terceros + contacto_id).
+  // Ve: consulta · Registra: crea y corrige datos. Un empleado que no es cliente ni proveedor solo lo ven ADMIN y RRHH (RLS).
+  { clave: 'contactos',      grupo: 'Administración', nombre: 'Contactos', detalle: 'clientes, proveedores y empleados en una sola lista · Registra: crea y corrige datos', niveles: ['ve', 'registra'], rlsPorMatriz: true,
+    rutasNivel: { '/contactos/nuevo': 'registra' },
+    rutas: ['/contactos', '/contactos/nuevo', '/contactos/:id'] },
   { clave: 'config',         grupo: 'Administración', nombre: 'Configuración', detalle: 'usuarios, bodegas, roles y permisos', niveles: [], soloAdmin: true,
     rutas: ['/config'] },
 ]
