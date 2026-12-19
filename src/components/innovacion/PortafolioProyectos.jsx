@@ -2,13 +2,14 @@ import { useNavigate } from 'react-router-dom'
 import { formatCOP } from '../../utils/formatters'
 import { AlertTriangle, FileText, Lightbulb, ChevronRight } from '../shared/iconos'
 import {
-  TIPOS, ESTADOS, APROBADORA, totalInversion, estadoFase, textoEstadoFase, resumenCumplimiento,
+  TIPOS, ESTADOS, APROBADORA, totalInversion, estadoFase, textoEstadoFase, resumenCumplimiento, fechaEntrega,
 } from './comun'
 
 // Vista «portafolio» de la lista de proyectos (opción B que eligió Angie, 2026-11-20):
 // arriba «Requiere atención» (fases atrasadas y proyectos que esperan la firma), debajo una
 // tarjeta por proyecto con su recorrido de fases y el último avance con miniatura.
 
+const fechaMes = f => f ? new Date(`${String(f).slice(0, 10)}T12:00:00`).toLocaleDateString('es-CO', { day: 'numeric', month: 'short' }).replace('.', '') : ''
 const fechaCorta = f => f ? new Date(`${String(f).slice(0, 10)}T12:00:00`).toLocaleDateString('es-CO', { day: '2-digit', month: '2-digit' }) : ''
 
 // Color del punto de cada fase en el recorrido
@@ -137,6 +138,16 @@ function TarjetaProyecto({ p, avance, miniatura, esAprobadora }) {
             const e = estadoFase(actual)
             const color = e.clave === 'atrasada' ? 'text-feisen-rojo' : e.clave === 'por_vencer' ? 'text-amber-700' : 'text-feisen-texto-2'
             return <p className={`text-xs mt-1.5 ${color}`}>Ahora: {actual.fase} · {textoEstadoFase(e)}</p>
+          })()}
+          {(() => {
+            const en = fechaEntrega(p.fases)
+            if (!en) return null
+            return (
+              <p className="text-xs mt-1 text-feisen-texto-2">
+                {en.terminado ? 'Entregado' : 'Entrega'} <b className="font-semibold text-feisen-texto">{fechaMes(en.fin)}</b>
+                {en.dias > 0 && <span className="text-amber-700"> · +{en.dias} d por mantenimiento (plan {fechaMes(en.plan)})</span>}
+              </p>
+            )
           })()}
         </div>
       )}

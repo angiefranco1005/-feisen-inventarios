@@ -1,4 +1,4 @@
-import { sumarHabiles } from '../../utils/diasHabiles'
+import { sumarHabiles, habilesEntre } from '../../utils/diasHabiles'
 // Jornada de un día hábil, la misma de Nómina (HORAS_DIA en nominaCalculo.js: 42 h a la semana ÷ 5).
 // Se copia aquí para no cargar el módulo de nómina (trae la librería de Excel).
 export const HORAS_DIA = 8.4
@@ -153,4 +153,15 @@ export function ajustarFases(fases, interrupciones, hoy = hoyISO()) {
       dias_mantenimiento: dFin, horas_mantenimiento: hAntes + hDurante,
     }
   })
+}
+
+// Fecha de entrega del proyecto (pedido de Angie, 2026-12-19): el fin de la última fase con las
+// fechas ya corridas por mantenimiento (pasar las fases de ajustarFases). `plan` es la del plan
+// original y `dias` los días hábiles que se corrió. null si ninguna fase tiene fecha de fin.
+export function fechaEntrega(fasesAj) {
+  const con = (fasesAj || []).filter(f => f.fin)
+  if (!con.length) return null
+  const fin = con.map(f => f.fin).sort().pop()
+  const plan = con.map(f => f.fin_plan || f.fin).sort().pop()
+  return { fin, plan, dias: habilesEntre(plan, fin), terminado: con.every(f => f.terminada) }
 }

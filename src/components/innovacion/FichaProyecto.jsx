@@ -12,7 +12,7 @@ import { ArrowLeft, Plus, Trash2, Send, Check, Paperclip, FileText, FileImage, L
 import {
   TIPOS, AREAS, RESPONSABLE, APROBADORA, ESTADOS, IMPREVISTOS,
   subtotalCostos, totalInversion, fmtPct,
-  estadoFase, textoEstadoFase, ajustarFases, HORAS_DIA, hoyISO as hoyLocal, ESTADOS_FASE, resumenCumplimiento, BUCKET, fmtTamano,
+  estadoFase, textoEstadoFase, ajustarFases, fechaEntrega, HORAS_DIA, hoyISO as hoyLocal, ESTADOS_FASE, resumenCumplimiento, BUCKET, fmtTamano,
 } from './comun'
 
 // Ficha de un proyecto de innovación: las 6 secciones del formato aprobado (2026-11-20).
@@ -134,6 +134,8 @@ export default function FichaProyecto() {
   // Fechas del cronograma corridas por las interrupciones de mantenimiento (no se guardan: se calculan)
   const fasesAj = ajustarFases(p.fases, interrupciones)
   const diasCorridos = Math.max(0, ...fasesAj.map(f => f.dias_mantenimiento || 0))
+  const entrega = fechaEntrega(fasesAj)
+  const fechaLarga = f => new Date(`${f}T12:00:00`).toLocaleDateString('es-CO', { day: 'numeric', month: 'long', year: 'numeric' })
 
   // Dos modos (opción B que eligió Angie, 2026-11-20): «seguimiento» (bitácora al centro y panel fijo
   // con lo clave) y «ficha» (el formato completo, con índice de avance). Todo proyecto abre en el seguimiento.
@@ -192,6 +194,12 @@ export default function FichaProyecto() {
           <div className="flex flex-wrap items-center gap-2 mt-1">
             <span className={`rounded-md px-2 py-0.5 text-xs font-medium ${est.clase}`}>{est.texto}</span>
             <span className="text-sm text-feisen-texto-2">Inversión {formatCOP(inv)}</span>
+            {entrega && (
+              <span className="text-sm text-feisen-texto-2">
+                · Entrega <b className="font-semibold text-feisen-texto">{fechaLarga(entrega.fin)}</b>
+                {entrega.dias > 0 && <span className="text-amber-700"> (plan {fechaCortaFase(entrega.plan)}, +{entrega.dias} d por mantenimiento)</span>}
+              </span>
+            )}
           </div>
         </div>
       </div>
@@ -347,6 +355,16 @@ export default function FichaProyecto() {
             )}
             {accionPrincipal}
           </div>
+
+          {entrega && (
+            <div className="rounded-lg bg-feisen-fondo px-3 py-2.5">
+              <p className="text-xs uppercase tracking-wide text-gray-400">{entrega.terminado ? 'Entregado' : 'Fecha de entrega'}</p>
+              <p className="text-lg font-semibold text-feisen-texto">{fechaLarga(entrega.fin)}</p>
+              {entrega.dias > 0 && (
+                <p className="text-xs text-amber-700">Se corrió {entrega.dias} {entrega.dias === 1 ? 'día hábil' : 'días hábiles'} por mantenimiento · plan: {fechaLarga(entrega.plan)}</p>
+              )}
+            </div>
+          )}
 
           <div className="grid grid-cols-2 lg:grid-cols-1 gap-3">
             <div>

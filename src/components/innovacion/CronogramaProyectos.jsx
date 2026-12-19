@@ -1,5 +1,5 @@
 import { useNavigate } from 'react-router-dom'
-import { ESTADOS, estadoFase, textoEstadoFase, ESTADOS_FASE, resumenCumplimiento, hoyISO, diasEntre } from './comun'
+import { ESTADOS, estadoFase, textoEstadoFase, ESTADOS_FASE, resumenCumplimiento, hoyISO, diasEntre, fechaEntrega } from './comun'
 
 // ¿Cómo van los tiempos de los proyectos? Diagrama de barras (Gantt) con las fases de cada proyecto:
 // barra = inicio–fin planeado; tramo rojo = días de atraso (hasta hoy si no ha terminado, hasta
@@ -72,6 +72,15 @@ export default function CronogramaProyectos({ proyectos }) {
                       {r.atrasadas > 0 && <span className="rounded-md px-2 py-0.5 text-xs font-medium bg-feisen-rojo-suave text-feisen-rojo">{r.atrasadas} atrasada{r.atrasadas === 1 ? '' : 's'}</span>}
                       {r.terminadas > 0 && <span className="text-xs text-feisen-texto-2 tabular-nums">{r.aTiempo}/{r.terminadas} a tiempo</span>}
                     </p>
+                    {(() => {
+                      const en = fechaEntrega(p.fases)
+                      return en && (
+                        <p className="text-xs text-feisen-texto-2 mt-1">
+                          Entrega <b className="font-semibold text-feisen-texto">{fechaCorta(en.fin)}</b>
+                          {en.dias > 0 && <span className="text-amber-700"> · +{en.dias} d mant.</span>}
+                        </p>
+                      )
+                    })()}
                   </button>
                   <div className="relative"><Meses meses={meses} /><LineaHoy izq={pos(hoy)} /></div>
                 </div>
