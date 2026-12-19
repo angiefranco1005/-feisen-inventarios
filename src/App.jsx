@@ -101,6 +101,7 @@ import Cotizacion               from './components/ventas/Cotizacion'
 import Remisiones               from './components/ventas/Remisiones'
 import NuevaRemision            from './components/ventas/NuevaRemision'
 import ListaPrecios             from './components/ventas/ListaPrecios'
+import Postventa                from './components/ventas/Postventa'
 import ProyectosInnovacion      from './components/innovacion/ProyectosInnovacion'
 import FichaProyectoInnovacion  from './components/innovacion/FichaProyecto'
 import Manuales                 from './components/manuales/Manuales'
@@ -173,6 +174,7 @@ function AppRoutes() {
     '/contabilidad/recibos': <RecibosCaja />, '/contabilidad/recibos/nuevo': <NuevoRecibo />, '/contabilidad/recibos/:id': <Recibo />, '/contabilidad/cartera': <CarteraClientes />,
     '/contabilidad/compras': <ComprasConta />, '/contabilidad/compras/nueva': <NuevaCompra />, '/contabilidad/compras/:id': <Compra />, '/contabilidad/pagos': <PagosProveedores />, '/contabilidad/pagos/nuevo': <NuevoPago />, '/contabilidad/pagos/:id': <Pago />, '/contabilidad/por-pagar': <PorPagar />, '/contabilidad/cuentas/:id': <EstadoCuenta />,
     '/ventas/cotizaciones': <Cotizaciones />, '/ventas/cotizaciones/:id': <Cotizacion />, '/contabilidad/remisiones': <Remisiones />, '/contabilidad/remisiones/nueva': <NuevaRemision />, '/contabilidad/remisiones/:id': <Remision />, '/ventas/precios': <ListaPrecios />,
+    '/ventas/postventa': <Postventa />,
     '/innovacion': <ProyectosInnovacion />, '/innovacion/:id': <FichaProyectoInnovacion />,
     '/manuales': <Manuales />,
     '/contactos': <Contactos />, '/contactos/nuevo': <NuevoContacto />, '/contactos/:id': <Contacto />,

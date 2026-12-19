@@ -68,6 +68,10 @@ export const MODULOS = [
     rutasNivel: { '/contabilidad/remisiones/nueva': 'registra' },
     rutas: ['/ventas/cotizaciones', '/ventas/cotizaciones/:id', '/contabilidad/remisiones', '/contabilidad/remisiones/nueva', '/contabilidad/remisiones/:id', '/ventas/precios'] },
 
+  // Encuesta por WhatsApp 7 días después de la venta (2026-12-19). Solo lectura; la base deja leerla con ventas_puede_ver().
+  { clave: 'postventa',      grupo: 'Ventas', nombre: 'Postventa', detalle: 'calificaciones y observaciones de los clientes por WhatsApp · por ahora solo Angie', niveles: [], soloAdmin: true,
+    rutas: ['/ventas/postventa'] },
+
   { clave: 'manuales',       grupo: 'Administración', nombre: 'Manuales de procedimiento', detalle: 'Ve: consulta lo aprobado · Registra: crea y ve solo sus propios documentos · Todo: ve todo, revisa y marca obsoletos (aprueba solo ADMIN)', niveles: ['ve', 'registra', 'todo'], rlsPorMatriz: true,
     rutas: ['/manuales'] },
   { clave: 'costeo',         grupo: 'Administración', nombre: 'Costeo', detalle: 'fichas de costo', niveles: ['todo'],
