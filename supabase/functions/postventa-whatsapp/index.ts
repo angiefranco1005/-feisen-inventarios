@@ -4,8 +4,8 @@
 //
 // Dos clases de llamadas:
 //  1. Desde la base (header x-cron-token, token en Vault 'postventa_cron'), con { accion }:
-//     - 'prueba'            { destinatario, contacto? }  manda la encuesta a un celular del sandbox (es_prueba)
-//     - 'vista_previa'      { dias? = 7 }                lista las facturas y remisiones de ese día, sin mandar nada
+//     - 'prueba'            { destinatario, contacto?, empresa? }  manda la encuesta a un celular del sandbox (es_prueba)
+//     - 'vista_previa'      { dias? = 7 }                lista las facturas y remisiones de ese día y a cuáles NO les tocaría (omitir), sin mandar nada
 //     - 'registrar_webhook' { url }                      registra en Kapso el aviso de respuestas, firmado con la clave de Vault
 //  2. Desde Kapso (header x-webhook-signature, HMAC-SHA256 con la clave de Vault 'postventa_kapso_webhook'):
 //     respuestas del cliente → guarda calificación u observación y le contesta.
@@ -17,11 +17,14 @@ import { createClient } from 'https://esm.sh/@supabase/supabase-js@2'
 const KAPSO = 'https://api.kapso.ai'
 const SANDBOX = '597907523413541'
 const DIAS = 7 // la encuesta sale 7 días después de la factura o la remisión (Angie, 19-dic)
+const CADA = 15 // a un mismo cliente, máximo una encuesta cada 15 días (Angie, 19-dic)
 const ODOO = { url: 'https://construequiposfranco.odoo.com', db: 'snva-proyectos-master-construequipos-main-28681200', secreto: 'ODOO_FEISEN_APIKEY' }
 
 // ---------- Textos (aprobados) ----------
-const saludo = (nombre?: string | null) =>
-  `¡Holaaa${nombre ? ` ${nombre}` : ''}! ¿cómo vas? Soy Angie Franco, de Feisen. Te escribo porque hace unos días te llegó tu pedido y me quedé con la curiosidad… ¿cómo te fue con eso?\n\nCalifícanos acá abajito, que de verdad nos ayuda muchísimo a mejorar 👇`
+// Se presenta con la empresa que vendió: Feisen (facturas de Odoo) o FC (remisiones del ERP) — Angie, 19-dic
+const MARCA: Record<string, string> = { feisen: 'Feisen', fc: 'FC' }
+const saludo = (nombre?: string | null, empresa = 'feisen') =>
+  `¡Holaaa${nombre ? ` ${nombre}` : ''}! ¿cómo vas? Soy Angie Franco, de ${MARCA[empresa] || 'Feisen'}. Te escribo porque hace unos días te llegó tu pedido y me quedé con la curiosidad… ¿cómo te fue con eso?\n\nCalifícanos acá abajito, que de verdad nos ayuda muchísimo a mejorar 👇`
 const BOTONES = [
   { id: 'pv_bien', title: '😊 Bien' },
   { id: 'pv_regular', title: '😐 Regular' },
@@ -60,9 +63,9 @@ const para = (d: string) => /^\d+$/.test(d) ? { to: d } : { recipient: d }
 const enviar = (destinatario: string, mensaje: Record<string, unknown>) =>
   kapso(`/meta/whatsapp/v24.0/${numeroId()}/messages`, { messaging_product: 'whatsapp', recipient_type: 'individual', ...para(destinatario), ...mensaje })
 
-const enviarEncuesta = (destinatario: string, nombre?: string | null) => enviar(destinatario, {
+const enviarEncuesta = (destinatario: string, nombre?: string | null, empresa?: string) => enviar(destinatario, {
   type: 'interactive',
-  interactive: { type: 'button', body: { text: saludo(nombre) }, action: { buttons: BOTONES.map(b => ({ type: 'reply', reply: b })) } },
+  interactive: { type: 'button', body: { text: saludo(nombre, empresa) }, action: { buttons: BOTONES.map(b => ({ type: 'reply', reply: b })) } },
 })
 const enviarTexto = (destinatario: string, texto: string) => enviar(destinatario, { type: 'text', text: { body: texto } })
 
@@ -142,7 +145,22 @@ async function pendientesDelDia(dias: number, db: ReturnType<typeof admin>) {
       fecha_documento: dia, tercero_ref: t?.id ?? null, cliente: t?.nombre ?? null,
       contacto: primerNombre(t?.contacto), telefono: celular(t?.telefono) })
   }
-  return { dia, documentos: lista }
+  // A quién NO se le manda y por qué: sin celular; ya le llegó una en los últimos 15 días;
+  // o tiene otra factura/remisión el mismo día (una sola encuesta por cliente).
+  const cels = [...new Set(lista.map(d => d.telefono).filter(Boolean))]
+  const { data: recientes, error: e2 } = cels.length ? await db.from('postventa_encuestas').select('destinatario')
+    .in('destinatario', cels).eq('es_prueba', false).not('enviado_at', 'is', null)
+    .gte('enviado_at', new Date(Date.now() - CADA * 86400e3).toISOString()) : { data: [], error: null }
+  if (e2) throw e2
+  const yaRecibio = new Set((recientes || []).map((r: any) => r.destinatario))
+  const hoyVa = new Set<string>()
+  for (const d of lista) {
+    if (!d.telefono) d.omitir = 'sin celular'
+    else if (yaRecibio.has(d.telefono)) d.omitir = `ya recibió una en los últimos ${CADA} días`
+    else if (hoyVa.has(d.telefono)) d.omitir = 'otra venta del mismo cliente ese día'
+    else hoyVa.add(d.telefono)
+  }
+  return { dia, documentos: lista, van: lista.filter(d => !d.omitir).length }
 }
 
 // ---------- Webhook de Kapso ----------
@@ -222,12 +240,13 @@ serve(async (req) => {
       const destinatario = String(p.destinatario || '').replace(/^\+/, '')
       if (!destinatario) return json({ error: 'Falta destinatario' }, 400)
       const contacto = p.contacto ?? null
+      const empresa = p.empresa === 'fc' ? 'fc' : 'feisen'
       const { data: fila, error } = await db.from('postventa_encuestas')
-        .insert({ destinatario, contacto, cliente: p.cliente ?? 'Prueba sandbox', es_prueba: true, origen: 'prueba', fecha_documento: new Date(Date.now() - DIAS * 86400e3).toISOString().slice(0, 10) })
+        .insert({ destinatario, contacto, empresa, cliente: p.cliente ?? 'Prueba sandbox', es_prueba: true, origen: 'prueba', fecha_documento: new Date(Date.now() - DIAS * 86400e3).toISOString().slice(0, 10) })
         .select().single()
       if (error) throw error
       try {
-        const r = await enviarEncuesta(destinatario, contacto)
+        const r = await enviarEncuesta(destinatario, contacto, empresa)
         const mid = r?.messages?.[0]?.id ?? null
         await db.from('postventa_encuestas').update({ estado: 'enviado', enviado_at: new Date().toISOString(), kapso_message_id: mid }).eq('id', fila.id)
         return json({ ok: true, encuesta: fila.id, mensaje: mid })
