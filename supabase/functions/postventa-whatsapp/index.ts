@@ -10,7 +10,8 @@
 //  2. Desde Kapso (header x-webhook-signature, HMAC-SHA256 con la clave de Vault 'postventa_kapso_webhook'):
 //     respuestas del cliente → guarda calificación u observación y le contesta.
 // Se despliega con verify_jwt = false (Kapso no manda JWT); cada llamada se valida arriba.
-// Secretos: KAPSO_API_KEY, KAPSO_PHONE_NUMBER_ID (opcional; por defecto el sandbox), ODOO_FEISEN_APIKEY.
+// Secretos: KAPSO_API_KEY, KAPSO_PHONE_NUMBER_ID (opcional; por defecto el sandbox), ODOO_FEISEN_APIKEY,
+// POSTVENTA_AVISO_A (opcional: a quién avisar cuando califican Mal).
 import { serve } from 'https://deno.land/std@0.168.0/http/server.ts'
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2'
 
@@ -41,6 +42,11 @@ const ANOTADO = '¡Anotadísimo! Gracias por tomarte el tiempo de contarme, lo t
 const json = (c: unknown, s = 200) => new Response(JSON.stringify(c), { status: s, headers: { 'Content-Type': 'application/json' } })
 const admin = () => createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!)
 const numeroId = () => Deno.env.get('KAPSO_PHONE_NUMBER_ID') || SANDBOX
+// A quién le llega el aviso cuando un cliente califica Mal (Angie, 19-dic). Secreto POSTVENTA_AVISO_A
+// (celular 57XXXXXXXXXX); por defecto el id de WhatsApp de Angie en el sandbox.
+const avisoA = () => (Deno.env.get('POSTVENTA_AVISO_A') || 'CO.1582250423710087').replace(/^\+/, '')
+const quien = (enc: any) => `${enc.cliente || 'Un cliente'}${enc.contacto ? ` (${enc.contacto})` : ''}`
+const venta = (enc: any) => enc.documento ? `${enc.empresa === 'fc' ? 'FC' : 'Feisen'} · ${enc.documento}` : 'su compra'
 
 // ---------- Kapso ----------
 async function kapso(ruta: string, cuerpo: unknown) {
@@ -178,6 +184,11 @@ async function firmaOk(cuerpo: string, firma: string | null, db: ReturnType<type
   return dif === 0
 }
 
+// El aviso nunca debe tumbar la respuesta al cliente: si falla, queda en el log.
+async function avisar(texto: string) {
+  try { await enviarTexto(avisoA(), texto) } catch (e) { console.error('Aviso a Angie falló:', (e as Error).message) }
+}
+
 async function procesarEvento(ev: any, db: ReturnType<typeof admin>) {
   const m = ev?.message
   if (!m || m.kapso?.direction === 'outbound') return { omitido: 'sin mensaje entrante' }
@@ -198,6 +209,7 @@ async function procesarEvento(ev: any, db: ReturnType<typeof admin>) {
   if (calif) {
     await db.from('postventa_encuestas').update({ estado: 'calificado', calificacion: calif, calificado_at: new Date().toISOString() }).eq('id', enc.id)
     await enviarTexto(enc.destinatario, RESPUESTA[calif])
+    if (calif === 'mal') await avisar(`⚠️ ${quien(enc)} calificó *Mal* ${venta(enc)}.\nSi escribe qué pasó, te lo paso por acá.`)
     return { encuesta: enc.id, calificacion: calif }
   }
   const texto = m.text?.body?.trim()
@@ -206,6 +218,7 @@ async function procesarEvento(ev: any, db: ReturnType<typeof admin>) {
     await db.from('postventa_encuestas').update({ observacion: obs, observado_at: new Date().toISOString() }).eq('id', enc.id)
     // Se contesta solo la primera vez, para no responderle a cada mensaje
     if (!enc.observacion) await enviarTexto(enc.destinatario, ANOTADO)
+    if (enc.calificacion === 'mal') await avisar(`💬 ${quien(enc)} (calificó Mal ${venta(enc)}) escribió:\n"${texto}"`)
     return { encuesta: enc.id, observacion: true }
   }
   return { omitido: `tipo ${m.type} sin texto ni botón` }
