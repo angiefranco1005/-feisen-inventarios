@@ -1,6 +1,6 @@
 // Encuesta postventa por WhatsApp (Kapso): "¿cómo te fue con tu pedido?" 7 días después de la venta.
 // Fuentes: facturas de Odoo Feisen (Feisen no registra despachos en Odoo) y remisiones del ERP (FC).
-// Textos aprobados por Angie el 19/12/2026 (no cambiarlos sin preguntarle).
+// Textos aprobados por Angie el 19/12/2026 (no cambiarlos sin preguntarle). Calificación: Bien / Regular / Mal.
 //
 // Dos clases de llamadas:
 //  1. Desde la base (header x-cron-token, token en Vault 'postventa_cron'), con { accion }:
@@ -23,12 +23,16 @@ const ODOO = { url: 'https://construequiposfranco.odoo.com', db: 'snva-proyectos
 const saludo = (nombre?: string | null) =>
   `¡Holaaa${nombre ? ` ${nombre}` : ''}! ¿cómo vas? Soy Angie Franco, de Feisen. Te escribo porque hace unos días te llegó tu pedido y me quedé con la curiosidad… ¿cómo te fue con eso?\n\nCalifícanos acá abajito, que de verdad nos ayuda muchísimo a mejorar 👇`
 const BOTONES = [
-  { id: 'pv_excelente', title: '😍 Excelente' },
-  { id: 'pv_bien', title: '🙂 Bien' },
-  { id: 'pv_regular', title: '😕 Regular' },
+  { id: 'pv_bien', title: '😊 Bien' },
+  { id: 'pv_regular', title: '😐 Regular' },
+  { id: 'pv_mal', title: '😞 Mal' },
 ]
+// Calificación de cada botón (pv_excelente: botones de antes del 19-dic, cuenta como bien)
+const CALIF: Record<string, string> = { pv_bien: 'bien', pv_regular: 'regular', pv_mal: 'mal', pv_excelente: 'bien' }
 const GRACIAS = '¡Graciaaas! 💙 Y si tienes alguna observación, algo que podamos mejorar o simplemente quieres contarme algo, escríbeme por acá, que yo lo leo.'
-const QUE_PENA = 'Ay, qué pena 😔 Cuéntame qué pasó, a ver si te puedo ayudar.'
+const MEJORAR = 'Gracias por contarme 🙏🏻 ¿Qué podríamos haber hecho mejor? Escríbeme por acá, para ver cómo podemos mejorar.'
+const LO_SIENTO = 'Ay, lo siento 😔 Cuéntame qué pasó, a ver si te puedo ayudar.'
+const RESPUESTA: Record<string, string> = { bien: GRACIAS, regular: MEJORAR, mal: LO_SIENTO }
 const ANOTADO = '¡Anotadísimo! Gracias por tomarte el tiempo de contarme, lo tendremos en cuenta.'
 
 const json = (c: unknown, s = 200) => new Response(JSON.stringify(c), { status: s, headers: { 'Content-Type': 'application/json' } })
@@ -172,10 +176,10 @@ async function procesarEvento(ev: any, db: ReturnType<typeof admin>) {
   if (!enc) return { omitido: 'no hay encuesta abierta para este número' }
 
   const boton = m.interactive?.button_reply?.id || m.button?.payload || null
-  const calif = boton ? ({ pv_excelente: 'excelente', pv_bien: 'bien', pv_regular: 'regular' } as Record<string, string>)[boton] : null
+  const calif = boton ? CALIF[boton] : null
   if (calif) {
     await db.from('postventa_encuestas').update({ estado: 'calificado', calificacion: calif, calificado_at: new Date().toISOString() }).eq('id', enc.id)
-    await enviarTexto(enc.destinatario, calif === 'regular' ? QUE_PENA : GRACIAS)
+    await enviarTexto(enc.destinatario, RESPUESTA[calif])
     return { encuesta: enc.id, calificacion: calif }
   }
   const texto = m.text?.body?.trim()

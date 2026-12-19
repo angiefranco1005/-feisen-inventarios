@@ -8,14 +8,15 @@ import { fechaBreve } from '../contabilidad/ListaFina'
 
 // ¿Cómo les fue a los clientes con su pedido? Encuesta por WhatsApp (Kapso) 7 días después de la factura de
 // Odoo Feisen o la remisión del ERP; la manda y recibe la función postventa-whatsapp. Aquí solo se lee.
-// Estilo de lista fina (letra fina, líneas delgadas, color solo donde avisa: Regular en rojo).
-const CALIF = { excelente: '😍 Excelente', bien: '🙂 Bien', regular: '😕 Regular' }
+// Estilo de lista fina (letra fina, líneas delgadas, color solo donde avisa: Mal en rojo, Regular en ámbar).
+const CALIF = { bien: '😊 Bien', regular: '😐 Regular', mal: '😞 Mal' }
+const TONO = { regular: 'text-amber-700', mal: 'text-feisen-rojo' }
 const ORIGEN = { odoo_factura: 'Feisen', erp_remision: 'FC', prueba: 'Prueba' }
 const FILTROS = [
   ['sin', 'Sin responder', r => r.estado === 'enviado'],
-  ['excelente', 'Excelente', r => r.calificacion === 'excelente'],
   ['bien', 'Bien', r => r.calificacion === 'bien'],
   ['regular', 'Regular', r => r.calificacion === 'regular'],
+  ['mal', 'Mal', r => r.calificacion === 'mal'],
   ['obs', 'Con observación', r => !!r.observacion],
   ['error', 'No enviadas', r => r.estado === 'error' || r.estado === 'sin_telefono'],
 ]
@@ -50,7 +51,7 @@ export default function Postventa() {
 
   const enviadas = base.filter(r => r.enviado_at).length
   const respondidas = base.filter(r => r.calificacion).length
-  const buenas = base.filter(r => r.calificacion === 'excelente' || r.calificacion === 'bien').length
+  const buenas = base.filter(r => r.calificacion === 'bien').length
   const resumen = [`${enviadas} ${enviadas === 1 ? 'enviada' : 'enviadas'}`, `${pct(respondidas, enviadas)} respondió`, `${pct(buenas, respondidas)} contentos`]
 
   return (
@@ -94,7 +95,7 @@ export default function Postventa() {
                   </span>
                   <span className="order-4 sm:order-none text-xs sm:text-[13px] text-feisen-texto-2 truncate">
                     {[ORIGEN[r.origen], r.documento].filter(Boolean).join(' · ')}</span>
-                  <span className={`order-2 sm:order-none text-right sm:text-left whitespace-nowrap ${r.calificacion === 'regular' || noSalio ? 'text-feisen-rojo' : r.calificacion ? '' : 'text-gray-400'}`}>
+                  <span className={`order-2 sm:order-none text-right sm:text-left whitespace-nowrap ${noSalio ? 'text-feisen-rojo' : TONO[r.calificacion] || (r.calificacion ? '' : 'text-gray-400')}`}>
                     {CALIF[r.calificacion] || (noSalio ? (r.estado === 'sin_telefono' ? 'Sin celular' : 'No salió') : 'Sin responder')}</span>
                   <span className={`order-5 col-span-2 sm:col-span-1 text-feisen-texto-2 whitespace-pre-line break-words ${r.observacion ? '' : 'hidden sm:block'}`} title={noSalio ? r.error || '' : undefined}>
                     {r.observacion || (noSalio && r.error ? <span className="text-gray-400">{r.error}</span> : <span className="text-gray-300">—</span>)}</span>
