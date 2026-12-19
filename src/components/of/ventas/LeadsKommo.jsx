@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { BarChart, Bar, Cell, XAxis, YAxis, Tooltip, CartesianGrid, ResponsiveContainer } from 'recharts'
 import { supabase } from '../../../lib/supabase'
 import Spinner from '../../shared/Spinner'
+import TiemposRespuesta from './TiemposRespuesta'
 import { RefreshCw, AlertTriangle, X } from '../../shared/iconos'
 
 // Pestaña "Leads Kommo" del Inicio (gerencia y gerente de ventas). Los datos los trae en el
@@ -341,6 +342,9 @@ export default function LeadsKommo() {
           </ResponsiveContainer>
         </div>
       </div>
+
+      {/* Tiempo de respuesta en los chats (se calcula aparte: tarda más) */}
+      <TiemposRespuesta ventana={calc.w} vendedor={vendedor} tipo={tipo} setVendedor={setVendedor} />
 
       <div className="grid lg:grid-cols-2 gap-3">
         {/* Estado por etapa */}
