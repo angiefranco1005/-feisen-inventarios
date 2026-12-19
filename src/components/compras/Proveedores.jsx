@@ -248,10 +248,20 @@ function FormProveedor({ proveedor, nits, onCerrar, onGuardado }) {
   const [guardando, setGuardando] = useState(false)
   const [error, setError] = useState('')
   const cambiar = (k, v) => setF(prev => ({ ...prev, [k]: v }))
+  const [enContactos, setEnContactos] = useState(null) // contacto con ese NIT (p. ej. ya era cliente)
+  const buscarContacto = async () => {
+    const base = soloDigitos(f.nit.split('-')[0])
+    if (!nuevo || base.length < 6) { setEnContactos(null); return }
+    const { data } = await supabase.from('conta_terceros').select('nombre, direccion, ciudad, telefono, email, contacto, es_cliente, es_empleado').eq('numero_documento', base).limit(1)
+    setEnContactos(data?.[0] || null)
+  }
+  const traerDatos = () => setF(x => ({ ...x, nombre: x.nombre || enContactos.nombre, direccion: x.direccion || enContactos.direccion || '', ciudad: x.ciudad || enContactos.ciudad || '',
+    telefono: x.telefono || enContactos.telefono || '', email: x.email || enContactos.email || '', contacto: x.contacto || enContactos.contacto || '' }))
   const borrador = useBorradorForm({ clave: nuevo ? 'proveedor-nuevo' : `proveedor-editar:${proveedor.id}`, editando: !nuevo, tabla: 'proveedores', form: f, setForm: setF })
 
   const guardar = async () => {
     if (!f.nombre.trim()) { setError('El nombre es obligatorio.'); return }
+    if (nuevo && soloDigitos(f.nit).length < 5) { setError('Escribe el NIT o la cédula del proveedor. Sin documento no se le puede pagar.'); return }
     const base = soloDigitos(f.nit).slice(0, 9)
     const repetido = base.length >= 6 && nits.find(n => n.id !== proveedor?.id && soloDigitos(n.nit).slice(0, 9) === base)
     if (repetido) { setError(`Ya existe un proveedor con ese NIT: ${repetido.nombre}.`); return }
@@ -276,7 +286,11 @@ function FormProveedor({ proveedor, nits, onCerrar, onGuardado }) {
       encabezado={<><p className="text-xs text-gray-400">Proveedores</p><h2 className="text-lg font-semibold text-feisen-texto">{nuevo ? 'Nuevo proveedor' : `Editar ${proveedor.nombre}`}</h2></>}>
       <AvisoBorrador borrador={borrador} />
       {input('nombre', 'Razón social', { placeholder: 'Aluminios del Centro S.A.S.' })}
-      {input('nit', 'NIT', { placeholder: '900123456-7', inputMode: 'numeric' })}
+      {input('nit', nuevo ? 'NIT o cédula' : 'NIT', { placeholder: '900123456-7', inputMode: 'numeric', onBlur: buscarContacto })}
+      {enContactos && <p className="text-sm text-feisen-texto bg-feisen-azul-suave rounded-lg px-3 py-2">
+        Ya está en Contactos: <strong className="font-semibold">{enContactos.nombre}</strong>{enContactos.es_cliente ? ', como cliente' : ''}. Al guardar queda el mismo contacto, ahora también como proveedor.{' '}
+        <button type="button" onClick={traerDatos} className="text-feisen-azul underline underline-offset-4">Traer sus datos</button></p>}
+      {!nuevo && !soloDigitos(f.nit) && <p className="text-xs text-amber-700">Falta el NIT: escríbelo para poder pagarle.</p>}
       <div className="grid grid-cols-2 gap-3">{input('contacto', 'Contacto')}{input('telefono', 'Teléfono', { inputMode: 'tel' })}</div>
       {input('email', 'Correo', { type: 'email' })}
       {input('direccion', 'Dirección')}

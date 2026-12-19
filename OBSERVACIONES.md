@@ -3797,3 +3797,11 @@ Pedido de Angie: lo que sale de la fundición de aluminio (poleas de la coquilla
 - 19-dic: pantalla Contactos (`src/components/contactos/Contactos.jsx`, rutas /contactos, /contactos/nuevo, /contactos/:id; módulo `contactos` en la matriz, va en el menú debajo de Manuales). Lista con filtro «Faltan datos», ficha con calificación real del proveedor, remisiones del cliente y lo básico del empleado con enlace a RRHH. Crear o editar pide NIT o cédula y avisa si el documento ya existe.
 - Paso 2 corrido con OK (`2026-12-19_contactos_paso2_permisos.sql`): la RLS lee `mi_nivel('contactos')`. LOGISTICA, COMERCIAL, JEFE_VENTAS y RRHH quedan en Registra. Un empleado que no es cliente ni proveedor solo lo ven ADMIN y RRHH (ensayo: Logística ve 694, RRHH los 56 empleados). El trigger `contacto_alta` lo da de alta en `proveedores` u `of_clientes` cuando lo marcan proveedor o cliente.
 - Pendiente: que los formularios de Compras (proveedores), Ventas (cotización) y RRHH tomen los datos de Contactos y no acepten nuevos sin documento.
+- 19-dic: los formularios toman los datos de Contactos y piden documento al crear:
+  - Compras: proveedor nuevo (`Proveedores.jsx`) y el que se crea desde la OC (`SelectorProveedorOC.jsx`). Si el NIT ya está en Contactos, lo avisa y ofrece traer sus datos; la base lo enlaza al mismo contacto.
+  - Ventas: `FormTercero` (cotización y comprobante). Si el documento ya existe, ofrece «Usar ese contacto» y le pone la marca de cliente.
+  - `clientes.js` usa el `contacto_id` del cliente de OF.
+  - Clientes de OF (`ClientesOF.jsx`): se crean en Contactos con su NIT y la base los pasa a OF.
+  - Compra de Contabilidad (`NuevaCompra.jsx`): pide documento.
+  - RRHH ya pedía la cédula como obligatoria.
+- Queda abierto: la OF nueva (`NuevaOrden.jsx`) sigue guardando el cliente escrito a mano solo con nombre. Ese contacto entra con «Faltan datos» hasta que Angie decida si la OF debe pedir NIT.

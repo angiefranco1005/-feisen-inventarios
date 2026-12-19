@@ -19,6 +19,7 @@ export function faltaProveedor(estado) {
       : 'Escribe el nombre del proveedor.'
   }
   if (estado.nuevo && !estado.np.nombre.trim()) return 'Escribe el nombre del proveedor nuevo.'
+  if (estado.nuevo && estado.np.nit.replace(/\D/g, '').length < 5) return 'Escribe el NIT o la cédula del proveedor nuevo.'
   return null
 }
 
@@ -95,7 +96,7 @@ export default function SelectorProveedorOC({ estado, proveedores }) {
           <input placeholder="Nombre del proveedor *" value={np.nombre} onChange={campo('nombre')}
             className="w-full border border-feisen-borde rounded-xl px-3 py-2.5 text-sm" />
           <div className="flex gap-2">
-            <input placeholder="NIT" value={np.nit} onChange={campo('nit')}
+            <input placeholder="NIT o cédula (obligatorio)" value={np.nit} onChange={campo('nit')}
               className="flex-1 min-w-0 border border-feisen-borde rounded-xl px-3 py-2.5 text-sm" />
             <input placeholder="Teléfono" value={np.telefono} onChange={campo('telefono')}
               className="flex-1 min-w-0 border border-feisen-borde rounded-xl px-3 py-2.5 text-sm" />

@@ -41,6 +41,17 @@ export function useClientes(terceros, valor) {
   const asegurar = useCallback(async v => {
     if (!esDelErp(v)) return terceros.find(t => t.id === v) || { id: v }
     const ofId = v.slice(3)
+    // Desde Contactos (19-dic-2026) cada cliente de OF ya tiene su contacto: se usa ese
+    const oc = await supabase.from('of_clientes').select('contacto_id').eq('id', ofId).maybeSingle()
+    if (oc.data?.contacto_id) {
+      const t = await supabase.from('conta_terceros').select('*').eq('id', oc.data.contacto_id).maybeSingle()
+      if (t.data) {
+        if (t.data.es_cliente) return t.data
+        const u = await supabase.from('conta_terceros').update({ es_cliente: true }).eq('id', t.data.id).select().single()
+        if (u.error) throw u.error
+        return u.data
+      }
+    }
     const ya = await supabase.from('conta_terceros').select('*').eq('of_cliente_id', ofId).eq('es_cliente', true).order('created_at').limit(1)
     if (ya.error) throw ya.error
     if (ya.data.length) return ya.data[0]

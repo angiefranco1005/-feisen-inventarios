@@ -98,6 +98,7 @@ export function FormTercero({ tercero, inicial = {}, soloLectura = false, onGuar
   })
   const [guardando, setGuardando] = useState(false)
   const [error, setError] = useState('')
+  const [repetido, setRepetido] = useState(null) // ya hay un contacto con ese documento
   const cambiar = (k, v) => setF(x => ({ ...x, [k]: v }))
   const borrador = useBorradorForm({
     clave: soloLectura ? null : tercero ? `tercero-editar:${tercero.id}` : `tercero-nuevo:${Object.keys(inicial).join('-')}`,
@@ -106,6 +107,14 @@ export function FormTercero({ tercero, inicial = {}, soloLectura = false, onGuar
 
   const guardar = async () => {
     if (!f.nombre.trim()) { setError('Escribe el nombre.'); return }
+    const numero = f.numero_documento.replace(/\D/g, '')
+    // Contactos (19-dic-2026): nadie nuevo sin NIT o cédula, y nada de repetidos
+    if (!tercero && !numero) { setError('Escribe el NIT o la cédula. Sin documento no se le puede facturar ni pagar.'); return }
+    setRepetido(null)
+    if (numero) {
+      const { data: otros } = await supabase.from('conta_terceros').select('*').eq('numero_documento', numero).neq('id', tercero?.id || '00000000-0000-0000-0000-000000000000').limit(1)
+      if (otros?.length) { setRepetido(otros[0]); return }
+    }
     setGuardando(true); setError('')
     const fila = {
       ...f, nombre: f.nombre.trim().toUpperCase(), numero_documento: f.numero_documento.replace(/\D/g, '') || null, dv: f.dv.trim() || null,
@@ -120,6 +129,21 @@ export function FormTercero({ tercero, inicial = {}, soloLectura = false, onGuar
     if (r.error) { setError(mensajeError(r.error)); return }
     borrador.borrar()
     onGuardado(r.data)
+  }
+
+  // Usa el contacto que ya existe, con las marcas pedidas (p. ej. cliente desde una cotización)
+  const usarRepetido = async () => {
+    const marcas = Object.fromEntries(['es_cliente', 'es_proveedor'].filter(k => f[k] && !repetido[k]).map(k => [k, true]))
+    let fila = repetido
+    if (Object.keys(marcas).length) {
+      setGuardando(true)
+      const r = await supabase.from('conta_terceros').update(marcas).eq('id', repetido.id).select().single()
+      setGuardando(false)
+      if (r.error) { setError(mensajeError(r.error)); return }
+      fila = r.data
+    }
+    borrador.borrar()
+    onGuardado(fila)
   }
 
   return (
@@ -155,6 +179,10 @@ export function FormTercero({ tercero, inicial = {}, soloLectura = false, onGuar
           <input type="checkbox" className="w-4 h-4" checked={f.activo} disabled={soloLectura} onChange={e => cambiar('activo', e.target.checked)} /> Activo
         </label>
       )}
+      {repetido && <div className="text-sm text-feisen-texto bg-feisen-azul-suave rounded-lg px-3 py-2">
+        Ya existe en Contactos con ese documento: <strong className="font-semibold">{repetido.nombre}</strong>.{' '}
+        {!tercero && <button type="button" disabled={guardando} onClick={usarRepetido} className="text-feisen-azul underline underline-offset-4">Usar ese contacto</button>}
+      </div>}
       <Error mensaje={error} />
       {!soloLectura && (
         <div className="flex justify-end gap-2">

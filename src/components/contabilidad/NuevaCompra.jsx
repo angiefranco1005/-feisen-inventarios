@@ -73,6 +73,7 @@ export default function NuevaCompra() {
   }
   const crearProveedor = async () => {
     const [documento, dv] = creando.documento.replace(/[^\d-]/g, '').split('-')
+    if (!documento) { setError('Escribe el NIT o la cédula del proveedor. Sin documento no se le puede pagar.'); return }
     setTrabajando(true); setError('')
     const { data, error } = await supabase.from('conta_terceros').insert({
       nombre: creando.nombre.trim(), es_proveedor: true, numero_documento: documento || null, dv: dv || null,

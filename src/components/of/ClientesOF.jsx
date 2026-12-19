@@ -15,6 +15,7 @@ export default function GestionClientes() {
   const [modalEditar, setModalEditar] = useState(false)
   const [clienteEditando, setClienteEditando] = useState(null)
   const [nombre, setNombre] = useState('')
+  const [nit, setNit] = useState('')
   const [nombreEditar, setNombreEditar] = useState('')
   const [msg, setMsg] = useState(null)
   const [guardando, setGuardando] = useState(false)
@@ -31,14 +32,28 @@ export default function GestionClientes() {
   async function crearCliente(e) {
     e.preventDefault()
     if (!nombre.trim()) return
+    // Contactos (19-dic-2026): el cliente se crea en Contactos con su NIT y la base lo pone aquí solo
+    const [doc, dv] = nit.replace(/[^\d-]/g, '').split('-')
+    if (!doc || doc.length < 5) { setMsg({ tipo: 'error', texto: 'Escribe el NIT o la cédula del cliente. Sin documento no se le puede facturar.' }); return }
     setGuardando(true); setMsg(null)
-    const { error } = await supabase.from('of_clientes').insert({ nombre: nombre.trim(), creado_por: perfil.id })
+    const ya = await supabase.from('conta_terceros').select('id, nombre, es_cliente').eq('numero_documento', doc).limit(1)
+    let error = ya.error
+    if (!error && ya.data?.length) {
+      const t = ya.data[0]
+      if (t.es_cliente) { setGuardando(false); setMsg({ tipo: 'error', texto: `Ese NIT ya es el cliente ${t.nombre}: búscalo en la lista.` }); return }
+      ;({ error } = await supabase.from('conta_terceros').update({ es_cliente: true }).eq('id', t.id))
+    } else if (!error) {
+      ;({ error } = await supabase.from('conta_terceros').insert({
+        nombre: nombre.trim().toUpperCase(), es_cliente: true, numero_documento: doc, dv: dv || null,
+        tipo_documento: dv || /^[89]\d{8}$/.test(doc) ? 'NIT' : 'CC',
+      }))
+    }
     setGuardando(false)
     if (error) {
-      setMsg({ tipo: 'error', texto: error.code === '23505' ? 'Ya existe un cliente con ese nombre.' : 'Error al crear: ' + error.message })
+      setMsg({ tipo: 'error', texto: error.code === '23505' ? 'Ya existe un cliente con ese nombre o ese documento.' : 'Error al crear: ' + error.message })
       return
     }
-    setModal(false); setNombre(''); cargar()
+    setModal(false); setNombre(''); setNit(''); cargar()
   }
 
   function abrirEditar(c) {
@@ -171,6 +186,12 @@ export default function GestionClientes() {
               <input required autoFocus value={nombre} onChange={e => setNombre(e.target.value)}
                 placeholder="Ej: Distribuidora El Progreso"
                 className="w-full border border-gray-300 rounded-xl px-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-feisen-azul" />
+            </div>
+            <div>
+              <label className="text-sm font-medium text-feisen-gris-oscuro block mb-1">NIT o cédula *</label>
+              <input required inputMode="numeric" value={nit} onChange={e => setNit(e.target.value)} placeholder="Ej: 900123456-7"
+                className="w-full border border-gray-300 rounded-xl px-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-feisen-azul" />
+              <p className="text-xs text-feisen-texto-2 mt-1">Queda también en Contactos, con los mismos datos para Ventas y Contabilidad.</p>
             </div>
             <div className="flex gap-3 pt-1">
               <button type="button" onClick={() => setModal(false)}
