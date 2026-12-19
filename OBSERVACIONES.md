@@ -3784,3 +3784,13 @@ Pedido de Angie: lo que sale de la fundición de aluminio (poleas de la coquilla
 - Solo aparecen personas cuyo cargo tiene periodicidad: al 18-12-2026 solo 1 de 33 cargos la tiene; se define en la ficha del cargo › Evaluación de desempeño.
 - Al tocar el aviso: si ya hay una evaluación abierta va a ella; si no, a Desempeño › Individuales para crearla.
 - Corregido de paso: al buscar la última evaluación de una persona, una evaluación sin fecha quedaba por encima de las fechadas (el separador «|» ordena después de los dígitos). Afectaba también a la Matriz de talento. Ahora sin fecha cuenta como la más antigua.
+
+## Contactos — paso 1: una sola lista (corrido el 19-dic-2026 con OK de Angie)
+- Diseño aprobado con una muestra: ficha única por persona o empresa, con casillas cliente / proveedor / empleado. La hoja de vida y la historia del empleado se quedan en RRHH.
+- La lista es `conta_terceros` (se agregó `contacto`). `proveedores`, `empleados` y `of_clientes` tienen `contacto_id`. Migración: `supabase/migraciones/2026-12-19_contactos_paso1.sql` (re-ejecutable).
+- Cruce por documento sin puntos ni DV (`contacto_doc`); sin documento, por nombre exacto si es único (`contacto_nombre`).
+- Automático: el trigger `contacto_sync` (proveedores, empleados, of_clientes) crea o actualiza el contacto. `contacto_hacia_origen` devuelve las correcciones de Contactos a Compras, RRHH y OF. `pg_trigger_depth()` evita el ciclo; `contactos.carga='1'` hizo que la carga inicial no reescribiera nada.
+- Nunca pasan a Contactos: salario, banco, EPS, documentos ni evaluaciones.
+- RLS `contactos_ver`: ADMIN y RRHH ven todo; Logística (Compras) y Ventas ven solo clientes y proveedores. Un empleado que no es cliente ni proveedor no lo ven Ventas ni Compras.
+- Resultado: 748 contactos (341 clientes, 375 proveedores, 56 empleados, 22 cliente y proveedor). 226 sin documento («Faltan datos»). Los 4 registros de Fábrica de Pinturas Multicolor (mismo NIT) quedaron en un solo contacto.
+- Pendiente: pantalla Contactos; que los formularios de Compras, Ventas y RRHH tomen los datos de ahí y no acepten contactos nuevos sin documento.
