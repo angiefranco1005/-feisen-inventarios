@@ -39,6 +39,7 @@ import NoConformidades          from './components/calidad/NoConformidades'
 import NuevaOrdenOF        from './components/of/NuevaOrden'
 import ListaOrdenesOF       from './components/of/ListaOrdenes'
 import ResumenPlaneacionOF  from './components/of/ResumenPlaneacion'
+import AlistarDespachos     from './components/of/AlistarDespachos'
 import CalendarioOF         from './components/of/Calendario'
 import ProductosOF          from './components/of/ProductosOF'
 import ConsecutivosEquipos from './components/of/consecutivos/Consecutivos'
@@ -159,7 +160,7 @@ function AppRoutes() {
     '/reportes/transferencias-internas': <InformeTransferenciasInternas />,
     '/mecanizados/registro': <RegistroMecanizado />, '/ensamble': <PlanillasProduccion />, '/ensamble/seriales': <SerialesMaquina />,
     '/calidad': <NoConformidades />, '/mantenimiento': <Mantenimiento />,
-    '/of/nueva': <NuevaOrdenOFConClave />, '/of/ordenes': <ListaOrdenesOF />, '/of/resumen': <ResumenPlaneacionOF />, '/of/calendario': <CalendarioOF />,
+    '/of/nueva': <NuevaOrdenOFConClave />, '/of/ordenes': <ListaOrdenesOF />, '/of/alistar': <AlistarDespachos />, '/of/resumen': <ResumenPlaneacionOF />, '/of/calendario': <CalendarioOF />,
     '/of/productos': <ProductosOF />, '/of/clientes': <Navigate to="/contactos?ver=clientes" replace />, '/of/consecutivos': <ConsecutivosEquipos />,
     '/costeo': <CosteoFichas />, '/costeo/fichas/:id': <CosteoFicha />, '/costeo/etapas': <EtapasMaestro />, '/costeo/cif': <CifMaestro />, '/costeo/equipos': <EquiposMaestro />, '/costeo/bases': <BasesCosteo />, '/costeo/pasos/:paso': <CosteoPasos />, '/costeo/maquina/:id': <TableroMaquina />, '/costeo/diagrama/:id': <DiagramaMaquina />,
     '/rrhh/empleados': <ListaEmpleados />, '/rrhh/empleados/:id': <FichaEmpleado />, '/rrhh/organigrama': <Organigrama />, '/rrhh/organigrama/:id': <FichaCargo />,

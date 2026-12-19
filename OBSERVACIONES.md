@@ -3815,3 +3815,19 @@ Migración `supabase/migraciones/2026-12-19_contactos_paso3_por_area.sql`.
 - **Crear sin repetir:** RPC `contacto_crear(tipo, numero, dv, nombre, cliente, proveedor, datos)`. Si el documento ya existe, aunque la persona no lo vea (p. ej. Ventas crea un cliente que ya era proveedor), le agrega la marca y devuelve el mismo contacto (`ya_existia = true`). Lo usan Nuevo contacto, FormTercero (Contabilidad/Ventas) y la OF nueva. En la ficha sale el aviso «Ese documento ya estaba en Contactos…».
 - **Calificar desde Contactos:** en la ficha del proveedor, cada OC sin calificar tiene «Calificar», que abre el mismo `ModalEvaluarProveedor` (la clave del borrador usa la OC si no hay pedido). Lo pueden usar ADMIN y Órdenes de compra en Todo, igual que la RLS de `proveedor_evaluaciones`. Pestaña Proveedores con filtros «Nota baja» (< 3) y «Sin calificar» (activos).
 - **Ensayo (deshecho):** Logística vio 375 (0 no proveedores), Ventas 341 (0 no clientes), RRHH 56; Logística no pudo marcar cliente; Ventas creó con NIT de proveedor → un solo contacto con las dos marcas y su fila en of_clientes.
+
+## 2026-12-19 — OF › Alistar despachos (agenda de la semana para los jefes de área)
+- Angie escogió el modelo C de tres bosquejos. Ruta `/of/alistar` (módulo `of`, cualquier nivel), `of/AlistarDespachos.jsx`.
+- En el menú y en la barra del celular va justo debajo de "Órdenes de fabricación" para quien no es admin ni comercial. En la barra de William salen Movimiento y Pedidos, que siguen en el menú ☰. Admin la ve en Ventas.
+- Por qué: desde el 4/11, en 106 de 431 productos despachados el "fabricado" se registró el mismo día del despacho. Al 19/12 había 52 líneas sin fabricar, 27 ya vencidas.
+- Qué muestra:
+  - lo atrasado (fecha de entrega vencida y falta fabricar);
+  - hoy y los 5 días hábiles siguientes. Una entrega en fin de semana o festivo va con el día hábil anterior.
+  - Cada día lleva su línea de avance.
+  - El jefe de área ve solo su centro de costo. Los demás ven pestañas por área.
+  - No muestra el cliente.
+- Marcar:
+  - El círculo inserta en `of_producciones` todo lo que falta; el trigger suma a `items_of.producido`.
+  - Otro toque inserta una reversión con el motivo "Desmarcado en Alistar despachos". Solo se puede deshacer lo marcado en esa misma sesión de la pantalla; lo demás se reversa desde Órdenes.
+  - Tocar la cantidad registra una parte.
+  - Pueden marcar admin, comercial y jefe de área, igual que en ListaOrdenes.

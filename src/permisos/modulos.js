@@ -59,7 +59,7 @@ export const MODULOS = [
   { clave: 'of',             grupo: 'Ventas', nombre: 'Órdenes de fabricación', detalle: 'Ve: despachos, sin cliente · Registra: crea y edita las suyas, despacha todas · Todo: edita todas', niveles: ['ve', 'registra', 'todo'], rlsPorMatriz: true,
     rutasNivel: { '/of/nueva': 'registra', '/of/productos': 'registra', '/of/clientes': 'registra', '/of/consecutivos': 'registra' },
     // Sin Dashboard en el menú (2026-11-20): administración lo ve en su Inicio y la gerente de ventas en el suyo
-    rutas: ['/of/nueva', '/of/ordenes', '/of/resumen', '/of/calendario', '/of/productos', '/of/clientes', '/of/consecutivos'] },
+    rutas: ['/of/nueva', '/of/ordenes', '/of/alistar', '/of/resumen', '/of/calendario', '/of/productos', '/of/clientes', '/of/consecutivos'] },
 
   // `soloAdmin` aquí y en contabilidad: Angie pidió (2026-12-15) que por ahora solo lo vea ella; para abrirlo, quitar esa marca.
   // Cotización → remisión de FC (Contabilidad fase 2, 2026-12-15). Las RLS leen rol_permisos con ventas_nivel_minimo().

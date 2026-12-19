@@ -60,6 +60,7 @@ const NAV_ADMIN = [
   { to: '/ventas/precios',                    icon: Money,           label: 'Lista de precios',   modulo: 'Ventas' },
   { to: '/of/nueva',                          icon: FilePlus,        label: 'Nueva OF',           modulo: 'Ventas' },
   { to: '/of/ordenes',                        icon: Files,   label: 'Órdenes',            modulo: 'Ventas' },
+  { to: '/of/alistar',                        icon: CalendarCheck,   label: 'Alistar despachos',  modulo: 'Ventas' },
   { to: '/of/resumen',                        icon: ListChecks,      label: 'Resumen',            modulo: 'Ventas' },
   { to: '/of/calendario',                     icon: CalendarDots,    label: 'Calendario',         modulo: 'Ventas' },
   { to: '/of/productos',                      icon: Tag,         label: 'Productos OF',       modulo: 'Ventas' },
@@ -323,7 +324,10 @@ export default function Layout({ children }) {
   // Asesores y gerente de ventas no: para ellos Ventas es su módulo principal y va completo, primero.
   const itemOF = !esAdmin && !esComercial && puedeRuta('/of/ordenes') ? { to: '/of/ordenes', icon: Files, label: 'Órdenes de fabricación', corto: 'OF' } : null
   const propios = navBase.filter(permitido)
+  // Alistar despachos (19/12/2026): lo que sale cada día, justo debajo de las OF
+  const itemAlistar = itemOF && puedeRuta('/of/alistar') ? { to: '/of/alistar', icon: CalendarCheck, label: 'Alistar despachos', corto: 'Alistar' } : null
   if (itemOF && !propios.some(i => i.to === itemOF.to)) propios.splice(propios[0]?.to === '/dashboard' ? 1 : 0, 0, itemOF)
+  if (itemAlistar && !propios.some(i => i.to === itemAlistar.to)) propios.splice(propios.findIndex(i => i.to === itemOF.to) + 1, 0, itemAlistar)
   const extras = esAdmin ? [] : NAV_ADMIN
     .filter(i => !i.abajo && i.to !== '/dashboard' && permitido(i) && !propios.some(p => p.to === i.to))
     .map(i => ({ to: i.to, icon: i.icon, label: i.label, grupo: i.modulo }))
@@ -342,7 +346,7 @@ export default function Layout({ children }) {
     : esRRHH             ? MOBILE_RRHH
     : esJefeMantenimiento ? MOBILE_JEFE_MANTENIMIENTO
     : []).filter(permitido)
-  if (itemOF && mobileCurada.length) mobileCurada.splice(1, 0, itemOF)
+  if (itemOF && mobileCurada.length) mobileCurada.splice(1, 0, itemOF, ...(itemAlistar ? [itemAlistar] : []))
   const mobileItems = mobileCurada.length >= 3 ? mobileCurada.slice(0, 6) : navItems.filter(i => !i.abajo).slice(0, 5)
   const badge    = BADGE[perfil?.rol] || { color: 'bg-gray-400 text-white', label: perfil?.rol }
   const { hayActualizacion, actualizar } = useUpdateAvailable()
