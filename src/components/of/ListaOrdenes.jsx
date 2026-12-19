@@ -10,7 +10,8 @@ import ModalReversarFabricacion from './ModalReversarFabricacion'
 import ModalReversarEntrega from './ModalReversarEntrega'
 import ModalEntrega from './ModalEntrega'
 import ModalDetalleOF from './ModalDetalleOF'
-import { Edit2, Ban, RotateCcw, RefreshCw, MapPin, Truck, CheckCircle2, LayoutGrid, Rows3 } from '../shared/iconos'
+import { Edit2, Ban, RotateCcw, RefreshCw, MapPin, Truck, CheckCircle2, LayoutGrid, Rows3, ListChecks } from '../shared/iconos'
+import ResumenPlaneacion from './ResumenPlaneacion'
 import {
   formatoOF, formatFecha, CENTRO_NOMBRE, estadoClase, estadoTexto, ESTADO_BADGE_CLASE,
   pendienteProducir, disponibleDespacho, ofTotalmenteDespachada, nombreTransporte, estadoOF, alertaPromesa
@@ -38,9 +39,12 @@ export default function ListaOrdenes() {
   const [filtroNumero, setFiltroNumero] = useState(() => params.get('of') || '') // ?of=724: se llega desde la cotización
   const [filtroFecha, setFiltroFecha] = useState('')
   const [filtroEstado, setFiltroEstado] = useState('')
-  // Modo de vista de Comercial/Admin: 'tarjetas' (por defecto) o 'estado'. Se recuerda en este equipo.
+  // Modo de vista: 'tarjetas' (por defecto), 'estado' (solo Comercial/Admin) o 'resumen' (resumen de
+  // planeación por producto, antes era su propio ítem del menú; 19/12/2026). Se recuerda en este equipo.
+  // ?vista=resumen lo abre directo (la ruta vieja /of/resumen redirige aquí).
   const [vista, setVista] = useState(() => {
-    try { return localStorage.getItem('feisen-of-vista') === 'estado' ? 'estado' : 'tarjetas' } catch { return 'tarjetas' }
+    const v = params.get('vista') || (() => { try { return localStorage.getItem('feisen-of-vista') } catch { return null } })()
+    return v === 'estado' || v === 'resumen' ? v : 'tarjetas'
   })
   function cambiarVista(v) {
     setVista(v)
@@ -109,7 +113,12 @@ export default function ListaOrdenes() {
     cargar()
   }
 
-  if (cargando) return <Spinner texto="Cargando Órdenes de Fabricación..." />
+  const opcionesVista = esComercial || esAdmin
+    ? [{ id: 'tarjetas', label: 'Tarjetas', icon: LayoutGrid }, { id: 'estado', label: 'Por estado', icon: Rows3 }, { id: 'resumen', label: 'Resumen', icon: ListChecks }]
+    : [{ id: 'tarjetas', label: 'Lista', icon: LayoutGrid }, { id: 'resumen', label: 'Resumen', icon: ListChecks }]
+  const verResumen = vista === 'resumen'
+
+  if (cargando && !verResumen) return <Spinner texto="Cargando Órdenes de Fabricación..." />
 
   return (
     <div className="space-y-6">
@@ -120,9 +129,9 @@ export default function ListaOrdenes() {
             : `Productos pendientes de fabricar — ${CENTRO_NOMBRE[centroCosto] || ''}`}
         </h1>
         <div className="flex items-center gap-3">
-          {(esComercial || esAdmin) && (
+          {(esComercial || esAdmin || esJefeArea || esLogistica) && (
             <div role="group" aria-label="Modo de vista" className="inline-flex bg-gray-100 rounded-lg p-0.5">
-              {[{ id: 'tarjetas', label: 'Tarjetas', icon: LayoutGrid }, { id: 'estado', label: 'Por estado', icon: Rows3 }].map(op => (
+              {opcionesVista.map(op => (
                 <button key={op.id} onClick={() => cambiarVista(op.id)} aria-pressed={vista === op.id}
                   className={`flex items-center gap-1.5 text-[13px] px-3 py-1.5 rounded-md transition-colors
                     ${vista === op.id ? 'bg-white text-feisen-azul font-semibold shadow-sm' : 'text-feisen-texto-2 font-medium hover:text-feisen-texto'}`}>
@@ -131,14 +140,16 @@ export default function ListaOrdenes() {
               ))}
             </div>
           )}
-          <button onClick={refrescarManual} disabled={actualizando}
+          {!verResumen && <button onClick={refrescarManual} disabled={actualizando}
             className="flex items-center gap-1.5 text-[13px] text-feisen-azul font-medium px-3 py-1.5 rounded-lg hover:bg-white disabled:opacity-60">
             <RefreshCw size={14} className={actualizando ? 'animate-spin' : ''} />
             {actualizando ? 'Actualizando...' : 'Refrescar'}
-          </button>
+          </button>}
         </div>
       </div>
 
+      {verResumen && <ResumenPlaneacion embebido />}
+      {!verResumen && <>
       {error && <Alerta tipo="error" mensaje={error} />}
 
       {(esComercial || esAdmin) && (
@@ -212,6 +223,7 @@ export default function ListaOrdenes() {
         />
       )}
       {esLogistica && <VistaLogistica ordenes={ordenesFiltradas} filtroEstado={filtroEstado} />}
+      </>}
 
       {modalFab && (
         <ModalFabricacion orden={modalFab.orden} items={modalFab.items} itemInicialId={modalFab.itemInicialId}

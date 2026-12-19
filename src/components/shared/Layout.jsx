@@ -2,7 +2,7 @@ import ErrorPantalla from './ErrorPantalla'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { useAuth } from '../../contexts/AuthContext'
 import { supabase } from '../../lib/supabase'
-import { LayoutDashboard, Package, ArrowUpDown, ShoppingCart, Settings, LogOut, Menu, X, KeyRound, RefreshCw, CalendarDays, Eye, Flame, Layers, Factory, FileSpreadsheet, PackageCheck, Download, Upload, ClipboardList, TrendingUp, Activity, Wrench, ShieldAlert, Boxes, FileText, Users, Warehouse, Truck, ChevronDown, ChevronRight, ClipboardCheck, Scale, HardHat, Network, CalendarClock, Wallet, Target, FilePlus, ListChecks, Building2, Calculator, Cog, History, ArrowsLeftRight, Table, CalendarCheck, Swap, MoveRight, TreeStructure, Money, ChartLine, TrayArrowDown, Invoice, BookOpenText, BookOpen, Files, CalendarDots, Tag, Engine, UsersThree, Shirt, SealCheck, Handshake, Toolbox, Bank, Percent, Storefront, Lightbulb, Disc, Hash, Receipt, ListTree, Lock, HandCoins, UserList, Megaphone, GoogleLogo, Contact, Star } from './iconos'
+import { LayoutDashboard, Package, ArrowUpDown, ShoppingCart, Settings, LogOut, Menu, X, KeyRound, RefreshCw, CalendarDays, Eye, Flame, Layers, Factory, FileSpreadsheet, PackageCheck, Download, Upload, ClipboardList, TrendingUp, Activity, Wrench, ShieldAlert, Boxes, FileText, Users, Warehouse, Truck, ChevronDown, ChevronRight, ClipboardCheck, Scale, HardHat, Network, CalendarClock, Wallet, Target, FilePlus, Building2, Calculator, Cog, History, ArrowsLeftRight, Table, CalendarCheck, Swap, MoveRight, TreeStructure, Money, ChartLine, TrayArrowDown, Invoice, BookOpenText, BookOpen, Files, CalendarDots, Tag, Engine, UsersThree, Shirt, SealCheck, Handshake, Toolbox, Bank, Percent, Storefront, Lightbulb, Disc, Hash, Receipt, ListTree, Lock, HandCoins, UserList, Megaphone, GoogleLogo, Contact, Star } from './iconos'
 import { useUpdateAvailable } from '../../hooks/useUpdateAvailable'
 import { pantallaNueva, queHayAMedias } from '../../lib/actualizacion'
 import { Fragment, useEffect, useState } from 'react'
@@ -58,7 +58,6 @@ const NAV_ADMIN = [
   { to: '/ventas/postventa',                  icon: Star,            label: 'Postventa',          modulo: 'Ventas' },
   { to: '/of/nueva',                          icon: FilePlus,        label: 'Nueva OF',           modulo: 'Ventas' },
   { to: '/of/ordenes',                        icon: Files,   label: 'Órdenes',            modulo: 'Ventas' },
-  { to: '/of/resumen',                        icon: ListChecks,      label: 'Resumen',            modulo: 'Ventas' },
   { to: '/of/calendario',                     icon: CalendarDots,    label: 'Calendario',         modulo: 'Ventas' },
   { to: '/of/productos',                      icon: Tag,         label: 'Productos OF',       modulo: 'Ventas' },
   { to: '/of/consecutivos',                   icon: Hash,            label: 'Consecutivos',       modulo: 'Ventas' },

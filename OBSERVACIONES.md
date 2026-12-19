@@ -3855,3 +3855,8 @@ Migración `supabase/migraciones/2026-12-19_contactos_paso3_por_area.sql`.
 - Angie escogió la opción B. `reportes/Informes.jsx` (ruta `/reportes?ver=fisico|kardex|corte|transferencias`) muestra Inventario físico, Kardex, Corte de inventario y Transferencias internas en pestañas; en el menú de Inventarios quedó un solo ítem, «Informes». Se borró el hub viejo `HubReportes.jsx` (Balance de hierro sigue en Fundición).
 - Cada pestaña es la pantalla de siempre con la prop `enInformes`, que solo le quita el título. Una pestaña sale si la persona puede abrir su ruta vieja (Configuración › Permisos no cambió; Transferencias internas sigue en «Informes de fundición»).
 - Las rutas viejas (`/reportes/corte`…) llevan a su pestaña con `IrAInforme`; quien no tiene permiso de Informes pero sí de una pantalla la sigue viendo sola. Inicio y Transferencias ya enlazan a la pestaña.
+
+## 2026-12-19 — Ventas: "Resumen" pasa a ser una vista de Órdenes
+- Pedido de Angie: el ítem del menú "Resumen" (resumen de planeación por producto) ahora es una forma más de ver las órdenes, junto a "Tarjetas" y "Por estado" (Ventas › Órdenes).
+- `ListaOrdenes.jsx`: vista `'resumen'` muestra `<ResumenPlaneacion embebido />` (sin su título; conserva sus filtros y su botón Refrescar). Comercial/Admin ven Tarjetas · Por estado · Resumen; jefes de área y despachos, que también usaban el Resumen, ven Lista · Resumen. Se recuerda en `feisen-of-vista`; `?vista=resumen` la abre directo.
+- La ruta vieja `/of/resumen` redirige a `/of/ordenes?vista=resumen` (enlaces guardados siguen sirviendo). Se quitó el ítem del menú lateral.

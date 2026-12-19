@@ -8,7 +8,8 @@ import { pendienteProducir, disponibleDespacho, CENTRO_NOMBRE, formatoOF, format
 import { useAutoRefrescar } from './shared/useAutoRefrescar'
 import { RefreshCw } from '../shared/iconos'
 
-export default function ResumenPlaneacion() {
+// embebido: se muestra como la vista "Resumen" dentro de Órdenes (sin su propio título)
+export default function ResumenPlaneacion({ embebido = false }) {
   const { esAdmin, esComercial } = useAuth()
   // Ver las OF de un producto (con su cliente): admin y quien tiene OF con Registra o Todo (Leidy, asesores).
   // Jefes de área y despachos ven el resumen sin clientes.
@@ -75,8 +76,8 @@ export default function ResumenPlaneacion() {
     <div className="space-y-6">
       <div className="flex items-center justify-between gap-3 flex-wrap">
         <div>
-          <h1 className="text-2xl font-bold text-feisen-azul">{titulo}</h1>
-          <p className="text-sm text-feisen-texto-2 mt-0.5">Solo OF activas: lo que todavía falta fabricar o despachar.</p>
+          {!embebido && <h1 className="text-2xl font-bold text-feisen-azul">{titulo}</h1>}
+          <p className={`text-sm text-feisen-texto-2 ${embebido ? '' : 'mt-0.5'}`}>Solo OF activas: lo que todavía falta fabricar o despachar.</p>
         </div>
         <button onClick={refrescarManual} disabled={actualizando}
           className="flex items-center gap-1.5 text-sm text-feisen-azul font-medium px-3 py-1.5 rounded-lg hover:bg-feisen-gris disabled:opacity-60">
