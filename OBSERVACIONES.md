@@ -3847,3 +3847,6 @@ Migración `supabase/migraciones/2026-12-19_contactos_paso3_por_area.sql`.
 ## 2026-12-19 — Paquetes: lista a la izquierda, detalle a la derecha
 - Angie escogió la opción B entre tres. `mecanizados/GestionPaquetes.jsx`: lista con buscador (piezas y «alcanza para N» o «falta en bodega») y el paquete escogido al lado, con sus piezas, cantidad editable, existencia en la bodega y, solo para ADMIN, el costo (precio_costo × cantidad) y el total. En celular: lista y, al tocar, el detalle con «‹ Paquetes».
 - «Alcanza para» = mínimo de existencia ÷ cantidad entre las piezas, en la bodega dueña del paquete (tabla `stock`). Desactivar y eliminar quedaron como texto al pie del detalle (antes punto verde y basurera).
+
+## 2026-12-19 · Fundición: se quita «Ventas internas» del menú
+- Pedido de Angie: la información ya la da el informe **Transferencias internas** (Inventarios, también en Reportes y en Transferencias). La ruta vieja `/reportes/ventas-internas-fundicion` lleva a ese informe, por si alguien la tiene guardada; el permiso «Informes de fundición» sigue abriéndolo.

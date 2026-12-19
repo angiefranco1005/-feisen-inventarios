@@ -157,7 +157,8 @@ function AppRoutes() {
     '/fundidas': <ListaFundidas />, '/fundidas/nueva': <RegistrarFundida />, '/moldeo': <ListaOrdenesMoldeo />, '/moldeo/nueva': <CrearOrdenMoldeo />,
     // El BOM de Fundición vive en Paquetes › Fundición desde el 09/12/2026 (un solo lugar)
     '/moldeo/catalogo': <Navigate to="/mecanizados/paquetes?bodega=fundicion" replace />, '/recogida': <RecogidaFundida />, '/coquillada': <Coquillada />, '/nomina/fundicion': <InformeNomina />, '/analitica/fundicion': <AnaliticaFundicion />,
-    '/reportes/balance-hierro': <InformeBalanceHierro />, '/reportes/ventas-internas-fundicion': <InformeTransferenciasInternas origenFundicion />,
+    '/reportes/balance-hierro': <InformeBalanceHierro />, // Ventas internas salió del menú el 19/12/2026 (Angie): lo da Transferencias internas
+    '/reportes/ventas-internas-fundicion': <Navigate to="/reportes/transferencias-internas" replace />,
     '/reportes/transferencias-internas': <InformeTransferenciasInternas />,
     '/mecanizados/registro': <RegistroMecanizado />, '/ensamble': <PlanillasProduccion />, '/ensamble/seriales': <SerialesMaquina />,
     '/calidad': <NoConformidades />, '/mantenimiento': <Mantenimiento />,

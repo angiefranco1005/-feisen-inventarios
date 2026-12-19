@@ -53,7 +53,6 @@ const NAV_ADMIN = [
   { to: '/coquillada',                        icon: Disc,             label: 'Coquillada',         modulo: 'Fundición' },
   { to: '/nomina/fundicion',                  icon: Money, label: 'Nómina',             modulo: 'Fundición' },
   { to: '/reportes/balance-hierro',           icon: Scale,           label: 'Balance de hierro',  modulo: 'Fundición' },
-  { to: '/reportes/ventas-internas-fundicion', icon: Invoice,        label: 'Ventas internas',    modulo: 'Fundición' },
   { to: '/ensamble',                          icon: ClipboardList,   label: 'Planillas',          modulo: 'Producción y Ensamble' },
   { to: '/ensamble/seriales',                 icon: Tag,             label: 'Números de máquina', modulo: 'Producción y Ensamble' },
   { to: '/of/alistar',                        icon: CalendarCheck,   label: 'Alistar despachos',  modulo: 'Producción y Ensamble' },
