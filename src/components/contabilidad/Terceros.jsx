@@ -120,11 +120,14 @@ export function FormTercero({ tercero, inicial = {}, soloLectura = false, onGuar
       ...f, nombre: f.nombre.trim().toUpperCase(), numero_documento: f.numero_documento.replace(/\D/g, '') || null, dv: f.dv.trim() || null,
       direccion: f.direccion.trim() || null, ciudad: f.ciudad.trim() || null, telefono: f.telefono.trim() || null, email: f.email.trim() || null,
     }
-    const nuevoId = tercero ? null : borrador.idParaGuardar()
-    let r = tercero
-      ? await supabase.from('conta_terceros').update(fila).eq('id', tercero.id).select().single()
-      : await supabase.from('conta_terceros').insert({ ...fila, id: nuevoId }).select().single()
-    if (esYaGuardado(r.error)) r = await supabase.from('conta_terceros').select().eq('id', nuevoId).single()
+    let r
+    if (tercero) r = await supabase.from('conta_terceros').update(fila).eq('id', tercero.id).select().single()
+    else {
+      // Contactos (paso 3): se crea en la base sin repetir el documento, aunque ya exista en otra área
+      const c = await supabase.rpc('contacto_crear', { p_tipo: fila.tipo_documento, p_numero: fila.numero_documento, p_dv: fila.dv, p_nombre: fila.nombre,
+        p_cliente: fila.es_cliente, p_proveedor: fila.es_proveedor, p_datos: { direccion: fila.direccion, ciudad: fila.ciudad, telefono: fila.telefono, email: fila.email } })
+      r = c.error ? c : await supabase.from('conta_terceros').select().eq('id', c.data[0].id).single()
+    }
     setGuardando(false)
     if (r.error) { setError(mensajeError(r.error)); return }
     borrador.borrar()

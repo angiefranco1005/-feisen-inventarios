@@ -45,7 +45,6 @@ const NAV_ADMIN = [
   { to: '/reportes/corte',                    icon: CalendarCheck,    label: 'Corte de inventario', modulo: 'Inventarios' },
   { to: '/pedidos',                           icon: ShoppingCart,    label: 'Pedidos',            modulo: 'Logística' },
   { to: '/ordenes-compra',                    icon: FileText,        label: 'Órdenes de compra',  modulo: 'Logística' },
-  { to: '/proveedores',                       icon: Storefront,      label: 'Proveedores',        modulo: 'Logística' },
   { to: '/mecanizados/registro',              icon: Wrench,          label: 'Registro',           modulo: 'Mecanizados' },
   { to: '/transferencias',                    icon: Swap,   label: 'Transferencias',     modulo: 'Mecanizados' },
   { to: '/fundidas',                          icon: Flame,           label: 'Fundidas',           modulo: 'Fundición' },
@@ -64,7 +63,6 @@ const NAV_ADMIN = [
   { to: '/of/resumen',                        icon: ListChecks,      label: 'Resumen',            modulo: 'Ventas' },
   { to: '/of/calendario',                     icon: CalendarDots,    label: 'Calendario',         modulo: 'Ventas' },
   { to: '/of/productos',                      icon: Tag,         label: 'Productos OF',       modulo: 'Ventas' },
-  { to: '/of/clientes',                       icon: Building2,       label: 'Clientes',           modulo: 'Ventas' },
   { to: '/of/consecutivos',                   icon: Hash,            label: 'Consecutivos',       modulo: 'Ventas' },
   // Costeo (2026-11-26, Angie): un solo ítem. Las etapas (despiece, hojas de ruta, materia prima, tiempos)
   // se ven dentro de cada máquina; las bases (responsables, CIF, equipos) se abren desde el inicio de Costeo.
@@ -90,7 +88,6 @@ const NAV_ADMIN = [
   { to: '/contabilidad/por-pagar',            icon: Invoice,       label: 'Cuentas por pagar',    modulo: 'Contabilidad', seccion: 'Proveedores' },
   { to: '/contabilidad/comprobantes',         icon: Receipt,       label: 'Comprobantes',         modulo: 'Contabilidad', seccion: 'Contabilidad' },
   { to: '/contabilidad/plan',                 icon: ListTree,      label: 'Plan de cuentas',      modulo: 'Contabilidad', seccion: 'Contabilidad' },
-  { to: '/contabilidad/terceros',             icon: UsersThree,    label: 'Terceros',             modulo: 'Contabilidad', seccion: 'Contabilidad' },
   { to: '/contabilidad/cierre',               icon: Lock,          label: 'Cierre de mes',        modulo: 'Contabilidad', seccion: 'Contabilidad' },
   { to: '/contabilidad/odoo',                 icon: Download,      label: 'Traer de Odoo FC',     modulo: 'Contabilidad', seccion: 'Contabilidad' },
   { to: '/contabilidad/balance-general',      icon: Table,         label: 'Balance general',      modulo: 'Contabilidad', seccion: 'Reportes' },
@@ -117,7 +114,7 @@ const NAV_LOGISTICA = [
   { to: '/movimientos/nuevo', icon: ArrowsLeftRight,      label: 'Movimiento' },
   { to: '/pedidos',           icon: ShoppingCart,     label: 'Pedidos' },
   { to: '/ordenes-compra',    icon: FileText,         label: 'Órdenes de compra' },
-  { to: '/proveedores',       icon: Storefront,       label: 'Proveedores' },
+  { to: '/contactos',         icon: Contact,          label: 'Contactos' },
   { to: '/calidad',           icon: SealCheck,      label: 'Calidad' },
 ]
 

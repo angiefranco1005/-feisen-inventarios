@@ -15,7 +15,7 @@ export default function ModalEvaluarProveedor({ pedido, ordenes, onCerrar, onGua
   const [error, setError] = useState('')
   const cambiar = (oc, k, v) => setF(prev => ({ ...prev, [oc]: { ...prev[oc], [k]: v } }))
 
-  const borrador = useBorradorForm({ clave: `proveedor-evaluar:${pedido.id}`, form: f, setForm: setF })
+  const borrador = useBorradorForm({ clave: `proveedor-evaluar:${pedido.id || ordenes[0]?.id}`, form: f, setForm: setF })
 
   const llegada = pedido.fecha_estimada_llegada
   const recibido = pedido.fecha_recibido?.slice(0, 10)

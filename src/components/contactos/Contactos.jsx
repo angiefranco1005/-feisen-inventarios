@@ -2,8 +2,12 @@
 // cómo lo ubico y qué tenemos con él? La lista es conta_terceros; proveedores, empleados y clientes de OF
 // se enlazan con contacto_id y se sincronizan solos en la base (supabase/migraciones/2026-12-19_contactos_paso1.sql).
 // La hoja de vida del empleado se queda en RRHH: aquí solo cargo, área y estado.
+// Reemplaza Terceros (Contabilidad), Clientes (OF) y Proveedores (Logística), que ahora abren esta lista.
+// Cada área ve lo suyo (RLS contacto_puede_ver, paso 3): Contabilidad y gerencia todo, Ventas los clientes,
+// Logística los proveedores, RRHH los empleados; quien es cliente y proveedor lo ven las dos.
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { Link, useNavigate, useParams } from 'react-router-dom'
+import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom'
+import ModalEvaluarProveedor from '../pedidos/ModalEvaluarProveedor'
 import { supabase } from '../../lib/supabase'
 import { useAuth } from '../../contexts/AuthContext'
 import { fetchAllPages } from '../../utils/fetchAllPages'
@@ -23,26 +27,40 @@ const doc = c => c.numero_documento ? `${c.tipo_documento} ${Number(c.numero_doc
 const promedio = evs => evs.length ? Math.round(evs.reduce((s, e) => s + (Number(e.calidad) + Number(e.cumplimiento) + Number(e.precio)) / 3, 0) / evs.length * 10) / 10 : null
 const decimal = n => n.toLocaleString('es-CO', { minimumFractionDigits: 1, maximumFractionDigits: 1 })
 
-// ¿Qué puede hacer la persona? Contactos lo ven y editan gerencia, RRHH, Compras (Logística) y Ventas.
+// ¿Qué áreas tiene la persona? (igual que contacto_areas() en la base). Cada área pone o quita solo su marca.
 export function usePermisoContactos() {
   const { perfil, nivel } = useAuth()
   const rol = perfil?.rol
+  const esAdmin = rol === 'ADMIN'
+  const conta = nivel('contabilidad')
+  const todo = esAdmin || conta !== 'no'
+  const ventas = todo || ['COMERCIAL', 'JEFE_VENTAS'].includes(rol) || nivel('cotizaciones') !== 'no'
+  const compras = todo || nivel('ordenes_compra') === 'todo'
+  const rrhh = todo || nivel('rrhh') === 'todo'
   const n = nivel('contactos')
-  return { edita: rol === 'ADMIN' || n === 'registra' || n === 'todo', veEmpleados: rol === 'ADMIN' || rol === 'RRHH', esAdmin: rol === 'ADMIN' }
+  return {
+    esAdmin, todo, veEmpleados: esAdmin || nivel('rrhh') === 'todo',
+    edita: esAdmin || ['registra', 'todo'].includes(conta) || ['registra', 'todo'].includes(n),
+    marca: { es_cliente: ventas, es_proveedor: compras, es_empleado: false }, // empleado: solo desde la hoja de vida de RRHH
+    califica: esAdmin || nivel('ordenes_compra') === 'todo',
+  }
 }
 
 // ─── Lista ───
 export default function Contactos() {
-  const { edita } = usePermisoContactos()
+  const { edita, califica } = usePermisoContactos()
+  const [params] = useSearchParams()
   const [filas, setFilas] = useState([])
   const [cargando, setCargando] = useState(true)
   const [error, setError] = useState('')
   const [busqueda, setBusqueda] = useState('')
-  const [filtro, setFiltro] = useState(null)
+  const [filtro, setFiltro] = useState({ clientes: 'es_cliente', proveedores: 'es_proveedor', empleados: 'es_empleado' }[params.get('ver')] || null)
+  const [nota, setNota] = useState(null) // dentro de Proveedores: 'baja' | 'sin'
   const [limite, setLimite] = useState(PASO)
   const buscarRef = useRef(null)
   useAtajoBuscar(buscarRef)
-  useEffect(() => { setLimite(PASO) }, [busqueda, filtro])
+  useEffect(() => { setLimite(PASO) }, [busqueda, filtro, nota])
+  useEffect(() => { if (filtro !== 'es_proveedor') setNota(null) }, [filtro])
 
   useEffect(() => {
     (async () => {
@@ -66,7 +84,8 @@ export default function Contactos() {
   const FILTROS = [[null, 'Todos', () => true], ['es_cliente', 'Clientes', c => c.es_cliente], ['es_proveedor', 'Proveedores', c => c.es_proveedor],
     ['es_empleado', 'Empleados', c => c.es_empleado], ['faltan', 'Faltan datos', c => !c.numero_documento]]
   const base = useMemo(() => filas.filter(c => coincideBusqueda(`${c.nombre} ${c.numero_documento || ''} ${c.ciudad || ''} ${c.telefono || ''}`, busqueda)), [filas, busqueda])
-  const lista = base.filter(FILTROS.find(f => f[0] === filtro)[2])
+  const NOTAS = [[null, 'Todos'], ['baja', 'Nota baja', c => c.calificacion != null && c.calificacion < 3], ['sin', 'Sin calificar', c => c.calificacion == null && c.activo]]
+  const lista = base.filter(FILTROS.find(f => f[0] === filtro)[2]).filter(NOTAS.find(n => n[0] === nota)[2] || (() => true))
   const grid = 'sm:grid-cols-[minmax(0,1.8fr)_minmax(0,1fr)_minmax(0,.8fr)_minmax(0,1fr)_minmax(0,.8fr)]'
 
   return (
@@ -83,13 +102,18 @@ export default function Contactos() {
               className="w-full sm:w-64 min-h-[44px] sm:min-h-0 sm:py-1.5 text-base sm:!text-[13px] bg-transparent border-0 border-b border-feisen-borde rounded-none placeholder:text-gray-400 focus:outline-none focus:border-feisen-azul" />
           </div>
           <div role="group" aria-label="Qué es" className="px-4 sm:px-6 pt-2 sm:pt-4 flex gap-5 sm:gap-6 overflow-x-auto overflow-y-hidden [scrollbar-width:none] [&::-webkit-scrollbar]:hidden border-b border-feisen-borde-suave">
-            {FILTROS.filter(([k]) => k !== 'es_empleado' || filas.some(c => c.es_empleado)).map(([k, n, cumple]) => (
+            {FILTROS.filter(([k, , cumple]) => k === null || k === filtro || filas.some(cumple)).map(([k, n, cumple]) => (
               <button key={n} type="button" aria-pressed={filtro === k} onClick={() => setFiltro(k)}
                 className={`shrink-0 min-h-[44px] sm:min-h-0 sm:pb-2.5 text-[13px] border-b-2 ${filtro === k ? 'border-feisen-azul text-feisen-azul' : 'border-transparent text-feisen-texto-2 hover:text-feisen-texto'}`}>
                 {n} <span className="ml-0.5 text-gray-400 tabular-nums">{base.filter(cumple).length.toLocaleString('es-CO')}</span></button>))}
           </div>
+          {filtro === 'es_proveedor' && califica && <div role="group" aria-label="Calificación" className="px-4 sm:px-6 pt-3 flex gap-2 overflow-x-auto [scrollbar-width:none]">
+            {NOTAS.map(([k, n, cumple]) => <button key={n} type="button" aria-pressed={nota === k} onClick={() => setNota(k)}
+              className={`shrink-0 min-h-[44px] sm:min-h-0 px-3 sm:py-1 rounded-full border text-xs ${nota === k ? 'border-feisen-azul text-feisen-azul bg-feisen-azul-suave' : 'border-feisen-borde text-feisen-texto-2 hover:text-feisen-texto'}`}>
+              {n}{cumple && <span className="ml-1 tabular-nums text-gray-400">{base.filter(c => c.es_proveedor && cumple(c)).length}</span>}</button>)}
+          </div>}
           {lista.length === 0 ? (
-            <p className="px-6 py-10 text-sm text-feisen-texto-2 text-center">{busqueda ? `Ningún contacto coincide con «${busqueda}». Revisa cómo está escrito o búscalo por el NIT.` : filtro === 'faltan' ? 'Todos los contactos tienen su NIT o cédula.' : 'Todavía no hay contactos aquí.'}</p>
+            <p className="px-6 py-10 text-sm text-feisen-texto-2 text-center">{busqueda ? `Ningún contacto coincide con «${busqueda}». Revisa cómo está escrito o búscalo por el NIT.` : filtro === 'faltan' ? 'Todos los contactos tienen su NIT o cédula.' : nota === 'baja' ? 'Ningún proveedor tiene nota por debajo de 3.' : nota === 'sin' ? 'Todos los proveedores activos tienen calificación.' : 'Todavía no hay contactos aquí.'}</p>
           ) : <>
             <div aria-hidden="true" className={`hidden sm:grid ${grid} gap-4 px-6 pt-4 pb-2.5 text-[11px] text-feisen-texto-2`}>
               <span>Nombre</span><span>Documento</span><span>Ciudad</span><span>Es</span><span className="text-right">Calificación</span></div>
@@ -119,18 +143,20 @@ const Dato = ({ titulo, children }) => <div className="flex justify-between gap-
 
 export function Contacto() {
   const { id } = useParams()
-  const { edita, veEmpleados } = usePermisoContactos()
+  const { edita, veEmpleados, todo, marca, califica } = usePermisoContactos()
   const { puedeRuta } = useAuth()
   const [d, setD] = useState(null)
   const [error, setError] = useState('')
   const [editando, setEditando] = useState(false)
   const [vista, setVista] = useState(null)
+  const [calificando, setCalificando] = useState(null) // orden de compra que se va a calificar
+  const aviso = useLocation().state?.aviso
 
   const cargar = useCallback(async () => {
     const { data: c, error } = await supabase.from('conta_terceros').select('*').eq('id', id).maybeSingle()
     if (error || !c) { setError(error ? mensajeError(error) : 'Este contacto no existe o no tienes permiso para verlo.'); return }
     const [prov, emp, rem, cot, car, pp] = await Promise.all([
-      supabase.from('proveedores').select('id').eq('contacto_id', id),
+      supabase.from('proveedores').select('id, nombre').eq('contacto_id', id),
       supabase.from('empleados').select('id, cargo, area, estado, fecha_ingreso, fecha_retiro').eq('contacto_id', id).maybeSingle(),
       supabase.from('ventas_remisiones').select('id, numero, fecha, total, estado, odoo_nombre').eq('tercero_id', id).order('fecha', { ascending: false }).limit(8),
       supabase.from('ventas_cotizaciones').select('id', { count: 'exact', head: true }).eq('tercero_id', id),
@@ -141,10 +167,11 @@ export function Contacto() {
     let ordenes = [], evs = []
     if (provIds.length) {
       const [oc, ev] = await Promise.all([
-        supabase.from('ordenes_compra').select('id, numero, fecha, anulada').in('proveedor_id', provIds).order('fecha', { ascending: false }).limit(8),
+        supabase.from('ordenes_compra').select('id, numero, fecha, anulada, proveedor_id, pedido_id, pedidos(id, numero, estado, fecha_estimada_llegada, fecha_recibido)').in('proveedor_id', provIds).order('fecha', { ascending: false }).limit(10),
         supabase.from('proveedor_evaluaciones').select('orden_compra_id, calidad, cumplimiento, precio, hubo_problema, problema, created_at').in('proveedor_id', provIds).order('created_at', { ascending: false }),
       ])
-      ordenes = oc.data || []; evs = ev.data || []
+      const nombreDe = Object.fromEntries((prov.data || []).map(p => [p.id, p.nombre]))
+      ordenes = (oc.data || []).map(o => ({ ...o, proveedores: { nombre: nombreDe[o.proveedor_id] } })); evs = ev.data || []
     }
     const hoyIso = new Date().toLocaleDateString('en-CA', { timeZone: 'America/Bogota' })
     setD({ c, empleado: emp.data, remisiones: rem.data || [], cotizaciones: cot.count || 0, ordenes, evs,
@@ -157,7 +184,8 @@ export function Contacto() {
   if (error) return <div className="space-y-4"><Volver /><Aviso mensaje={error} /></div>
   if (!d) return <Cargando />
   const { c } = d
-  const rs = roles(c)
+  // Pestañas «Como …» solo de las áreas de la persona (Logística no ve lo de Ventas y al revés)
+  const rs = roles(c).filter(r => todo || (r === 'es_empleado' ? veEmpleados : marca[r]))
   const v = vista && rs.includes(vista) ? vista : rs[0]
   const cal = promedio(d.evs)
   const prom = k => d.evs.length ? d.evs.reduce((s, e) => s + Number(e[k]), 0) / d.evs.length : 0
@@ -168,6 +196,7 @@ export function Contacto() {
     <div className="space-y-4 pb-4">
       <Volver />
       <Franja sobre={`Contacto · ${doc(c) || 'sin documento'}`} numero={c.nombre} estado={<span className="text-xs text-white/80">{rs.map(r => ROL[r]).join(' · ') || 'Sin marcar'}{!c.activo && ' · inactivo'}</span>} />
+      {aviso && <p className={`${tarjeta} px-4 py-3 text-sm text-feisen-texto bg-feisen-azul-suave`}>{aviso}</p>}
       {!c.numero_documento && <p className={`${tarjeta} !border-amber-300 px-4 py-3 text-sm text-amber-800`}>Faltan datos: este contacto no tiene NIT ni cédula. {edita ? 'Escríbelo con «Editar datos» para poder facturarle o pagarle.' : 'Pídele a quien maneja Contactos que lo complete.'}</p>}
       <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_280px] lg:items-start">
         <div className="space-y-4 min-w-0">
@@ -200,9 +229,13 @@ export function Contacto() {
               {d.ordenes.length ? d.ordenes.map(o => { const e = evDe[o.id]; return <Fila key={o.id}>
                 <span className="text-feisen-azul tabular-nums">{/^\d+$/.test(String(o.numero)) ? `OC-${String(o.numero).padStart(4, '0')}` : o.numero}</span><span className="text-feisen-texto-2">{fechaBreve(o.fecha)}</span>
                 <span />
-                <span className="text-right text-feisen-texto-2 tabular-nums">{o.anulada ? 'Anulada' : e ? `★ ${decimal((Number(e.calidad) + Number(e.cumplimiento) + Number(e.precio)) / 3)}` : 'Sin calificar'}</span></Fila> })
+                <span className="text-right text-feisen-texto-2 tabular-nums">{o.anulada ? 'Anulada' : e ? `★ ${decimal((Number(e.calidad) + Number(e.cumplimiento) + Number(e.precio)) / 3)}`
+                  : califica ? <button type="button" onClick={() => setCalificando(o)} className="min-h-[44px] sm:min-h-0 text-feisen-azul hover:underline underline-offset-4">Calificar</button> : 'Sin calificar'}</span></Fila> })
                 : <p className="text-sm text-feisen-texto-2">Todavía no tiene órdenes de compra en el ERP.</p>}
             </Tarjeta>
+            {calificando && <ModalEvaluarProveedor
+              pedido={{ id: calificando.pedido_id || null, numero: calificando.pedidos?.numero || calificando.numero, fecha_estimada_llegada: calificando.pedidos?.fecha_estimada_llegada, fecha_recibido: calificando.pedidos?.fecha_recibido }}
+              ordenes={[calificando]} onCerrar={() => setCalificando(null)} onGuardado={() => { setCalificando(null); cargar() }} />}
             {problemas.length > 0 && <Tarjeta titulo="Problemas anotados">
               <div className="space-y-3">{problemas.slice(0, 5).map((e, i) => <p key={i} className="text-[13px] border-l border-feisen-rojo pl-3"><span className="text-feisen-texto-2">{fechaBreve(e.created_at.slice(0, 10))} ·</span> {e.problema}</p>)}</div>
             </Tarjeta>}
@@ -268,7 +301,7 @@ export function NuevoContacto() {
     <div className="space-y-4 max-w-2xl">
       <Volver />
       <h1 className="text-xl font-normal tracking-tight text-feisen-texto">Nuevo contacto</h1>
-      {edita ? <section className={`${tarjeta} p-4 sm:p-6`}><FormContacto onGuardado={c => navigate(`/contactos/${c.id}`, { replace: true })} onCancelar={() => navigate('/contactos')} /></section>
+      {edita ? <section className={`${tarjeta} p-4 sm:p-6`}><FormContacto onGuardado={c => navigate(`/contactos/${c.id}`, { replace: true, state: c.ya_existia ? { aviso: `Ese documento ya estaba en Contactos como ${c.nombre}: no se creó otro, se le agregó la marca.` } : null })} onCancelar={() => navigate('/contactos')} /></section>
         : <Aviso mensaje="No tienes permiso para crear contactos." />}
     </div>
   )
@@ -276,7 +309,9 @@ export function NuevoContacto() {
 
 // Formulario: el NIT o la cédula es obligatorio (decisión del 19-dic). Empleado no se marca aquí: lo crea RRHH.
 export function FormContacto({ contacto, onGuardado, onCancelar }) {
-  const base = contacto || { tipo_documento: 'NIT', activo: true }
+  const { marca, todo } = usePermisoContactos()
+  // Nuevo: si la persona es de una sola área, ya viene marcado (Ventas → cliente, Logística → proveedor)
+  const base = contacto || { tipo_documento: 'NIT', activo: true, es_cliente: marca.es_cliente && !marca.es_proveedor, es_proveedor: marca.es_proveedor && !marca.es_cliente }
   const [f, setF] = useState({
     tipo_documento: base.tipo_documento || 'NIT', numero_documento: base.numero_documento || '', dv: base.dv || '', nombre: base.nombre || '',
     es_cliente: !!base.es_cliente, es_proveedor: !!base.es_proveedor, direccion: base.direccion || '', ciudad: base.ciudad || '',
@@ -293,19 +328,24 @@ export function FormContacto({ contacto, onGuardado, onCancelar }) {
     if (!numero) { setError('Escribe el NIT o la cédula. Sin documento no se le puede facturar ni pagar.'); return }
     if (!contacto && !f.es_cliente && !f.es_proveedor) { setError('Marca si es cliente, proveedor o los dos.'); return }
     setGuardando(true); setError(''); setRepetido(null)
-    const { data: otros } = await supabase.from('conta_terceros').select('id, nombre').eq('numero_documento', numero).neq('id', contacto?.id || '00000000-0000-0000-0000-000000000000').limit(1)
-    if (otros?.length) { setGuardando(false); setRepetido(otros[0]); return }
-    const fila = {
-      ...f, nombre: f.nombre.trim().toUpperCase(), numero_documento: numero, dv: f.tipo_documento === 'NIT' ? (f.dv.trim() || null) : null,
-      direccion: f.direccion.trim() || null, ciudad: f.ciudad.trim() || null, telefono: f.telefono.trim() || null,
-      email: f.email.trim() || null, contacto: f.contacto.trim() || null,
+    const dv = f.tipo_documento === 'NIT' ? (f.dv.trim() || null) : null
+    const datos = { direccion: f.direccion.trim() || null, ciudad: f.ciudad.trim() || null, telefono: f.telefono.trim() || null, email: f.email.trim() || null, contacto: f.contacto.trim() || null }
+    if (!contacto) {
+      // En la base: si el documento ya existe (aunque sea de otra área), le pone la marca y lo devuelve; no lo repite
+      const { data, error } = await supabase.rpc('contacto_crear', { p_tipo: f.tipo_documento, p_numero: numero, p_dv: dv, p_nombre: f.nombre, p_cliente: f.es_cliente, p_proveedor: f.es_proveedor, p_datos: datos })
+      setGuardando(false)
+      if (error) { setError(mensajeError(error)); return }
+      onGuardado(data[0])
+      return
     }
-    const r = contacto
-      ? await supabase.from('conta_terceros').update(fila).eq('id', contacto.id).select().single()
-      : await supabase.from('conta_terceros').insert(fila).select().single()
+    const { data: otros } = await supabase.from('conta_terceros').select('id, nombre').eq('numero_documento', numero).neq('id', contacto.id).limit(1)
+    if (otros?.length) { setGuardando(false); setRepetido(otros[0]); return }
+    const fila = { tipo_documento: f.tipo_documento, nombre: f.nombre.trim().toUpperCase(), numero_documento: numero, dv, activo: f.activo, ...datos }
+    for (const k of ['es_cliente', 'es_proveedor']) if ((todo || marca[k]) && f[k] !== !!contacto[k]) fila[k] = f[k] // cada área, solo su marca
+    const r = await supabase.from('conta_terceros').update(fila).eq('id', contacto.id)
     setGuardando(false)
     if (r.error) { setError(mensajeError(r.error)); return }
-    onGuardado(r.data)
+    onGuardado({ ...contacto, ...fila })
   }
 
   const input = (k, props = {}) => <input className={campo} value={f[k]} onChange={e => cambiar(k, e.target.value)} {...props} />
@@ -320,8 +360,9 @@ export function FormContacto({ contacto, onGuardado, onCancelar }) {
           <input className={campo} inputMode="numeric" maxLength={1} value={f.dv} disabled={f.tipo_documento !== 'NIT'} onChange={e => cambiar('dv', e.target.value.replace(/\D/g, ''))} /></label>
       </div>
       <div className="flex flex-wrap gap-x-5 gap-y-1">
-        {[['es_cliente', 'Cliente'], ['es_proveedor', 'Proveedor']].map(([k, n]) => <label key={k} className="flex items-center gap-2 min-h-[44px] sm:min-h-0 sm:py-1 text-sm text-feisen-texto">
-          <input type="checkbox" className="w-4 h-4 accent-feisen-azul" checked={f[k]} onChange={e => cambiar(k, e.target.checked)} /> {n}</label>)}
+        {[['es_cliente', 'Cliente', 'Ventas'], ['es_proveedor', 'Proveedor', 'Logística']].map(([k, n, area]) => <label key={k} title={todo || marca[k] ? undefined : `Esta marca la pone ${area} o Contabilidad`}
+          className={`flex items-center gap-2 min-h-[44px] sm:min-h-0 sm:py-1 text-sm ${todo || marca[k] ? 'text-feisen-texto' : 'text-feisen-texto-2'}`}>
+          <input type="checkbox" className="w-4 h-4 accent-feisen-azul" checked={f[k]} disabled={!(todo || marca[k])} onChange={e => cambiar(k, e.target.checked)} /> {n}</label>)}
         {contacto?.es_empleado && <span className="flex items-center gap-2 text-sm text-feisen-texto-2"><input type="checkbox" className="w-4 h-4" checked readOnly disabled /> Empleado (lo maneja RRHH)</span>}
       </div>
       <div className="grid sm:grid-cols-2 gap-3">

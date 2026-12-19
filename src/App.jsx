@@ -41,7 +41,6 @@ import ListaOrdenesOF       from './components/of/ListaOrdenes'
 import ResumenPlaneacionOF  from './components/of/ResumenPlaneacion'
 import CalendarioOF         from './components/of/Calendario'
 import ProductosOF          from './components/of/ProductosOF'
-import ClientesOF           from './components/of/ClientesOF'
 import ConsecutivosEquipos from './components/of/consecutivos/Consecutivos'
 import CosteoFichas         from './components/costeo/CosteoFichas'
 import CosteoFicha          from './components/costeo/CosteoFicha'
@@ -53,7 +52,6 @@ import BasesCosteo          from './components/costeo/pasos/BasesCosteo'
 import TableroMaquina       from './components/costeo/inicio/TableroMaquina'
 import DiagramaMaquina      from './components/costeo/inicio/DiagramaMaquina'
 import OrdenesCompra            from './components/compras/OrdenesCompra'
-import Proveedores               from './components/compras/Proveedores'
 import ListaEmpleados           from './components/rrhh/ListaEmpleados'
 import FichaEmpleado            from './components/rrhh/FichaEmpleado'
 import Organigrama              from './components/rrhh/Organigrama'
@@ -79,7 +77,6 @@ import Impuestos                from './components/finanzas/Impuestos'
 import ComprobantesConta        from './components/contabilidad/Comprobantes'
 import ComprobanteConta         from './components/contabilidad/Comprobante'
 import PlanCuentas              from './components/contabilidad/PlanCuentas'
-import TercerosConta            from './components/contabilidad/Terceros'
 import AuxiliarConta            from './components/contabilidad/Auxiliar'
 import { BalanceGeneral, EstadoResultados } from './components/contabilidad/Informes'
 import BalancePrueba            from './components/contabilidad/BalancePrueba'
@@ -154,7 +151,7 @@ function AppRoutes() {
     '/productos': <GestionProductos />, '/movimientos/nuevo': registrarMov, '/movimientos': <Historial />, '/motores': <MotoresSerial />,
     '/transferencias': <TransferenciasPendientes />, '/mecanizados/paquetes': <GestionPaquetes />,
     '/reportes': <HubReportes />, '/reportes/corte': <CorteInventario />, '/reportes/inventario-fisico': <InventarioFisico />, '/reportes/kardex': <InformeKardex />,
-    '/pedidos': <ListaPedidos />, '/ordenes-compra': <OrdenesCompra />, '/proveedores': <Proveedores />,
+    '/pedidos': <ListaPedidos />, '/ordenes-compra': <OrdenesCompra />, '/proveedores': <Navigate to="/contactos?ver=proveedores" replace />,
     '/fundidas': <ListaFundidas />, '/fundidas/nueva': <RegistrarFundida />, '/moldeo': <ListaOrdenesMoldeo />, '/moldeo/nueva': <CrearOrdenMoldeo />,
     // El BOM de Fundición vive en Paquetes › Fundición desde el 09/12/2026 (un solo lugar)
     '/moldeo/catalogo': <Navigate to="/mecanizados/paquetes?bodega=fundicion" replace />, '/recogida': <RecogidaFundida />, '/coquillada': <Coquillada />, '/nomina/fundicion': <InformeNomina />, '/analitica/fundicion': <AnaliticaFundicion />,
@@ -163,7 +160,7 @@ function AppRoutes() {
     '/mecanizados/registro': <RegistroMecanizado />, '/ensamble': <PlanillasProduccion />, '/ensamble/seriales': <SerialesMaquina />,
     '/calidad': <NoConformidades />, '/mantenimiento': <Mantenimiento />,
     '/of/nueva': <NuevaOrdenOFConClave />, '/of/ordenes': <ListaOrdenesOF />, '/of/resumen': <ResumenPlaneacionOF />, '/of/calendario': <CalendarioOF />,
-    '/of/productos': <ProductosOF />, '/of/clientes': <ClientesOF />, '/of/consecutivos': <ConsecutivosEquipos />,
+    '/of/productos': <ProductosOF />, '/of/clientes': <Navigate to="/contactos?ver=clientes" replace />, '/of/consecutivos': <ConsecutivosEquipos />,
     '/costeo': <CosteoFichas />, '/costeo/fichas/:id': <CosteoFicha />, '/costeo/etapas': <EtapasMaestro />, '/costeo/cif': <CifMaestro />, '/costeo/equipos': <EquiposMaestro />, '/costeo/bases': <BasesCosteo />, '/costeo/pasos/:paso': <CosteoPasos />, '/costeo/maquina/:id': <TableroMaquina />, '/costeo/diagrama/:id': <DiagramaMaquina />,
     '/rrhh/empleados': <ListaEmpleados />, '/rrhh/empleados/:id': <FichaEmpleado />, '/rrhh/organigrama': <Organigrama />, '/rrhh/organigrama/:id': <FichaCargo />,
     '/rrhh/novedades': <Novedades />, '/rrhh/calendario': <Calendario />, '/rrhh/nomina': <Nomina />, '/rrhh/nomina/tarifas': <TarifasDestajo />,
@@ -171,7 +168,7 @@ function AppRoutes() {
     '/rrhh/desempeno': <Desempeno />, '/rrhh/desempeno/plan-jefes': <PlanJefes />, '/rrhh/desempeno/:cicloId': <CicloDesempeno />, '/rrhh/desempeno/:cicloId/:evalId': <EvaluacionPersona />, '/rrhh/dotacion': <EntregasDotacion />,
     '/finanzas/posicion': <PosicionFinanzas />, '/finanzas/flujo': <FlujoCaja />, '/finanzas/eeff': <Eeff />, '/finanzas/impuestos': <Impuestos />,
     '/contabilidad/comprobantes': <ComprobantesConta />, '/contabilidad/comprobantes/:id': <ComprobanteConta />, '/contabilidad/plan': <PlanCuentas />,
-    '/contabilidad/terceros': <TercerosConta />, '/contabilidad/auxiliar': <AuxiliarConta />, '/contabilidad/balance': <BalancePrueba />, '/contabilidad/balance-general': <BalanceGeneral />, '/contabilidad/resultados': <EstadoResultados />, '/contabilidad/cierre': <CierreMes />, '/contabilidad/odoo': <TraerOdoo />,
+    '/contabilidad/terceros': <Navigate to="/contactos" replace />, '/contabilidad/auxiliar': <AuxiliarConta />, '/contabilidad/balance': <BalancePrueba />, '/contabilidad/balance-general': <BalanceGeneral />, '/contabilidad/resultados': <EstadoResultados />, '/contabilidad/cierre': <CierreMes />, '/contabilidad/odoo': <TraerOdoo />,
     '/contabilidad/recibos': <RecibosCaja />, '/contabilidad/recibos/nuevo': <NuevoRecibo />, '/contabilidad/recibos/:id': <Recibo />, '/contabilidad/cartera': <CarteraClientes />,
     '/contabilidad/compras': <ComprasConta />, '/contabilidad/compras/nueva': <NuevaCompra />, '/contabilidad/compras/:id': <Compra />, '/contabilidad/pagos': <PagosProveedores />, '/contabilidad/pagos/nuevo': <NuevoPago />, '/contabilidad/pagos/:id': <Pago />, '/contabilidad/por-pagar': <PorPagar />, '/contabilidad/cuentas/:id': <EstadoCuenta />,
     '/ventas/cotizaciones': <Cotizaciones />, '/ventas/cotizaciones/:id': <Cotizacion />, '/contabilidad/remisiones': <Remisiones />, '/contabilidad/remisiones/nueva': <NuevaRemision />, '/contabilidad/remisiones/:id': <Remision />, '/ventas/precios': <ListaPrecios />,

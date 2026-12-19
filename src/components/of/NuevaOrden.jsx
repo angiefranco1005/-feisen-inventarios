@@ -218,20 +218,11 @@ export default function NuevaOrden() {
       // Si ese NIT ya existe (p. ej. era proveedor o el cliente estaba con otro nombre), se usa ese contacto.
       let clienteTrim = cliente.trim()
       if (clienteNuevo) {
-        const ya = await supabase.from('conta_terceros').select('id, es_cliente').eq('numero_documento', docNuevo).limit(1)
-        if (ya.error) throw ya.error
-        let contactoId = ya.data?.[0]?.id
-        if (contactoId && !ya.data[0].es_cliente) {
-          const u = await supabase.from('conta_terceros').update({ es_cliente: true }).eq('id', contactoId)
-          if (u.error) throw u.error
-        } else if (!contactoId) {
-          const n = await supabase.from('conta_terceros').insert({
-            nombre: clienteTrim, es_cliente: true, numero_documento: docNuevo, dv: dvNuevo || null,
-            tipo_documento: dvNuevo || /^[89]\d{8}$/.test(docNuevo) ? 'NIT' : 'CC',
-          }).select('id').single()
-          if (n.error) throw n.error
-          contactoId = n.data.id
-        }
+        const { data: creado, error: errC } = await supabase.rpc('contacto_crear', {
+          p_tipo: dvNuevo || /^[89]\d{8}$/.test(docNuevo) ? 'NIT' : 'CC', p_numero: docNuevo, p_dv: dvNuevo || null, p_nombre: clienteTrim, p_cliente: true,
+        })
+        if (errC) throw errC
+        const contactoId = creado[0].id
         const oc = await supabase.from('of_clientes').select('nombre').eq('contacto_id', contactoId).limit(1)
         if (oc.data?.[0]?.nombre) clienteTrim = oc.data[0].nombre
       }
