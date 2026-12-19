@@ -105,7 +105,7 @@ export default function AlistarDespachos() {
 
   return (
     <div className="max-w-4xl mx-auto pb-24">
-      <div className="flex items-center min-h-[36px]"><p className="text-xs text-gray-400">Órdenes de fabricación</p></div>
+      <div className="flex items-center min-h-[36px]"><p className="text-xs text-gray-400">Producción</p></div>
       <div className="bg-white border border-feisen-borde rounded-xl overflow-hidden">
         <div className="px-4 sm:px-6 pt-5 pb-4">
           <h1 className="text-xl font-normal tracking-tight text-feisen-texto">Alistar despachos</h1>

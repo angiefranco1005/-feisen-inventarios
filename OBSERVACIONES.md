@@ -3818,7 +3818,7 @@ Migración `supabase/migraciones/2026-12-19_contactos_paso3_por_area.sql`.
 
 ## 2026-12-19 — OF › Alistar despachos (agenda de la semana para los jefes de área)
 - Angie escogió el modelo C de tres bosquejos. Ruta `/of/alistar` (módulo `of`, cualquier nivel), `of/AlistarDespachos.jsx`.
-- En el menú y en la barra del celular va justo debajo de "Órdenes de fabricación" para quien no es admin ni comercial. En la barra de William salen Movimiento y Pedidos, que siguen en el menú ☰. Admin la ve en Ventas.
+- En el menú y en la barra del celular va justo debajo de "Órdenes de fabricación" para quien no es admin ni comercial. En la barra de William salen Movimiento y Pedidos, que siguen en el menú ☰. Admin la ve en Producción y Ensamble (19/12, Angie: «debe salir en el módulo de producción, no en ventas»); la ruta sigue siendo /of/alistar y el permiso, el del módulo `of`.
 - Por qué: desde el 4/11, en 106 de 431 productos despachados el "fabricado" se registró el mismo día del despacho. Al 19/12 había 52 líneas sin fabricar, 27 ya vencidas.
 - Qué muestra:
   - lo atrasado (fecha de entrega vencida y falta fabricar);
