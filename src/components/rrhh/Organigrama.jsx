@@ -34,7 +34,7 @@ export default function Organigrama() {
     setCargando(true)
     const [{ data: cs, error }, { data: ps }] = await Promise.all([
       supabase.from('cargos').select('id, nombre, area, subarea, cargo_padre_id, plazas, orden').order('nombre'),
-      supabase.from('empleados').select('id, nombres, apellidos, cargo_id, foto_path, estado').neq('estado', 'retirado').order('nombres'),
+      supabase.from('empleados').select('id, nombres, apellidos, cargo_id, jefe_id, foto_path, estado').neq('estado', 'retirado').order('nombres'),
     ])
     if (error) setMsg({ tipo: 'error', texto: error.message })
     setCargos(cs || [])
@@ -43,7 +43,31 @@ export default function Organigrama() {
     setCargando(false)
   }
 
-  const hijos = useMemo(() => hijosPorPadre(cargos), [cargos])
+  // Árbol y lista: la persona cuelga del jefe que tiene en su ficha. Si ese jefe ocupa un cargo
+  // distinto al cargo «padre» de su puesto (p. ej. armadores que reportan al coordinador logístico y no
+  // al jefe de planta), el puesto se repite bajo el cargo del jefe solo con esas personas (pedido de Angie 2026-12-21).
+  const arbol = useMemo(() => {
+    const porId = new Map(cargos.map(c => [c.id, c]))
+    const cargoDe = new Map(personas.map(p => [p.id, p.cargo_id]))
+    const porNodo = new Map(), extra = new Map(), movidos = new Map()
+    for (const p of personas) {
+      const c = porId.get(p.cargo_id)
+      if (!c) continue
+      const cj = p.jefe_id ? cargoDe.get(p.jefe_id) : null
+      let nodo = c.id
+      if (cj && porId.has(cj) && cj !== c.id && cj !== c.cargo_padre_id) {
+        nodo = `${c.id}@${cj}`
+        if (!extra.has(nodo)) extra.set(nodo, { ...c, id: nodo, cargoId: c.id, cargo_padre_id: cj, plazas: 0, derivado: true })
+        extra.get(nodo).plazas++
+        movidos.set(c.id, (movidos.get(c.id) || 0) + 1)
+      }
+      if (!porNodo.has(nodo)) porNodo.set(nodo, [])
+      porNodo.get(nodo).push(p)
+    }
+    const nodos = cargos.map(c => (movidos.has(c.id) ? { ...c, plazas: Math.max(0, (c.plazas || 0) - movidos.get(c.id)) } : c))
+    return { hijos: hijosPorPadre([...nodos, ...extra.values()]), porNodo }
+  }, [cargos, personas])
+  const hijos = arbol.hijos
   const porCargo = useMemo(() => {
     const m = new Map()
     for (const p of personas) if (p.cargo_id) { if (!m.has(p.cargo_id)) m.set(p.cargo_id, []); m.get(p.cargo_id).push(p) }
@@ -111,11 +135,11 @@ export default function Organigrama() {
 
   // Tarjeta de un cargo dentro del árbol
   function Tarjeta({ c }) {
-    const ocupantes = porCargo.get(c.id) || []
+    const ocupantes = arbol.porNodo.get(c.id) || []
     const libres = Math.max(0, (c.plazas || 0) - ocupantes.length)
     return (
       <div className="group relative">
-        <button onClick={() => navigate(`/rrhh/organigrama/${c.id}`)}
+        <button onClick={() => navigate(`/rrhh/organigrama/${c.cargoId || c.id}`)}
           className={`${E.tarjeta} w-52 px-3.5 py-3 text-left hover:border-feisen-azul/40 hover:shadow-sm transition`}>
           <p className="text-sm font-medium text-feisen-texto leading-snug">{c.nombre}</p>
           {c.area && <p className="text-xs text-feisen-gris-medio mt-0.5">{c.area}{c.subarea && ` › ${c.subarea}`}</p>}
@@ -131,10 +155,10 @@ export default function Organigrama() {
           </div>
           {ocupantes.length === 1 && <p className="text-xs text-feisen-texto-2 truncate mt-1.5">{nombreCompleto(ocupantes[0])}</p>}
         </button>
-        <button onClick={() => abrirNuevo(c.id)} title="Agregar cargo que le reporta"
+        {!c.derivado && <button onClick={() => abrirNuevo(c.id)} title="Agregar cargo que le reporta"
           className="absolute -bottom-3 left-1/2 -translate-x-1/2 w-6 h-6 rounded-full bg-white border border-feisen-borde text-feisen-texto-2 hover:text-feisen-azul hover:border-feisen-azul flex items-center justify-center opacity-0 group-hover:opacity-100 focus:opacity-100 transition-opacity z-10">
           <Plus size={13} strokeWidth={2} />
-        </button>
+        </button>}
       </div>
     )
   }
@@ -176,11 +200,11 @@ export default function Organigrama() {
 
   // Vista de lista: mismo árbol con sangría (cómoda en celular)
   function FilaLista({ c, nivel }) {
-    const ocupantes = porCargo.get(c.id) || []
+    const ocupantes = arbol.porNodo.get(c.id) || []
     const libres = Math.max(0, (c.plazas || 0) - ocupantes.length)
     return (
       <>
-        <button onClick={() => navigate(`/rrhh/organigrama/${c.id}`)}
+        <button onClick={() => navigate(`/rrhh/organigrama/${c.cargoId || c.id}`)}
           className="w-full flex items-center gap-3 py-2.5 pr-4 hover:bg-feisen-fondo text-left"
           style={{ paddingLeft: 16 + nivel * 22 }}>
           {nivel > 0 && <span className="w-2.5 h-px bg-feisen-borde flex-shrink-0 -ml-1" />}

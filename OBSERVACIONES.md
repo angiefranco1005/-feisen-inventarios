@@ -3867,3 +3867,9 @@ Migración `supabase/migraciones/2026-12-19_contactos_paso3_por_area.sql`.
 - Pedido de Angie: el ítem del menú "Resumen" (resumen de planeación por producto) ahora es una forma más de ver las órdenes, junto a "Tarjetas" y "Por estado" (Ventas › Órdenes).
 - `ListaOrdenes.jsx`: vista `'resumen'` muestra `<ResumenPlaneacion embebido />` (sin su título; conserva sus filtros y su botón Refrescar). Comercial/Admin ven Tarjetas · Por estado · Resumen; jefes de área y despachos, que también usaban el Resumen, ven Lista · Resumen. Se recuerda en `feisen-of-vista`; `?vista=resumen` la abre directo.
 - La ruta vieja `/of/resumen` redirige a `/of/ordenes?vista=resumen` (enlaces guardados siguen sirviendo). Se quitó el ítem del menú lateral.
+
+## 2026-12-21 · RRHH › Organigrama: el árbol sigue al jefe de la ficha
+- Reporte de Angie: José Deybi Neuto tiene como jefe a Efraín en su ficha, pero en el organigrama salía bajo el Jefe de planta. Causa: el árbol se armaba solo con los cargos (`cargos.cargo_padre_id`: Armador → Jefe de planta) y no leía `empleados.jefe_id`.
+- Ahora, en las vistas Árbol y Lista, si el jefe de la ficha ocupa un cargo distinto al cargo «padre» del puesto, el puesto se repite bajo el cargo de ese jefe solo con esas personas (p. ej. «Armador» bajo Coordinador logístico con José Deybi y Alexander; «Armador» bajo Jefe de planta con Eudoro). Las vacantes no cambian.
+- Quien no tiene jefe en la ficha sigue colgando de su cargo como antes. La vista Áreas no cambia (agrupa por el área del cargo).
+- La ficha del cargo («Reporta a») sigue siendo la estructura de puestos; el jefe de cada persona se cambia en su ficha.
