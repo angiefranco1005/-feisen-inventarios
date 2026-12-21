@@ -78,7 +78,7 @@ export const ESTADOS_CIVILES = ['Soltero(a)', 'Casado(a)', 'Unión libre', 'Sepa
 export const GRUPOS_SANGUINEOS = ['O+', 'O-', 'A+', 'A-', 'B+', 'B-', 'AB+', 'AB-']
 export const NIVELES_EDUCATIVOS = ['Primaria', 'Bachiller', 'Técnico', 'Tecnólogo', 'Profesional', 'Especialización', 'Maestría']
 export const TIPOS_CUENTA = ['Ahorros', 'Corriente', 'Nequi / Daviplata']
-export const PERIODICIDADES = ['Mensual', 'Trimestral', 'Semestral', 'Anual']
+export const PERIODICIDADES = ['Mensual', 'Bimestral', 'Trimestral', 'Semestral', 'Anual']
 export const PARENTESCOS  = ['Padre', 'Madre', 'Cónyuge / Pareja', 'Hijo(a)', 'Hermano(a)', 'Otro']
 
 // Checklist de documentos de ingreso que pide RRHH a cada colaborador

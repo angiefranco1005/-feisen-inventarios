@@ -3873,3 +3873,6 @@ Migración `supabase/migraciones/2026-12-19_contactos_paso3_por_area.sql`.
 - Ahora, en las vistas Árbol y Lista, si el jefe de la ficha ocupa un cargo distinto al cargo «padre» del puesto, el puesto se repite bajo el cargo de ese jefe solo con esas personas (p. ej. «Armador» bajo Coordinador logístico con José Deybi y Alexander; «Armador» bajo Jefe de planta con Eudoro). Las vacantes no cambian.
 - Quien no tiene jefe en la ficha sigue colgando de su cargo como antes. La vista Áreas no cambia (agrupa por el área del cargo).
 - La ficha del cargo («Reporta a») sigue siendo la estructura de puestos; el jefe de cada persona se cambia en su ficha.
+
+## 2026-12-21 · RRHH › Periodicidad de evaluación «Bimestral»
+- Nueva opción en la ficha del cargo (`PERIODICIDADES`) y en el cálculo del recordatorio del calendario (`MESES_PERIODICIDAD`: 2 meses). La columna `cargos.evaluacion_periodicidad` es texto sin restricción: no hizo falta migración.

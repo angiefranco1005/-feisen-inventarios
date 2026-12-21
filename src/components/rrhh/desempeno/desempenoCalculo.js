@@ -216,7 +216,7 @@ export const notaDePorcentaje = (pct) => (pct === null || pct === undefined || p
 // Cada cargo tiene su periodicidad (cargos.evaluacion_periodicidad). La próxima evaluación de una
 // persona es su última evaluación completa + la periodicidad; si sacó menos de 3,5 (en escala de 1 a 5)
 // queda en periodo de prueba y se vuelve a evaluar al mes siguiente. Sin evaluaciones: ingreso + periodicidad.
-export const MESES_PERIODICIDAD = { Mensual: 1, Trimestral: 3, Semestral: 6, Anual: 12 }
+export const MESES_PERIODICIDAD = { Mensual: 1, Bimestral: 2, Trimestral: 3, Semestral: 6, Anual: 12 }
 export const NOTA_PERIODO_PRUEBA = 3.5
 
 export function sumarMeses(fechaISO, meses) {
