@@ -18,6 +18,7 @@ import { Franja, Tarjeta, Persona, tarjeta, botonAnchoSecundario } from '../cont
 import { botonFino, fechaBreve } from '../contabilidad/ListaFina'
 import { Cargando, Error as Aviso, botonPrincipal, botonSecundario, campo, etiqueta, mensajeError, pesos } from '../contabilidad/comun'
 import { numeroRM } from '../ventas/comun'
+import DocumentosContacto from './DocumentosContacto'
 
 const ROL = { es_cliente: 'Cliente', es_proveedor: 'Proveedor', es_empleado: 'Empleado' }
 const TIPOS_DOC = [['NIT', 'NIT'], ['CC', 'Cédula'], ['CE', 'Cédula de extranjería'], ['PPT', 'PPT'], ['PAS', 'Pasaporte'], ['TI', 'Tarjeta de identidad'], ['OTRO', 'Otro']]
@@ -213,6 +214,8 @@ export function Contacto() {
               </dl>
             </Tarjeta>
           )}
+
+          {(rs.includes('es_cliente') || rs.includes('es_proveedor')) && <DocumentosContacto key={c.id} contactoId={c.id} edita={edita} />}
 
           {rs.length > 1 && <div role="group" aria-label="Ver como" className="flex gap-6 border-b border-feisen-borde-suave">
             {rs.map(r => <button key={r} type="button" aria-pressed={v === r} onClick={() => setVista(r)}

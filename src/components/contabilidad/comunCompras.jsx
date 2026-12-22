@@ -50,7 +50,7 @@ export const problemaSoporte = f => !f ? '' : !TIPOS_SOPORTE.split(',').includes
   : f.type === 'application/pdf' && f.size > MAXIMO ? 'El PDF pesa más de 10 MB.' : ''
 
 // Las fotos del celular pesan varios MB: se bajan a 1.800 px, que se siguen leyendo bien
-async function reducir(f) {
+export async function reducir(f) {
   if (!f.type.startsWith('image/')) return f
   try {
     const bmp = await createImageBitmap(f)
