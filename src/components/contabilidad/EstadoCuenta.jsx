@@ -9,8 +9,8 @@ import { accionFina } from './DetalleFino'
 // Todo lo de un tercero como cliente (1305) y como proveedor (2205), en una ventana aparte. Dos vistas:
 // «Estado de cuenta» (documentos y saldo, lo que se le puede enviar) y «Apuntes contables» (débito y crédito por cuenta).
 // Saldo positivo: nos debe. Negativo: le debemos.
-const RUTA = { remision: 'remisiones', recibo: 'recibos', compra: 'compras', egreso: 'pagos' }
-const NOMBRE = { remision: 'Remisión', recibo: 'Pago recibido', compra: 'Compra', egreso: 'Pago hecho' }
+const RUTA = { remision: 'remisiones', recibo: 'recibos', compra: 'compras', egreso: 'pagos', cruce: 'cruces' }
+const NOMBRE = { remision: 'Remisión', recibo: 'Pago recibido', compra: 'Compra', egreso: 'Pago hecho', cruce: 'Cruce de cuentas' }
 const redondo = n => Math.round(n * 100) / 100
 const Valor = ({ v }) => <span className={v < 0 ? 'text-feisen-rojo' : ''}>{pesos(v)}</span>
 const deQuien = s => s > 0 ? `nos debe ${pesos(s)}` : s < 0 ? `le debemos ${pesos(-s)}` : 'a paz y salvo'

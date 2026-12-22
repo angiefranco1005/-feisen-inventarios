@@ -1,4 +1,4 @@
-// A qué documentos se aplica un pago. Lo usan el recibo de caja (remisiones) y el pago a proveedor (compras).
+// A qué documentos se aplica un pago. Lo usan el recibo de caja (remisiones), el pago a proveedor (compras) y el cruce de cuentas (los dos).
 import { accionFina, rotulo } from './DetalleFino'
 import { Tarjeta } from './FormatoDocumento'
 import { campo, fechaCorta, formatoEntrada, hoy, leerPesos, pesos } from './comun'
@@ -41,7 +41,7 @@ const casilla = 'w-[18px] h-[18px] shrink-0 accent-feisen-azul cursor-pointer'
 const COLUMNAS = 'sm:grid-cols-[28px_minmax(0,1fr)_90px_115px_140px]'
 // onCambiar(aplicado, aMano): aMano avisa que se marcó o se escribió en la lista (no «Repartir solo»), para que el valor recibido pueda seguirla.
 // tope: hasta cuánto alcanza el dinero (null: el valor sigue a lo que se marque).
-export default function Reparto({ titulo, numero, pendientes, aplicado, onCambiar, valor, tope = null, cargando, vacio }) {
+export default function Reparto({ titulo, numero, pendientes, aplicado, onCambiar, valor, tope = null, cargando, vacio, ayuda = 'Marca lo que se abona. Para abonar solo una parte, cambia el valor de «Se aplica».' }) {
   if (cargando) return <Tarjeta titulo={titulo}><p className="text-[13px] text-feisen-texto-2">Buscando lo que falta por pagar…</p></Tarjeta>
   if (!pendientes.length) return <Tarjeta titulo={titulo}><p className="text-[13px] text-feisen-texto-2">{vacio}</p></Tarjeta>
   const marcados = pendientes.filter(p => leerPesos(aplicado[p.id]) > 0).length
@@ -49,7 +49,7 @@ export default function Reparto({ titulo, numero, pendientes, aplicado, onCambia
   const cambiarTodos = () => onCambiar(marcar(aplicado, pendientes, pendientes.map(p => p.id), !todos, tope), true)
   return (
     <Tarjeta titulo={titulo}>
-      <p className="-mt-1 mb-3 text-xs text-feisen-texto-2">Marca lo que se abona. Para abonar solo una parte, cambia el valor de «Se aplica».</p>
+      <p className="-mt-1 mb-3 text-xs text-feisen-texto-2">{ayuda}</p>
       <div className={`grid grid-cols-[28px_minmax(0,1fr)_auto] ${COLUMNAS} gap-x-3 sm:gap-x-4 items-center pb-2 border-b border-feisen-borde-suave`}>
         <input type="checkbox" aria-label={todos ? 'Desmarcar todos' : 'Marcar todos'} className={casilla} checked={todos} ref={el => { if (el) el.indeterminate = marcados > 0 && !todos }} onChange={cambiarTodos} />
         <span className={rotulo}>Documento</span>

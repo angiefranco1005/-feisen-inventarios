@@ -5,7 +5,7 @@ import { supabase } from '../../lib/supabase'
 import { nombreNivel } from '../ventas/comun'
 import { Error as Aviso, mensajeError } from './comun'
 
-const DOCUMENTO = { cotizacion: 'la cotización', remision: 'la remisión', recibo: 'el recibo', compra: 'la compra', egreso: 'el pago', comprobante: 'el comprobante' }
+const DOCUMENTO = { cotizacion: 'la cotización', remision: 'la remisión', recibo: 'el recibo', compra: 'la compra', egreso: 'el pago', cruce: 'el cruce', comprobante: 'el comprobante' }
 const ACCION = { aprobada: 'Aprobó', perdida: 'Marcó como perdida', abierta: 'Volvió a abrir', contabilizado: 'Contabilizó', anulada: 'Anuló', anulado: 'Anuló', creado: 'Creó' }
 const PRIMEROS = 6
 const lineaNota = 'block w-full py-2 text-base sm:!text-[13px] bg-transparent border-0 border-b border-feisen-borde rounded-none resize-none placeholder:text-gray-400 focus:outline-none focus:border-feisen-azul'

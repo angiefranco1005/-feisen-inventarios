@@ -9,6 +9,7 @@ import FormatoDocumento, { Anulado, CAMPOS_PERSONA, Persona, RecienRegistrado, R
 import Historial from './Historial'
 import { CAMPOS_COMPRA, conSaldo, vencida } from './Compras'
 import { TIPOS_SOPORTE, enlaceSoporte, numeroCE, numeroCP, redondear, subirSoporte } from './comunCompras'
+import { numeroCR } from './comunCruces'
 import { Etiqueta } from '../ventas/comun'
 import ModalMotivo from '../ventas/ModalMotivo'
 
@@ -66,7 +67,8 @@ export default function Compra() {
       </Tarjeta>
       {!anulada && <Tarjeta titulo="Pagos" className="!py-1">
         {c.pagos.map(a => <Renglon key={a.id} valor={pesos(a.valor)}><Link className={enlaceFino} to={`/contabilidad/pagos/${a.egreso.id}`}>{numeroCE(a.egreso.numero)}</Link> <span className="text-feisen-texto-2">· {fechaCorta(a.egreso.fecha)}</span></Renglon>)}
-        {pagada ? <Renglon gris>No se debe nada.</Renglon> : <Renglon total={c.pagos.length > 0} valor={pesos(c.saldo)}>Falta por pagar</Renglon>}
+        {c.cruces.map(a => <Renglon key={a.id} valor={pesos(a.valor)}><Link className={enlaceFino} to={`/contabilidad/cruces/${a.cruce.id}`}>{numeroCR(a.cruce.numero)}</Link> <span className="text-feisen-texto-2">· {fechaCorta(a.cruce.fecha)} · cruce de cuentas</span></Renglon>)}
+        {pagada ? <Renglon gris>No se debe nada.</Renglon> : <Renglon total={c.pagos.length + c.cruces.length > 0} valor={pesos(c.saldo)}>Falta por pagar</Renglon>}
       </Tarjeta>}
       <Tarjeta titulo="Soporte" className="!py-2">
         <input ref={archivoRef} type="file" accept={TIPOS_SOPORTE} className="hidden" onChange={e => { const f = e.target.files[0]; e.target.value = ''; adjuntar(f) }} />
@@ -76,7 +78,7 @@ export default function Compra() {
       </Tarjeta>
       <TarjetaNotas texto={c.notas} />
       {anulando && <ModalMotivo titulo={`Anular ${numeroCP(c.numero, c.odoo_nombre)}`} boton="Anular compra"
-        explicacion={compartido ? `El pago ${numeroCE(compartido.egreso.numero)} también tiene dinero de otras compras o de anticipo. Anúlalo primero en Pagos a proveedores y después anula esta compra.` : c.pagos.length ? `También se anulan su asiento y ${c.pagos.length === 1 ? 'su pago' : 'sus pagos'} (${[...new Set(c.pagos.map(a => numeroCE(a.egreso.numero)))].join(', ')}): el dinero vuelve a la caja o al banco de donde salió.` : 'También se anula su asiento.'}
+        explicacion={c.cruces.length ? `Está en el cruce de cuentas ${numeroCR(c.cruces[0].cruce.numero)}. Anula primero el cruce y después anula esta compra.` : compartido ? `El pago ${numeroCE(compartido.egreso.numero)} también tiene dinero de otras compras o de anticipo. Anúlalo primero en Pagos a proveedores y después anula esta compra.` : c.pagos.length ? `También se anulan su asiento y ${c.pagos.length === 1 ? 'su pago' : 'sus pagos'} (${[...new Set(c.pagos.map(a => numeroCE(a.egreso.numero)))].join(', ')}): el dinero vuelve a la caja o al banco de donde salió.` : 'También se anula su asiento.'}
         onAnular={motivo => supabase.rpc('conta_anular_compra', { p_compra: id, p_motivo: motivo, p_anular_pagos: c.pagos.length > 0 })}
         onCerrar={() => setAnulando(false)} onListo={async () => { await recargar(); setAnulando(false); avisar('Compra anulada') }} />}
       {aviso}

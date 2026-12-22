@@ -90,6 +90,8 @@ import Compra                   from './components/contabilidad/Compra'
 import Recibo                   from './components/contabilidad/Recibo'
 import Pago                     from './components/contabilidad/Pago'
 import NuevoRecibo              from './components/contabilidad/NuevoRecibo'
+import NuevoCruce               from './components/contabilidad/NuevoCruce'
+import Cruce                    from './components/contabilidad/Cruce'
 import NuevoPago                from './components/contabilidad/NuevoPago'
 import NuevaCompra              from './components/contabilidad/NuevaCompra'
 import PagosProveedores         from './components/contabilidad/Egresos'
@@ -172,7 +174,7 @@ function AppRoutes() {
     '/contabilidad/comprobantes': <ComprobantesConta />, '/contabilidad/comprobantes/:id': <ComprobanteConta />, '/contabilidad/plan': <PlanCuentas />,
     '/contabilidad/terceros': <Navigate to="/contactos" replace />, '/contabilidad/auxiliar': <AuxiliarConta />, '/contabilidad/balance': <BalancePrueba />, '/contabilidad/balance-general': <BalanceGeneral />, '/contabilidad/resultados': <EstadoResultados />, '/contabilidad/cierre': <CierreMes />, '/contabilidad/odoo': <TraerOdoo />,
     '/contabilidad/recibos': <RecibosCaja />, '/contabilidad/recibos/nuevo': <NuevoRecibo />, '/contabilidad/recibos/:id': <Recibo />, '/contabilidad/cartera': <CarteraClientes />,
-    '/contabilidad/compras': <ComprasConta />, '/contabilidad/compras/nueva': <NuevaCompra />, '/contabilidad/compras/:id': <Compra />, '/contabilidad/pagos': <PagosProveedores />, '/contabilidad/pagos/nuevo': <NuevoPago />, '/contabilidad/pagos/:id': <Pago />, '/contabilidad/por-pagar': <PorPagar />, '/contabilidad/cuentas/:id': <EstadoCuenta />,
+    '/contabilidad/compras': <ComprasConta />, '/contabilidad/compras/nueva': <NuevaCompra />, '/contabilidad/compras/:id': <Compra />, '/contabilidad/pagos': <PagosProveedores />, '/contabilidad/pagos/nuevo': <NuevoPago />, '/contabilidad/pagos/:id': <Pago />, '/contabilidad/cruces/nuevo': <NuevoCruce />, '/contabilidad/cruces/:id': <Cruce />, '/contabilidad/por-pagar': <PorPagar />, '/contabilidad/cuentas/:id': <EstadoCuenta />,
     '/ventas/cotizaciones': <Cotizaciones />, '/ventas/cotizaciones/:id': <Cotizacion />, '/contabilidad/remisiones': <Remisiones />, '/contabilidad/remisiones/nueva': <NuevaRemision />, '/contabilidad/remisiones/:id': <Remision />, '/ventas/precios': <ListaPrecios />,
     '/ventas/postventa': <Postventa />,
     '/innovacion': <ProyectosInnovacion />, '/innovacion/:id': <FichaProyectoInnovacion />,

@@ -5,14 +5,15 @@ import { Paperclip } from '../shared/iconos'
 import { hoy, mensajeError, pesos, usePermisoConta } from './comun'
 import ListaFina from './ListaFina'
 import { numeroCP, redondear } from './comunCompras'
+import { CAMPOS_CRUCES, crucesDe, sumaCruces } from './comunCruces'
 import { sumar } from '../ventas/comun'
 import { BotonRegistro, useAlVolver } from './VentanaRegistro'
 
 // ¿Qué ha comprado FC, qué falta por pagar y qué compras están sin soporte?
-export const CAMPOS_COMPRA = '*, proveedor:conta_terceros(nombre, numero_documento, dv), conta_compra_lineas(*, cuenta:conta_cuentas(codigo, nombre)), conta_egreso_aplicaciones(id, valor, egreso:conta_egresos(id, numero, fecha, estado, valor))'
+export const CAMPOS_COMPRA = `*, proveedor:conta_terceros(nombre, numero_documento, dv), conta_compra_lineas(*, cuenta:conta_cuentas(codigo, nombre)), conta_egreso_aplicaciones(id, valor, egreso:conta_egresos(id, numero, fecha, estado, valor)), ${CAMPOS_CRUCES}`
 export const conSaldo = c => {
   const pagos = c.conta_egreso_aplicaciones.filter(a => a.egreso?.estado === 'contabilizado')
-  return { ...c, pagos, saldo: c.estado === 'anulada' ? 0 : redondear(Number(c.total) - Number(c.odoo_pagado || 0) - pagos.reduce((s, a) => s + Number(a.valor), 0)) }
+  return { ...c, pagos, cruces: crucesDe(c), saldo: c.estado === 'anulada' ? 0 : redondear(Number(c.total) - Number(c.odoo_pagado || 0) - sumaCruces(c) - pagos.reduce((s, a) => s + Number(a.valor), 0)) }
 }
 export const vencida = c => c.saldo > 0 && c.vence < hoy()
 const FILTROS = [

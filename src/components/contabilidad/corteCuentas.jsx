@@ -18,10 +18,12 @@ const diaAbono = (ap, doc) => Math.abs(Date.parse(ap.created_at) - Date.parse(do
 
 // docs: tabla de facturas (remisiones o compras); pagos: tabla de recibos o egresos con sus aplicaciones
 async function saldosAl(corte, { docs, campoAnuladaDoc, pagos, aplicaciones, campoDoc, extraDoc }) {
-  const [d, p] = await Promise.all([
+  const [d, p, cruces] = await Promise.all([
     fetchAllPages((a, b) => supabase.from(docs).select(`id, numero, odoo_nombre, fecha, vence, tercero_id, total, estado, ${campoAnuladaDoc}${extraDoc}`)
       .lte('fecha', corte).order('id').range(a, b)),
     fetchAllPages((a, b) => supabase.from(pagos).select(`id, numero, fecha, tercero_id, valor, estado, anulado_at, created_at, ${aplicaciones}(${campoDoc}, valor, created_at)`)
+      .lte('fecha', corte).order('id').range(a, b)),
+    fetchAllPages((a, b) => supabase.from('conta_cruces').select('id, fecha, estado, anulado_at, conta_cruce_aplicaciones(remision_id, compra_id, valor)')
       .lte('fecha', corte).order('id').range(a, b)),
   ])
   const abonado = new Map(), favores = []
@@ -36,9 +38,14 @@ async function saldosAl(corte, { docs, campoAnuladaDoc, pagos, aplicaciones, cam
     const disponible = redondo(Number(x.valor) - usado)
     if (disponible > 0) favores.push({ ...x, disponible })
   }
+  // Un cruce de cuentas también abona, desde su fecha
+  for (const c of cruces.data || []) {
+    if (!vivoAl(c.estado, c.anulado_at, corte)) continue
+    for (const ap of c.conta_cruce_aplicaciones) if (ap[campoDoc]) abonado.set(ap[campoDoc], (abonado.get(ap[campoDoc]) || 0) + Number(ap.valor))
+  }
   const pendientes = (d.data || []).filter(x => vivoAl(x.estado, x[campoAnuladaDoc], corte))
     .map(x => ({ ...x, saldo: redondo(Number(x.total) - (abonado.get(x.id) || 0)) })).filter(x => x.saldo > 0)
-  return { pendientes, favores, error: d.error || p.error }
+  return { pendientes, favores, error: d.error || p.error || cruces.error }
 }
 
 export const carteraAl = corte => saldosAl(corte, { docs: 'ventas_remisiones', campoAnuladaDoc: 'anulada_at', extraDoc: '',

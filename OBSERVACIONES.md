@@ -3876,3 +3876,16 @@ Migración `supabase/migraciones/2026-12-19_contactos_paso3_por_area.sql`.
 
 ## 2026-12-21 · RRHH › Periodicidad de evaluación «Bimestral»
 - Nueva opción en la ficha del cargo (`PERIODICIDADES`) y en el cálculo del recordatorio del calendario (`MESES_PERIODICIDAD`: 2 meses). La columna `cargos.evaluacion_periodicidad` es texto sin restricción: no hizo falta migración.
+
+## Contabilidad: cruce de cuentas con quien es cliente y proveedor (21-dic-2026)
+
+Decisión de Angie (vio la muestra y dijo "Sí, ármalo así"). Migración `2026-12-21_cruce_de_cuentas.sql`.
+
+- **Asiento:** comprobante **CR** (consecutivo propio), Débito 220500 / Crédito 130500, el mismo tercero en las dos líneas. No mueve bancos.
+- **Dónde:** en la ficha del contacto sale «Se puede cruzar $X» solo si nos debe **y** le debemos (el menor de los dos saldos), y solo a quien puede registrar en Contabilidad. Pantallas `/contabilidad/cruces/nuevo?contacto=id` y `/contabilidad/cruces/:id`. No tiene lista propia ni entrada en el menú: los cruces se encuentran desde la remisión, la compra o el comprobante CR.
+- **Cómo:** propone el máximo empezando por lo que vence primero; se puede cruzar una parte. Los dos lados deben sumar lo mismo y la fecha no puede ser anterior a ningún documento cruzado.
+- **Acta en PDF** (`src/utils/actaCrucePDF.js`) con las dos listas y dos firmas. Guarda `saldo_antes` para que el acta salga igual aunque después entren más pagos. Pendiente: que el contador revise el texto (incluye documentos que todavía no han vencido).
+- **Anular** pide motivo, anula el asiento y todo vuelve a quedar pendiente. Una remisión, una compra o un asiento CR no se anulan solos mientras el cruce esté vivo: primero se anula el cruce.
+- **Saldos: una sola fuente.** `ventas_cartera` y `conta_por_pagar` descuentan recibos/pagos **y cruces**; los recibos y los pagos ahora validan contra esas vistas (antes hacían su propia cuenta, sin lo abonado en Odoo). «A la fecha» (`corteCuentas.jsx`) también los descuenta, desde la fecha del cruce.
+- **Gotcha:** esas dos vistas habían perdido `security_invoker` y se saltaban los permisos (cualquier usuario podía leerlas; estaban vacías). `CREATE OR REPLACE VIEW` sin repetir `WITH (security_invoker = true)` lo borra: repetirlo siempre.
+- **Aplicada el 22-dic-2026** (OK de Angie). Verificado en la base real: funciones iguales a las ensayadas, vistas con `security_invoker`, sin acceso anónimo y todas las consultas nuevas responden. El ciclo completo (cruzar, anular) solo se ha hecho en una copia local: falta el primer cruce real.

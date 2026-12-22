@@ -280,6 +280,11 @@ export function Contacto() {
               {puedeRuta('/ventas/cotizaciones') && <div className="mt-4"><Link to="/ventas/cotizaciones" className={botonAnchoSecundario}>Ir a cotizaciones</Link></div>}
             </>}
           </section>}
+          {d.cartera > 0 && d.porPagar > 0 && puedeRuta('/contabilidad/cruces/nuevo') && <section className={`${tarjeta} p-4`}>
+            <p className={etiqueta}>Se puede cruzar</p><p className="text-[28px] leading-tight font-semibold tabular-nums text-feisen-azul">{pesos(Math.min(d.cartera, d.porPagar))}</p>
+            <dl className="mt-3 pt-3 border-t border-feisen-borde-suave text-sm"><Dato titulo="Nos debe">{pesos(d.cartera)}</Dato><Dato titulo="Le debemos">{pesos(d.porPagar)}</Dato></dl>
+            <div className="mt-4"><Link to={`/contabilidad/cruces/nuevo?contacto=${c.id}`} className={botonAnchoSecundario}>Cruzar cuentas</Link></div>
+          </section>}
           <section className={`${tarjeta} p-4 text-[13px]`}>
             <p className={etiqueta}>Es</p>
             {Object.entries(ROL).map(([k, n]) => <p key={k} className="flex items-center gap-2 py-1.5"><input type="checkbox" readOnly tabIndex={-1} checked={!!c[k]} className="w-4 h-4 accent-feisen-azul" /> {n}</p>)}

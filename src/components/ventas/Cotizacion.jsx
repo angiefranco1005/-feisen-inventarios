@@ -25,6 +25,7 @@ import ModalMotivo from './ModalMotivo'
 import { useAlVolver } from '../contabilidad/VentanaRegistro'
 import { Franja, tarjeta } from '../contabilidad/FormatoDocumento'
 import { estadoOF, formatoOF } from '../of/shared/formatters'
+import { sumaCruces } from '../contabilidad/comunCruces'
 
 // Una cotización. Abierta se edita; aprobada queda congelada y se despacha con una o varias remisiones.
 // Una máquina se cotiza como producto + motor: el precio es estructura + motor, igual que en la OF.
@@ -76,7 +77,7 @@ function EditorCotizacion({ id }) {
   const cargar = useCallback(async () => {
     if (nueva) return
     const { data, error } = await supabase.from('ventas_cotizaciones')
-      .select('*, creador:profiles!ventas_cotizaciones_creado_por_fkey(nombre), aprobador:profiles!ventas_cotizaciones_aprobada_por_fkey(nombre), ventas_cotizacion_lineas(*), ventas_remisiones(id, numero, fecha, total, estado, ventas_remision_lineas(cotizacion_linea_id, cantidad), ventas_recibo_aplicaciones(valor, recibo:ventas_recibos(estado)))')
+      .select('*, creador:profiles!ventas_cotizaciones_creado_por_fkey(nombre), aprobador:profiles!ventas_cotizaciones_aprobada_por_fkey(nombre), ventas_cotizacion_lineas(*), ventas_remisiones(id, numero, fecha, total, estado, ventas_remision_lineas(cotizacion_linea_id, cantidad), ventas_recibo_aplicaciones(valor, recibo:ventas_recibos(estado)), conta_cruce_aplicaciones(valor, cruce:conta_cruces(estado)))')
       .eq('id', id).maybeSingle()
     if (error || !data) { setError(error ? mensajeError(error) : 'Esta cotización no existe o no la puedes ver.'); setCargando(false); return }
     const { data: of, error: errorOF } = await supabase.from('ordenes_fabricacion').select('*, items_of(*)').eq('cotizacion_id', id).eq('cancelada', false).maybeSingle()
@@ -260,7 +261,7 @@ function EditorCotizacion({ id }) {
   const nombreCliente = cliente?.nombre || opcionesCliente.find(o => o.id === cab.tercero_id)?.texto
   const vivas = remisiones.filter(r => r.estado === 'contabilizada')
   const facturado = vivas.reduce((s, r) => s + Number(r.total), 0)
-  const pagado = vivas.reduce((s, r) => s + (r.ventas_recibo_aplicaciones || []).filter(a => a.recibo?.estado === 'contabilizado').reduce((t, a) => t + Number(a.valor), 0), 0)
+  const pagado = vivas.reduce((s, r) => s + sumaCruces(r) + (r.ventas_recibo_aplicaciones || []).filter(a => a.recibo?.estado === 'contabilizado').reduce((t, a) => t + Number(a.valor), 0), 0)
   const despachada = conRemision && !porDespachar
   const pagada = despachada && pagado >= facturado - 0.5
   const etapas = [

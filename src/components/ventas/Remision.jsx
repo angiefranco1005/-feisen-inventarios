@@ -9,11 +9,12 @@ import { Renglon, enlaceFino } from '../contabilidad/DetalleFino'
 import FormatoDocumento, { Anulado, CAMPOS_PERSONA, Persona, RecienRegistrado, Resumen, Tarjeta, TarjetaNotas, botonAncho, botonAnchoSecundario, tarjeta, useDocumento } from '../contabilidad/FormatoDocumento'
 import Historial from '../contabilidad/Historial'
 import { Etiqueta, numeroCT, numeroRC, numeroRM, textoCantidad, usePermisoVentas } from './comun'
+import { CAMPOS_CRUCES, crucesDe, numeroCR, sumaCruces } from '../contabilidad/comunCruces'
 import ModalMotivo from './ModalMotivo'
 import { descargarRemision } from './descargarPDF'
 
 // Todo lo de una remisión, para la página y el PDF
-const CAMPOS = `*, cliente:conta_terceros(${CAMPOS_PERSONA}), cotizacion:ventas_cotizaciones(id, numero), creador:profiles!ventas_remisiones_creado_por_fkey(nombre), anulador:profiles!ventas_remisiones_anulada_por_fkey(nombre), ventas_remision_lineas(*), ventas_recibo_aplicaciones(id, valor, recibo:ventas_recibos(id, numero, fecha, estado))`
+const CAMPOS = `*, cliente:conta_terceros(${CAMPOS_PERSONA}), cotizacion:ventas_cotizaciones(id, numero), creador:profiles!ventas_remisiones_creado_por_fkey(nombre), anulador:profiles!ventas_remisiones_anulada_por_fkey(nombre), ventas_remision_lineas(*), ventas_recibo_aplicaciones(id, valor, recibo:ventas_recibos(id, numero, fecha, estado)), ${CAMPOS_CRUCES}`
 
 export default function Remision() {
   const { id } = useParams()
@@ -28,7 +29,8 @@ export default function Remision() {
   if (!r) return <FormatoDocumento {...formato} numero="Remisión">{error ? <Aviso mensaje={error} /> : <Cargando />}</FormatoDocumento>
 
   const pagos = r.ventas_recibo_aplicaciones.filter(a => a.recibo?.estado === 'contabilizado')
-  const pagado = Number(r.odoo_abonado || 0) + pagos.reduce((s, a) => s + Number(a.valor), 0)  // lo abonado en Odoo cuenta (traídas de Odoo)
+  const pagado = Number(r.odoo_abonado || 0) + sumaCruces(r) + pagos.reduce((s, a) => s + Number(a.valor), 0)  // lo abonado en Odoo cuenta (traídas de Odoo)
+  const cruces = crucesDe(r)
   const saldo = Math.round((Number(r.total) - pagado) * 100) / 100
   const anulada = r.estado === 'anulada', pagada = saldo <= 0, vencida = !anulada && !pagada && r.vence < hoy()
   const lineas = [...r.ventas_remision_lineas].sort((a, b) => a.orden - b.orden)
@@ -61,10 +63,11 @@ export default function Remision() {
       </Tarjeta>
       {!anulada && <Tarjeta titulo="Pagos" className="!py-1">
         {pagos.map(a => <Renglon key={a.id} valor={pesos(a.valor)}>{veContabilidad ? <Link className={enlaceFino} to={`/contabilidad/recibos/${a.recibo.id}`}>{numeroRC(a.recibo.numero)}</Link> : numeroRC(a.recibo.numero)} <span className="text-feisen-texto-2">· {fechaCorta(a.recibo.fecha)}</span></Renglon>)}
-        {pagada ? <Renglon gris>No debe nada.</Renglon> : <Renglon total={pagos.length > 0} valor={pesos(saldo)}>Falta por pagar</Renglon>}
+        {cruces.map(a => <Renglon key={a.id} valor={pesos(a.valor)}>{veContabilidad ? <Link className={enlaceFino} to={`/contabilidad/cruces/${a.cruce.id}`}>{numeroCR(a.cruce.numero)}</Link> : numeroCR(a.cruce.numero)} <span className="text-feisen-texto-2">· {fechaCorta(a.cruce.fecha)} · cruce de cuentas</span></Renglon>)}
+        {pagada ? <Renglon gris>No debe nada.</Renglon> : <Renglon total={pagos.length + cruces.length > 0} valor={pesos(saldo)}>Falta por pagar</Renglon>}
       </Tarjeta>}
       <TarjetaNotas texto={r.notas} />
-      {anulando && <ModalMotivo titulo={`Anular ${numeroRM(r.numero, r.odoo_nombre)}`} boton="Anular remisión" explicacion="También se anula su asiento, y lo despachado vuelve a quedar pendiente en la cotización."
+      {anulando && <ModalMotivo titulo={`Anular ${numeroRM(r.numero, r.odoo_nombre)}`} boton="Anular remisión" explicacion={cruces.length ? `Está en el cruce de cuentas ${numeroCR(cruces[0].cruce.numero)}. Anula primero el cruce y después anula esta remisión.` : 'También se anula su asiento, y lo despachado vuelve a quedar pendiente en la cotización.'}
         onAnular={motivo => supabase.rpc('ventas_anular_remision', { p_remision: r.id, p_motivo: motivo })} onCerrar={() => setAnulando(false)} onListo={async () => { await recargar(); setAnulando(false); avisar('Remisión anulada') }} />}
       {aviso}
     </FormatoDocumento>
