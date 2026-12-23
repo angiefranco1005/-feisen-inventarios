@@ -288,6 +288,7 @@ export function Contacto() {
             <dl className="mt-3 pt-3 border-t border-feisen-borde-suave text-sm"><Dato titulo="Nos debe">{pesos(d.cartera)}</Dato><Dato titulo="Le debemos">{pesos(d.porPagar)}</Dato></dl>
             <div className="mt-4"><Link to={`/contabilidad/cruces/nuevo?contacto=${c.id}`} className={botonAnchoSecundario}>Cruzar cuentas</Link></div>
           </section>}
+          {rs.includes('es_cliente') && !editando && <EnOdoo key={c.id} contactoId={c.id} edita={edita} />}
           <section className={`${tarjeta} p-4 text-[13px]`}>
             <p className={etiqueta}>Es</p>
             {Object.entries(ROL).map(([k, n]) => <p key={k} className="flex items-center gap-2 py-1.5"><input type="checkbox" readOnly tabIndex={-1} checked={!!c[k]} className="w-4 h-4 accent-feisen-azul" /> {n}</p>)}
@@ -300,6 +301,43 @@ export function Contacto() {
 }
 
 const Volver = () => <Link to="/contactos" className="text-xs text-gray-400 inline-flex items-center gap-1 py-3 -my-3 hover:text-feisen-texto"><ArrowLeft size={12} /> Contactos</Link>
+
+// Cliente nuevo → Odoo Feisen. Lo manda la base al crearlo (supabase/migraciones/2026-12-23_clientes_a_odoo_feisen.sql);
+// aquí solo se ve cómo va y se reintenta. Los clientes de antes no tienen fila y no muestran nada.
+export function EnOdoo({ contactoId, edita }) {
+  const [o, setO] = useState(null)
+  const [vueltas, setVueltas] = useState(0)
+  const [enviando, setEnviando] = useState(false)
+  const leer = useCallback(async () => {
+    const { data } = await supabase.from('contacto_odoo_feisen').select('estado, ya_estaba, error').eq('contacto_id', contactoId).maybeSingle()
+    setO(data || null)
+  }, [contactoId])
+  useEffect(() => { leer() }, [leer])
+  const enCurso = o?.estado === 'pendiente' || o?.estado === 'enviando'
+  useEffect(() => { // mientras Odoo responde, se vuelve a mirar cada 3 segundos, hasta 30
+    if (!enCurso || enviando || vueltas >= 10) return
+    const t = setTimeout(async () => { await leer(); setVueltas(n => n + 1) }, 3000)
+    return () => clearTimeout(t)
+  }, [enCurso, enviando, vueltas, leer])
+  const reintentar = async () => {
+    setEnviando(true)
+    const { error } = await supabase.functions.invoke('cliente-a-odoo', { body: { contacto_id: contactoId } })
+    await leer(); setVueltas(0); setEnviando(false)
+    if (error) setO(x => ({ ...x, estado: 'error', error: 'No se pudo conectar. Inténtalo otra vez en un momento.' }))
+  }
+  if (!o) return null
+  const espera = enviando || (enCurso && vueltas < 10)
+  return <section className={`${tarjeta} p-4 text-[13px]`}>
+    <p className={etiqueta}>Odoo Feisen</p>
+    {o.estado === 'listo' ? <p className="mt-1">{o.ya_estaba ? 'Ya estaba en Odoo: quedó enlazado.' : 'Creado en Odoo.'}</p>
+      : espera ? <p className="mt-1 text-feisen-texto-2">Creándolo en Odoo…</p>
+      : <>
+        <p className="mt-1 text-feisen-rojo">No se pudo crear en Odoo.</p>
+        {o.error && <p className="mt-1 text-feisen-texto-2 break-words">{o.error}</p>}
+        {edita && <button type="button" onClick={reintentar} className="mt-2 min-h-[44px] sm:min-h-0 text-feisen-azul hover:underline underline-offset-4">Reintentar</button>}
+      </>}
+  </section>
+}
 
 // ─── Nuevo ───
 export function NuevoContacto() {
