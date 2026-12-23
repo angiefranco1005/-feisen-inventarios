@@ -5,6 +5,7 @@ import { useAuth } from '../../contexts/AuthContext'
 import Alerta from './shared/Alerta'
 import Spinner from '../shared/Spinner'
 import SelectBuscable from './shared/SelectBuscable'
+import { ActualizarDesdeOdoo } from '../contactos/desdeOdoo'
 import AutocompletarTexto from './shared/AutocompletarTexto'
 import { Plus, X, Paperclip, Check, ArrowLeft, ArrowRight } from '../shared/iconos'
 import { CENTRO_NOMBRE, TRANSPORTE_NOMBRE, hoyISO, formatoOF, formatFecha } from './shared/formatters'
@@ -39,7 +40,7 @@ export default function NuevaOrden() {
 
   // Paso 1
   const [cliente, setCliente] = useState('')
-  const [nitNuevo, setNitNuevo] = useState('') // Contactos (19-dic-2026): un cliente nuevo entra con su NIT o cédula
+  const [clienteOriginal, setClienteOriginal] = useState('') // al editar: el que ya tenía la OF se respeta aunque no esté en la lista
   const [clientes, setClientes] = useState([])
   const [fechaOrden, setFechaOrden] = useState(hoyISO())
   const [fechaPromesa, setFechaPromesa] = useState('')
@@ -143,7 +144,7 @@ export default function NuevaOrden() {
     const { data: items } = await supabase.from('items_of').select('*').eq('orden_id', ordenEditandoId)
     if (orden && !puedeEditarOF(orden)) { setAjena(true); setCargandoOrden(false); return }
     if (orden) {
-      setCliente(orden.cliente)
+      setCliente(orden.cliente); setClienteOriginal(orden.cliente)
       setFechaOrden(orden.fecha_orden)
       setFechaPromesa(orden.fecha_promesa)
       setNumeroCotizacion(orden.numero_cotizacion || '')
@@ -202,30 +203,19 @@ export default function NuevaOrden() {
   async function guardar() {
     setMsg(null)
     if (!cliente.trim() || !fechaPromesa) { setMsg({ tipo: 'error', texto: 'Cliente y fecha de promesa son obligatorios.' }); setPaso(1); return }
+    if (clienteFuera) { setMsg({ tipo: 'error', texto: `«${cliente.trim()}» no está en la lista de clientes. Escoge uno de la lista; si es nuevo, primero se crea en Odoo Feisen.` }); setPaso(1); return }
     // Toda OF nueva sale de una cotización (2026-11-03). Las OF viejas sin cotización se pueden seguir editando.
     if (!editando && !numeroCotizacion.trim()) { setMsg({ tipo: 'error', texto: 'El número de cotización es obligatorio para crear la OF.' }); setPaso(1); return }
     if (lineas.length === 0) { setMsg({ tipo: 'error', texto: 'Agrega al menos un producto.' }); setPaso(2); return }
     const sinMotor = lineas.find(l => l.motorCambiado && l.motor === 'feisen' && !l.motor_item_id)
     if (sinMotor) { setMsg({ tipo: 'error', texto: `Elige cuál motor de Feisen lleva ${sinMotor.producto}.` }); setPaso(2); return }
     if (!ciudad.trim()) { setMsg({ tipo: 'error', texto: 'La ciudad de destino es obligatoria.' }); setPaso(3); return }
-    const [docNuevo, dvNuevo] = nitNuevo.replace(/[^\d-]/g, '').split('-')
-    if (clienteNuevo && (!docNuevo || docNuevo.length < 5)) { setMsg({ tipo: 'error', texto: `«${cliente.trim()}» es un cliente nuevo: escribe su NIT o cédula para crearlo en Contactos.` }); setPaso(1); return }
 
     setGuardando(true)
     try {
       if (!editando && await borrador.yaQuedo()) { borrador.borrar(); navigate('/of/ordenes'); return }
-      // Cliente nuevo: se crea en Contactos con su NIT y la base lo pone en el catálogo de OF.
-      // Si ese NIT ya existe (p. ej. era proveedor o el cliente estaba con otro nombre), se usa ese contacto.
-      let clienteTrim = cliente.trim()
-      if (clienteNuevo) {
-        const { data: creado, error: errC } = await supabase.rpc('contacto_crear', {
-          p_tipo: dvNuevo || /^[89]\d{8}$/.test(docNuevo) ? 'NIT' : 'CC', p_numero: docNuevo, p_dv: dvNuevo || null, p_nombre: clienteTrim, p_cliente: true,
-        })
-        if (errC) throw errC
-        const contactoId = creado[0].id
-        const oc = await supabase.from('of_clientes').select('nombre').eq('contacto_id', contactoId).limit(1)
-        if (oc.data?.[0]?.nombre) clienteTrim = oc.data[0].nombre
-      }
+      // Se guarda como está en la lista, aunque lo hayan escrito con otras mayúsculas
+      const clienteTrim = clientes.find(c => c.toLowerCase().trim() === cliente.trim().toLowerCase()) || cliente.trim()
 
       let archivoUrl = archivoActual?.url || null
       let archivoNombre = archivoActual?.nombre || null
@@ -328,7 +318,8 @@ export default function NuevaOrden() {
 
   const totalUnidades = lineas.reduce((s, l) => s + Number(l.cantidad || 0), 0)
   const mostrar = n => editando || paso === n
-  const clienteNuevo = !!cliente.trim() && clientes.length > 0 && !clientes.some(c => c.toLowerCase() === cliente.trim().toLowerCase())
+  // Desde la OF no se crean clientes (Angie, 23-dic-2026): se crean en Odoo Feisen y llegan solos a la lista
+  const clienteFuera = !!cliente.trim() && cliente !== clienteOriginal && !clientes.some(c => c.toLowerCase().trim() === cliente.trim().toLowerCase())
 
   // OJO: las secciones son variables JSX (no componentes) para que los campos no pierdan el foco al escribir
   const seccionCliente = (
@@ -339,18 +330,14 @@ export default function NuevaOrden() {
             opciones={clientes}
             value={cliente}
             onChange={setCliente}
-            placeholder="Busca un cliente existente o escribe uno nuevo..."
+            placeholder="Busca el cliente por su nombre"
           />
         </Campo>
       </div>
-      {clienteNuevo && (
-        <div className="sm:col-span-2">
-          <Campo label="NIT o cédula del cliente nuevo *">
-            <input value={nitNuevo} onChange={e => setNitNuevo(e.target.value)} inputMode="numeric" placeholder="Ej: 900123456-7" className={INPUT} />
-          </Campo>
-          <p className="text-xs text-feisen-texto-2 mt-1">«{cliente.trim()}» no está en la lista: al guardar la OF queda creado en Contactos con este documento.</p>
-        </div>
-      )}
+      <div className="sm:col-span-2 -mt-2 text-[13px] text-feisen-texto-2">
+        {clienteFuera && clientes.length > 0 && <p className="text-feisen-rojo">Escoge un cliente de la lista.</p>}
+        <p>¿No aparece? Créalo en Odoo Feisen y tráelo: <ActualizarDesdeOdoo onListo={cargarClientes} /></p>
+      </div>
       <Campo label="Fecha de la orden">
         <input type="date" value={fechaOrden} onChange={e => setFechaOrden(e.target.value)} className={INPUT} />
       </Campo>

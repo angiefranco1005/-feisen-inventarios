@@ -9,6 +9,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import ModalEvaluarProveedor from '../pedidos/ModalEvaluarProveedor'
 import { supabase } from '../../lib/supabase'
+import { ActualizarDesdeOdoo, NotaOdoo, useVieneDeOdoo } from './desdeOdoo'
 import { useAuth } from '../../contexts/AuthContext'
 import { fetchAllPages } from '../../utils/fetchAllPages'
 import { coincideBusqueda } from '../../utils/busqueda'
@@ -49,7 +50,8 @@ export function usePermisoContactos() {
 
 // ─── Lista ───
 export default function Contactos() {
-  const { edita, califica } = usePermisoContactos()
+  const { edita, califica, marca } = usePermisoContactos()
+  const [version, setVersion] = useState(0) // sube al traer clientes de Odoo, para releer la lista
   const [params] = useSearchParams()
   const [filas, setFilas] = useState([])
   const [cargando, setCargando] = useState(true)
@@ -80,7 +82,7 @@ export default function Contactos() {
       setFilas((t.data || []).map(c => ({ ...c, calificacion: promedio(evs[c.id] || []), calificadas: (evs[c.id] || []).length, empleado: emp[c.id] })))
       setCargando(false)
     })()
-  }, [])
+  }, [version])
 
   const FILTROS = [[null, 'Todos', () => true], ['es_cliente', 'Clientes', c => c.es_cliente], ['es_proveedor', 'Proveedores', c => c.es_proveedor],
     ['es_empleado', 'Empleados', c => c.es_empleado], ['faltan', 'Faltan datos', c => !c.numero_documento]]
@@ -92,7 +94,9 @@ export default function Contactos() {
   return (
     <div className="space-y-4">
       <div className="flex items-center justify-between gap-3 min-h-[36px]"><p className="text-xs text-gray-400">Contactos</p>
-        {edita && <Link to="/contactos/nuevo" className={botonFino}><Plus size={16} /> Nuevo contacto</Link>}</div>
+        <span className="flex flex-wrap items-center justify-end gap-x-5 gap-y-1">
+          {marca.es_cliente && <ActualizarDesdeOdoo onListo={() => setVersion(n => n + 1)} />}
+          {edita && <Link to="/contactos/nuevo" className={botonFino}><Plus size={16} /> Nuevo contacto</Link>}</span></div>
       <Aviso mensaje={error} />
       {cargando ? <Cargando /> : (
         <div className="bg-white border border-feisen-borde rounded-xl overflow-hidden">
@@ -288,7 +292,6 @@ export function Contacto() {
             <dl className="mt-3 pt-3 border-t border-feisen-borde-suave text-sm"><Dato titulo="Nos debe">{pesos(d.cartera)}</Dato><Dato titulo="Le debemos">{pesos(d.porPagar)}</Dato></dl>
             <div className="mt-4"><Link to={`/contabilidad/cruces/nuevo?contacto=${c.id}`} className={botonAnchoSecundario}>Cruzar cuentas</Link></div>
           </section>}
-          {rs.includes('es_cliente') && !editando && <EnOdoo key={c.id} contactoId={c.id} edita={edita} />}
           <section className={`${tarjeta} p-4 text-[13px]`}>
             <p className={etiqueta}>Es</p>
             {Object.entries(ROL).map(([k, n]) => <p key={k} className="flex items-center gap-2 py-1.5"><input type="checkbox" readOnly tabIndex={-1} checked={!!c[k]} className="w-4 h-4 accent-feisen-azul" /> {n}</p>)}
@@ -301,43 +304,6 @@ export function Contacto() {
 }
 
 const Volver = () => <Link to="/contactos" className="text-xs text-gray-400 inline-flex items-center gap-1 py-3 -my-3 hover:text-feisen-texto"><ArrowLeft size={12} /> Contactos</Link>
-
-// Cliente nuevo → Odoo Feisen. Lo manda la base al crearlo (supabase/migraciones/2026-12-23_clientes_a_odoo_feisen.sql);
-// aquí solo se ve cómo va y se reintenta. Los clientes de antes no tienen fila y no muestran nada.
-export function EnOdoo({ contactoId, edita }) {
-  const [o, setO] = useState(null)
-  const [vueltas, setVueltas] = useState(0)
-  const [enviando, setEnviando] = useState(false)
-  const leer = useCallback(async () => {
-    const { data } = await supabase.from('contacto_odoo_feisen').select('estado, ya_estaba, error').eq('contacto_id', contactoId).maybeSingle()
-    setO(data || null)
-  }, [contactoId])
-  useEffect(() => { leer() }, [leer])
-  const enCurso = o?.estado === 'pendiente' || o?.estado === 'enviando'
-  useEffect(() => { // mientras Odoo responde, se vuelve a mirar cada 3 segundos, hasta 30
-    if (!enCurso || enviando || vueltas >= 10) return
-    const t = setTimeout(async () => { await leer(); setVueltas(n => n + 1) }, 3000)
-    return () => clearTimeout(t)
-  }, [enCurso, enviando, vueltas, leer])
-  const reintentar = async () => {
-    setEnviando(true)
-    const { error } = await supabase.functions.invoke('cliente-a-odoo', { body: { contacto_id: contactoId } })
-    await leer(); setVueltas(0); setEnviando(false)
-    if (error) setO(x => ({ ...x, estado: 'error', error: 'No se pudo conectar. Inténtalo otra vez en un momento.' }))
-  }
-  if (!o) return null
-  const espera = enviando || (enCurso && vueltas < 10)
-  return <section className={`${tarjeta} p-4 text-[13px]`}>
-    <p className={etiqueta}>Odoo Feisen</p>
-    {o.estado === 'listo' ? <p className="mt-1">{o.ya_estaba ? 'Ya estaba en Odoo: quedó enlazado.' : 'Creado en Odoo.'}</p>
-      : espera ? <p className="mt-1 text-feisen-texto-2">Creándolo en Odoo…</p>
-      : <>
-        <p className="mt-1 text-feisen-rojo">No se pudo crear en Odoo.</p>
-        {o.error && <p className="mt-1 text-feisen-texto-2 break-words">{o.error}</p>}
-        {edita && <button type="button" onClick={reintentar} className="mt-2 min-h-[44px] sm:min-h-0 text-feisen-azul hover:underline underline-offset-4">Reintentar</button>}
-      </>}
-  </section>
-}
 
 // ─── Nuevo ───
 export function NuevoContacto() {
@@ -356,6 +322,7 @@ export function NuevoContacto() {
 // Formulario: el NIT o la cédula es obligatorio (decisión del 19-dic). Empleado no se marca aquí: lo crea RRHH.
 export function FormContacto({ contacto, onGuardado, onCancelar }) {
   const { marca, todo } = usePermisoContactos()
+  const deOdoo = useVieneDeOdoo(contacto)
   // Nuevo: si la persona es de una sola área, ya viene marcado (Ventas → cliente, Logística → proveedor)
   const base = contacto || { tipo_documento: 'NIT', activo: true, es_cliente: marca.es_cliente && !marca.es_proveedor, es_proveedor: marca.es_proveedor && !marca.es_cliente }
   const [f, setF] = useState({
@@ -394,16 +361,17 @@ export function FormContacto({ contacto, onGuardado, onCancelar }) {
     onGuardado({ ...contacto, ...fila })
   }
 
-  const input = (k, props = {}) => <input className={campo} value={f[k]} onChange={e => cambiar(k, e.target.value)} {...props} />
+  const input = (k, props = {}) => <input className={campo} disabled={deOdoo && k !== 'contacto'} value={f[k]} onChange={e => cambiar(k, e.target.value)} {...props} />
   return (
     <div className="space-y-3">
+      {deOdoo && <NotaOdoo />}
       <label className="block"><span className={etiqueta}>Nombre o razón social</span>{input('nombre', { autoFocus: !contacto })}</label>
       <div className="grid grid-cols-[1fr_1.4fr_64px] gap-2">
         <label className="block"><span className={etiqueta}>Documento</span>
-          <select className={campo} value={f.tipo_documento} onChange={e => cambiar('tipo_documento', e.target.value)}>{TIPOS_DOC.map(([k, n]) => <option key={k} value={k}>{n}</option>)}</select></label>
+          <select className={campo} disabled={deOdoo} value={f.tipo_documento} onChange={e => cambiar('tipo_documento', e.target.value)}>{TIPOS_DOC.map(([k, n]) => <option key={k} value={k}>{n}</option>)}</select></label>
         <label className="block"><span className={etiqueta}>Número</span>{input('numero_documento', { inputMode: 'numeric' })}</label>
         <label className="block"><span className={etiqueta}>DV</span>
-          <input className={campo} inputMode="numeric" maxLength={1} value={f.dv} disabled={f.tipo_documento !== 'NIT'} onChange={e => cambiar('dv', e.target.value.replace(/\D/g, ''))} /></label>
+          <input className={campo} inputMode="numeric" maxLength={1} value={f.dv} disabled={deOdoo || f.tipo_documento !== 'NIT'} onChange={e => cambiar('dv', e.target.value.replace(/\D/g, ''))} /></label>
       </div>
       <div className="flex flex-wrap gap-x-5 gap-y-1">
         {[['es_cliente', 'Cliente', 'Ventas'], ['es_proveedor', 'Proveedor', 'Logística']].map(([k, n, area]) => <label key={k} title={todo || marca[k] ? undefined : `Esta marca la pone ${area} o Contabilidad`}
@@ -418,6 +386,7 @@ export function FormContacto({ contacto, onGuardado, onCancelar }) {
         <label className="block"><span className={etiqueta}>Correo</span>{input('email', { type: 'email' })}</label>
         <label className="block"><span className={etiqueta}>Persona de contacto</span>{input('contacto')}</label>
       </div>
+      {!contacto && f.es_cliente && <p className="text-[13px] text-feisen-texto-2">Si el cliente es de Feisen, créalo en Odoo Feisen: llega solo a Contactos.</p>}
       {contacto && <label className="flex items-center gap-2 text-sm text-feisen-texto"><input type="checkbox" className="w-4 h-4 accent-feisen-azul" checked={f.activo} onChange={e => cambiar('activo', e.target.checked)} /> Activo</label>}
       {repetido && <p className="text-sm text-feisen-rojo">Ya existe un contacto con ese documento: <Link to={`/contactos/${repetido.id}`} className="underline underline-offset-4">{repetido.nombre}</Link>. Ábrelo y márcalo como cliente o proveedor en vez de crear otro.</p>}
       <Aviso mensaje={error} />

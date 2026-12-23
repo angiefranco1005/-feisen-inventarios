@@ -2,6 +2,7 @@ import { useMemo, useRef, useState } from 'react'
 import { useBorradorForm, esYaGuardado } from '../../hooks/useBorrador'
 import AvisoBorrador from '../shared/AvisoBorrador'
 import { supabase } from '../../lib/supabase'
+import { NotaOdoo, useVieneDeOdoo } from '../contactos/desdeOdoo'
 import { coincideBusqueda } from '../../utils/busqueda'
 import { EncabezadoPagina, PanelLateral, useAviso, useAtajoBuscar } from '../shared/ui'
 import { ChevronRight, Plus } from '../shared/iconos'
@@ -98,6 +99,8 @@ export function FormTercero({ tercero, inicial = {}, soloLectura = false, onGuar
   })
   const [guardando, setGuardando] = useState(false)
   const [error, setError] = useState('')
+  const deOdoo = useVieneDeOdoo(tercero)
+  const cerrado = soloLectura || deOdoo // lo que viene de Odoo Feisen se corrige allá
   const [repetido, setRepetido] = useState(null) // ya hay un contacto con ese documento
   const cambiar = (k, v) => setF(x => ({ ...x, [k]: v }))
   const borrador = useBorradorForm({
@@ -152,17 +155,18 @@ export function FormTercero({ tercero, inicial = {}, soloLectura = false, onGuar
   return (
     <div className="space-y-3">
       <AvisoBorrador borrador={borrador} />
+      {deOdoo && <NotaOdoo />}
       <label className="block"><span className={etiqueta}>Nombre o razón social</span>
-        <input className={campo} value={f.nombre} disabled={soloLectura} autoFocus={!tercero} onChange={e => cambiar('nombre', e.target.value)} /></label>
+        <input className={campo} value={f.nombre} disabled={cerrado} autoFocus={!tercero} onChange={e => cambiar('nombre', e.target.value)} /></label>
       <div className="grid grid-cols-[1fr_1.4fr_64px] gap-2">
         <label className="block"><span className={etiqueta}>Documento</span>
-          <select className={campo} value={f.tipo_documento} disabled={soloLectura} onChange={e => cambiar('tipo_documento', e.target.value)}>
+          <select className={campo} value={f.tipo_documento} disabled={cerrado} onChange={e => cambiar('tipo_documento', e.target.value)}>
             {TIPOS_DOC.map(([v, n]) => <option key={v} value={v}>{n}</option>)}
           </select></label>
         <label className="block"><span className={etiqueta}>Número</span>
-          <input className={campo} inputMode="numeric" value={f.numero_documento} disabled={soloLectura} onChange={e => cambiar('numero_documento', e.target.value)} /></label>
+          <input className={campo} inputMode="numeric" value={f.numero_documento} disabled={cerrado} onChange={e => cambiar('numero_documento', e.target.value)} /></label>
         <label className="block"><span className={etiqueta}>DV</span>
-          <input className={campo} inputMode="numeric" maxLength={1} value={f.dv} disabled={soloLectura || f.tipo_documento !== 'NIT'} onChange={e => cambiar('dv', e.target.value.replace(/\D/g, ''))} /></label>
+          <input className={campo} inputMode="numeric" maxLength={1} value={f.dv} disabled={cerrado || f.tipo_documento !== 'NIT'} onChange={e => cambiar('dv', e.target.value.replace(/\D/g, ''))} /></label>
       </div>
       <div className="flex flex-wrap gap-4 py-1">
         {ROLES.map(([k, n]) => (
@@ -172,10 +176,10 @@ export function FormTercero({ tercero, inicial = {}, soloLectura = false, onGuar
         ))}
       </div>
       <div className="grid sm:grid-cols-2 gap-3">
-        <label className="block"><span className={etiqueta}>Ciudad</span><input className={campo} value={f.ciudad} disabled={soloLectura} onChange={e => cambiar('ciudad', e.target.value)} /></label>
-        <label className="block"><span className={etiqueta}>Teléfono</span><input className={campo} value={f.telefono} disabled={soloLectura} onChange={e => cambiar('telefono', e.target.value)} /></label>
-        <label className="block sm:col-span-2"><span className={etiqueta}>Dirección</span><input className={campo} value={f.direccion} disabled={soloLectura} onChange={e => cambiar('direccion', e.target.value)} /></label>
-        <label className="block sm:col-span-2"><span className={etiqueta}>Correo</span><input className={campo} type="email" value={f.email} disabled={soloLectura} onChange={e => cambiar('email', e.target.value)} /></label>
+        <label className="block"><span className={etiqueta}>Ciudad</span><input className={campo} value={f.ciudad} disabled={cerrado} onChange={e => cambiar('ciudad', e.target.value)} /></label>
+        <label className="block"><span className={etiqueta}>Teléfono</span><input className={campo} value={f.telefono} disabled={cerrado} onChange={e => cambiar('telefono', e.target.value)} /></label>
+        <label className="block sm:col-span-2"><span className={etiqueta}>Dirección</span><input className={campo} value={f.direccion} disabled={cerrado} onChange={e => cambiar('direccion', e.target.value)} /></label>
+        <label className="block sm:col-span-2"><span className={etiqueta}>Correo</span><input className={campo} type="email" value={f.email} disabled={cerrado} onChange={e => cambiar('email', e.target.value)} /></label>
       </div>
       {tercero && (
         <label className="flex items-center gap-2 text-sm text-feisen-texto">
