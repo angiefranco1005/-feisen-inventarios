@@ -34,6 +34,9 @@ function tiposDe(bodegaId) {
 // Quién responde por la pieza y a qué orden se refiere, según el área
 const esMec = bodegaId => bodegaId === BODEGA_MECANIZADOS
 const esFund = bodegaId => bodegaId === BODEGA_FUNDICION
+// Mecanizados: hay que decir a qué área se devuelve (29/12/2026). Con área, la pieza sale del
+// inventario de Mecanizados; con SIN_DEVOLVER no se mueve nada.
+const SIN_DEVOLVER = 'no'
 
 // Consecutivo del usuario (SAL-/ENT-iniciales-0001), igual que en Fundidas y Recogida
 async function generarNumero(perfil, prefijo) {
@@ -64,6 +67,7 @@ const FORM_VACIO = {
   cantidad_afectada: '1',
   bodega_nombre: '',
   bodega_id: '',
+  area_devolucion: '',
   fecha_deteccion: new Date().toISOString().split('T')[0],
   tipo_defecto: '',
   tipo_defecto_otro: '',
@@ -119,11 +123,11 @@ export default function NoConformidades() {
       return d.pendienteInv ? [`La ${d.pendienteInv.numero} ya quedó registrada; falta descontar el inventario. Toca “Reintentar descuento”.`] : []
     },
     alDescartar: () => formVacio(),
-    // En Fundición está completa cuando ya salió del inventario
+    // Las que descuentan (Fundición, o Mecanizados con devolución) están completas cuando ya salió del inventario
     yaGuardado: async id => {
-      const { data: nc, error } = await supabase.from('no_conformidades').select('numero, bodega_id').eq('id', id).maybeSingle()
+      const { data: nc, error } = await supabase.from('no_conformidades').select('numero, bodega_id, area_devolucion_id').eq('id', id).maybeSingle()
       if (error) throw error
-      if (!nc || !esFund(nc.bodega_id)) return !!nc
+      if (!nc || !(esFund(nc.bodega_id) || nc.area_devolucion_id)) return !!nc
       const { data, error: e2 } = await supabase.from('movimientos').select('id').eq('referencia', nc.numero).eq('tipo', 'salida').eq('revertido', false).limit(1)
       if (e2) throw e2
       return data.length > 0
@@ -165,7 +169,15 @@ export default function NoConformidades() {
     const tipoDefecto = form.tipo_defecto === 'Otro' ? (form.tipo_defecto_otro.trim() ? `Otro: ${form.tipo_defecto_otro.trim()}` : 'Otro') : form.tipo_defecto
     // Fundición: la pieza se descuenta del inventario y los kg se le restan al moldeador (Angie, 24/11/2026)
     const fund = esFund(form.bodega_id)
-    const item = fund ? items.find(i => i.id === form.item_id) : null
+    // Mecanizados: si se devuelve a otra área, sale del inventario de Mecanizados (Angie, 29/12/2026)
+    const mec = esMec(form.bodega_id)
+    if (mec && !form.area_devolucion) { setMsg({ tipo: 'error', texto: 'Elige a qué área se devuelve, o “No se devuelve”.' }); return }
+    const area = mec && form.area_devolucion !== SIN_DEVOLVER ? bodegas.find(b => b.id === form.area_devolucion) : null
+    if (mec && form.area_devolucion !== SIN_DEVOLVER && !area) { setMsg({ tipo: 'error', texto: 'Elige de nuevo a qué área se devuelve.' }); return }
+    const descuenta = fund || !!area
+    const item = descuenta ? items.find(i => i.id === form.item_id) : null
+    if (area && item?.bodega_id !== BODEGA_MECANIZADOS) { setMsg({ tipo: 'error', texto: 'Elige la pieza de la lista de Mecanizados: hace falta para descontarla del inventario.' }); return }
+    if (descuenta && !Number.isInteger(Number(form.cantidad_afectada))) { setMsg({ tipo: 'error', texto: 'La cantidad debe ser un número entero de piezas.' }); return }
     if (fund && !item) { setMsg({ tipo: 'error', texto: 'Elige la pieza de la lista: hace falta para descontarla del inventario de Fundición.' }); return }
     if (fund && !form.moldeador.trim()) { setMsg({ tipo: 'error', texto: 'Elige el moldeador: se le restan los kg de estas piezas.' }); return }
     setGuardando(true)
@@ -175,12 +187,13 @@ export default function NoConformidades() {
       setMsg({ tipo: 'exito', texto: 'Esa no conformidad ya había quedado registrada.' })
       cargar(); return
     }
-    if (fund) {
+    if (descuenta) {
       const { data: st, error: eSt } = await supabase.from('stock').select('cantidad_actual')
-        .eq('item_id', item.id).eq('bodega_id', BODEGA_FUNDICION).maybeSingle()
+        .eq('item_id', item.id).eq('bodega_id', form.bodega_id).maybeSingle()
       const hay = Number(st?.cantidad_actual ?? 0)
       if (eSt || hay < Number(form.cantidad_afectada)) {
         setMsg({ tipo: 'error', texto: eSt ? 'No se pudo revisar el stock: ' + eSt.message
+          : area ? `En Mecanizados hay ${hay} de "${item.nombre}" y quieres devolver ${form.cantidad_afectada}. Revisa la cantidad, o si la pieza es la mecanizada o la que está sin mecanizar.`
           : `En Fundición hay ${hay} de "${item.nombre}" y la NC es de ${form.cantidad_afectada}. Si las piezas ya salieron a otra bodega, registra la NC en esa área.` })
         setGuardando(false); return
       }
@@ -205,6 +218,8 @@ export default function NoConformidades() {
       cantidad_afectada: Number(form.cantidad_afectada),
       bodega_id: form.bodega_id || null,
       bodega_nombre: form.bodega_nombre || null,
+      area_devolucion_id: area?.id || null,
+      area_devolucion_nombre: area?.nombre || (mec ? 'No se devuelve' : null),
       detectado_por: perfil.id,
       fecha_deteccion: form.fecha_deteccion,
       tipo_defecto: tipoDefecto,
@@ -221,8 +236,8 @@ export default function NoConformidades() {
       return
     }
 
-    if (fund) {
-      await descontarInventario({ numero, item_id: item.id, nombre: item.nombre, cantidad: Number(form.cantidad_afectada),
+    if (descuenta) {
+      await descontarInventario({ numero, bodega_id: form.bodega_id, area: area?.nombre || null, item_id: item.id, nombre: item.nombre, cantidad: Number(form.cantidad_afectada),
         peso: Number(item.peso_unitario || 0), precio: Number(item.precio_costo || 0), fecha: form.fecha_deteccion })
       return
     }
@@ -235,14 +250,17 @@ export default function NoConformidades() {
     cargar()
   }
 
-  // Fundición: salen las piezas del stock. Su peso YA NO entra al VACEADERO (11/12/2026, pedido de
+  // Salen las piezas del stock del área donde se encontraron. En Mecanizados, "destino" dice a qué área
+  // se devuelven; allá NO entran al inventario, porque están dañadas (Angie, 29/12/2026).
+  // Fundición: su peso YA NO entra al VACEADERO (11/12/2026, pedido de
   // Fundición): las NC van al vaceadero que se pesa y se registra completo en cada fundida/recogida, y
   // muchas están incompletas (no pesan lo de la pieza buena). La salida se revisa antes de insertar
   // (referencia = número de la NC), así un reintento no la repite.
   async function descontarInventario(p) {
     setGuardando(true); setMsg(null)
     try {
-      const cc = await nombreBodega(BODEGA_FUNDICION, 'FUNDICIÓN')
+      const bodegaSale = p.bodega_id || BODEGA_FUNDICION // los borradores viejos no la traen
+      const cc = await nombreBodega(bodegaSale, esMec(bodegaSale) ? 'MECANIZADOS' : 'FUNDICIÓN')
       const ya = async (tipo, itemId) => {
         const { data, error } = await supabase.from('movimientos').select('id').eq('referencia', p.numero)
           .eq('tipo', tipo).eq('item_id', itemId).eq('revertido', false).limit(1)
@@ -251,13 +269,13 @@ export default function NoConformidades() {
       }
       const base = {
         centro_costo: cc, usuario_id: perfil.id, referencia: p.numero, fecha_movimiento: p.fecha || null,
-        foto_remision_url: null, destino: null, numero_of: null, serial_motor: null, cliente: null,
+        foto_remision_url: null, destino: p.area || null, numero_of: null, serial_motor: null, cliente: null,
       }
       if (!(await ya('salida', p.item_id))) {
         const { error } = await supabase.from('movimientos').insert({
           ...base, numero: await generarNumero(perfil, 'SAL'), tipo: 'salida', item_id: p.item_id,
-          bodega_origen_id: BODEGA_FUNDICION, bodega_destino_id: null, cantidad: p.cantidad,
-          precio_costo_snapshot: p.precio, proveedor: null, motivo: `No conformidad ${p.numero}`,
+          bodega_origen_id: bodegaSale, bodega_destino_id: null, cantidad: p.cantidad,
+          precio_costo_snapshot: p.precio, proveedor: null, motivo: `No conformidad ${p.numero}${p.area ? ` · Devuelto a ${p.area}` : ''}`,
         })
         if (error) throw error
       }
@@ -266,7 +284,7 @@ export default function NoConformidades() {
       setModalCrear(false)
       setForm(FORM_VACIO)
       setBusqItem('')
-      setMsg({ tipo: 'exito', texto: `${p.numero} registrada: salieron ${p.cantidad} × ${p.nombre} de Fundición.` })
+      setMsg({ tipo: 'exito', texto: `${p.numero} registrada: salieron ${p.cantidad} × ${p.nombre} de ${p.area ? `Mecanizados, devueltas a ${p.area}` : 'Fundición'}.` })
       cargar()
     } catch (e) {
       setPendienteInv(p)
@@ -327,6 +345,7 @@ export default function NoConformidades() {
       nc.moldeador?.toLowerCase().includes(busqueda.toLowerCase()) ||
       nc.referencia_orden?.toLowerCase().includes(busqueda.toLowerCase()) ||
       nc.tipo_defecto?.toLowerCase().includes(busqueda.toLowerCase()) ||
+      nc.area_devolucion_nombre?.toLowerCase().includes(busqueda.toLowerCase()) ||
       nc.detectado_por?.nombre?.toLowerCase().includes(busqueda.toLowerCase())
     return matchEstado && matchBusq
   })
@@ -411,7 +430,7 @@ export default function NoConformidades() {
                     {nc.cantidad_afectada && <span className="ml-1.5 text-xs text-feisen-rojo font-bold">× {nc.cantidad_afectada}</span>}
                   </span>
                   {/* Quién la reportó (2026-11-27: Angie no veía quién creaba cada reporte) */}
-                  <span className="block text-xs text-gray-500 truncate">Reportó: {nc.detectado_por?.nombre || '—'}</span>
+                  <span className="block text-xs text-gray-500 truncate">Reportó: {nc.detectado_por?.nombre || '—'}{nc.area_devolucion_id && ` · Devuelta a ${nc.area_devolucion_nombre}`}</span>
                 </span>
                 {nc.tipo_defecto && (
                   <span className="text-xs text-gray-400 hidden sm:block shrink-0 max-w-36 truncate">{nc.tipo_defecto}</span>
@@ -444,6 +463,12 @@ export default function NoConformidades() {
                       <p className="text-xs text-gray-400 font-medium mb-0.5">Bodega / Área</p>
                       <p className="font-semibold text-gray-800">{nc.bodega_nombre || nc.bodegas?.nombre || '—'}</p>
                     </div>
+                    {nc.area_devolucion_nombre && (
+                      <div>
+                        <p className="text-xs text-gray-400 font-medium mb-0.5">Se devuelve a</p>
+                        <p className="font-semibold text-gray-800">{nc.area_devolucion_nombre}</p>
+                      </div>
+                    )}
                     <div>
                       <p className="text-xs text-gray-400 font-medium mb-0.5">Tipo de defecto</p>
                       <p className="font-semibold text-gray-800">{nc.tipo_defecto || '—'}</p>
@@ -530,7 +555,7 @@ export default function NoConformidades() {
                 {mostrarItems && (
                   <div className="absolute z-50 top-full left-0 right-0 mt-1 bg-white border border-gray-200 rounded-xl shadow-lg max-h-48 overflow-y-auto">
                     {items
-                      .filter(i => !esFund(form.bodega_id) || i.bodega_id === BODEGA_FUNDICION)
+                      .filter(i => !(esFund(form.bodega_id) || esMec(form.bodega_id)) || i.bodega_id === form.bodega_id)
                       .filter(i => !busqItem.trim() || i.nombre.toLowerCase().includes(busqItem.toLowerCase()))
                       .slice(0, 30)
                       .map(i => (
@@ -548,8 +573,8 @@ export default function NoConformidades() {
                   </div>
                 )}
               </div>
-              {/* Nombre manual si no está en inventario (en Fundición no: hay que descontarla) */}
-              {!form.item_id && !esFund(form.bodega_id) && (
+              {/* Nombre manual si no está en inventario (si se descuenta, tiene que ser de la lista) */}
+              {!form.item_id && !esFund(form.bodega_id) && !(esMec(form.bodega_id) && form.area_devolucion !== SIN_DEVOLVER) && (
                 <input value={form.item_nombre}
                   onChange={e => setF('item_nombre', e.target.value)}
                   placeholder="O escribe el nombre manualmente"
@@ -582,6 +607,7 @@ export default function NoConformidades() {
                   const bod = bodegas.find(b => b.id === e.target.value)
                   setF('bodega_id', e.target.value)
                   setF('bodega_nombre', bod?.nombre || '')
+                  if (!esMec(e.target.value)) setF('area_devolucion', '')
                   if (!tiposDe(e.target.value).includes(form.tipo_defecto)) setF('tipo_defecto', '')
                 }}
                 className="w-full border border-gray-200 rounded-xl px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-feisen-azul bg-white">
@@ -589,6 +615,19 @@ export default function NoConformidades() {
                 {bodegas.map(b => <option key={b.id} value={b.id}>{b.nombre}</option>)}
               </select>
             </div>
+
+            {/* Mecanizados: a qué área se devuelve */}
+            {esMec(form.bodega_id) && (
+              <div>
+                <label htmlFor="nc-area-devolucion" className="text-xs text-gray-500 font-medium block mb-1">¿A qué área se devuelve? *</label>
+                <select id="nc-area-devolucion" value={form.area_devolucion} onChange={e => setF('area_devolucion', e.target.value)}
+                  className="w-full border border-gray-200 rounded-xl px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-feisen-azul bg-white">
+                  <option value="">Seleccionar área...</option>
+                  {bodegas.filter(b => !esMec(b.id)).map(b => <option key={b.id} value={b.id}>{b.nombre}</option>)}
+                  <option value={SIN_DEVOLVER}>No se devuelve (sigue en Mecanizados)</option>
+                </select>
+              </div>
+            )}
 
             {/* Tipo de defecto */}
             <div>
@@ -642,6 +681,11 @@ export default function NoConformidades() {
               <p className="text-xs text-feisen-texto-2 bg-feisen-fondo px-3 py-2 rounded-xl flex gap-2">
                 <AlertTriangle size={16} className="shrink-0" />
                 Al registrar, las piezas salen del inventario de Fundición y los kg se le restan al moldeador en Fundición › Nómina. Su peso no se suma al vaceadero: va en el vaceadero que se pesa en cada fundida.
+              </p>
+            ) : esMec(form.bodega_id) && form.area_devolucion !== SIN_DEVOLVER ? (
+              <p className="text-xs text-feisen-texto-2 bg-feisen-fondo px-3 py-2 rounded-xl flex gap-2">
+                <AlertTriangle size={16} className="shrink-0" />
+                Al registrar, las piezas salen del inventario de Mecanizados. No suman al inventario del área que las recibe.
               </p>
             ) : (
               <p className="text-xs text-amber-600 font-medium bg-amber-50 px-3 py-2 rounded-xl flex gap-2">
@@ -710,6 +754,10 @@ export default function NoConformidades() {
             {esFund(ncACerrar.bodega_id) ? (
               <p className="text-xs text-feisen-texto-2 bg-feisen-fondo px-3 py-2 rounded-xl">
                 El inventario ya se descontó al registrarla y los kg se restan solos en la nómina de Fundición.
+              </p>
+            ) : ncACerrar.area_devolucion_id ? (
+              <p className="text-xs text-feisen-texto-2 bg-feisen-fondo px-3 py-2 rounded-xl">
+                El inventario de Mecanizados ya se descontó al registrarla. Se devolvió a {ncACerrar.area_devolucion_nombre}.
               </p>
             ) : (
               <p className="text-xs text-amber-600 bg-amber-50 px-3 py-2 rounded-xl font-medium">

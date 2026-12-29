@@ -3909,3 +3909,11 @@ Angie: *"no quiero que puedan crear clientes desde la OF, pero quiero mejor que 
 - Ensayo con datos reales, deshecho: 473 clientes en Odoo → 197 nuevos, 132 actualizados (105 por el correo), 0 errores; la segunda pasada no cambia nada.
 - **Activo desde el 2026-12-23:** la primera pasada real dio lo mismo que el ensayo (197 nuevos, 132 actualizados, 0 errores; ninguna OF quedó con un cliente fuera de la lista).
 - Contactos y Contabilidad/Cotizaciones de FC todavía dejan crear clientes a mano: Angie solo pidió quitarlo de la OF.
+
+## 2026-12-29 · Calidad en Mecanizados: a qué área se devuelve, y sale del inventario
+Pedido de Angie: lo que el jefe de Mecanizados saca por calidad y devuelve debe descontarse, y él tiene que decir a qué área vuelve. **Reemplaza en parte lo decidido el 24/11** (las NC de Mecanizados no movían inventario).
+- **`calidad/NoConformidades.jsx`, área Mecanizados:** «¿A qué área se devuelve?» es obligatorio. Con un área, la pieza se escoge de la lista de Mecanizados, se revisa que haya stock y al guardar sale con un movimiento (`SAL-…`, referencia = número de la NC, `destino` = el área). Con «No se devuelve» no se mueve nada.
+- **Decisiones de Angie:** las piezas **no entran** al inventario del área que las recibe y nadie tiene que confirmar; al moldeador **no** se le restan los kg; las 13 NC de Mecanizados que ya estaban abiertas (70 piezas) se quedan sin descontar.
+- Usa el mismo reintento de Fundición: si falla el descuento, no se repite la NC ni la salida.
+- **Migración `2026-12-29_nc_area_devolucion.sql`:** `area_devolucion_id` y `area_devolucion_nombre`. Sin llave foránea a `bodegas` a propósito: con dos enlaces, `bodegas(nombre)` queda ambiguo y la lista de Calidad deja de cargar. **Va antes que el código.**
+- Probado en la demo local (datos inventados): devolver, sin stock, sin área, reintento, «No se devuelve», y Fundición igual que antes.
